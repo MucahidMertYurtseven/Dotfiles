@@ -21,6 +21,16 @@ Item {
     property string _newTime: "12:00"
     property string _newTitle: ""
 
+    // Yeni etkinlik paneli
+    property bool addOpen: false
+    property string draftTitle: ""
+    property int draftHour: 12
+    property int draftMinute: 0
+    property int draftReminder: 15
+    property string draftColor: "#a6cadd"
+    readonly property var colorChoices: ["#a6cadd", "#7fe3e8", "#78c293", "#f0b46a", "#c79bf0"]
+    readonly property var reminderChoices: [15, 30, 60, 0]
+
     readonly property date viewDate: new Date(_now.getFullYear(), _now.getMonth() + _monthOffset, 1)
     readonly property var selectedEvents: CalendarService.eventsFor(selectedDate)
 
@@ -40,9 +50,27 @@ Item {
         selectedDate = new Date(_now.getFullYear(), _now.getMonth() + _monthOffset, 1)
     }
 
-    function _add() {
-        CalendarService.addEvent(selectedDate, _newTime, _newTitle)
-        _newTitle = ""
+    function _openAdd() {
+        draftTitle = ""
+        var n = new Date()
+        draftHour = n.getHours()
+        draftMinute = n.getMinutes()
+        draftReminder = 15
+        draftColor = colorChoices[0]
+        addOpen = true
+        Qt.callLater(function() { if (draftTitleInput) draftTitleInput.forceActiveFocus() })
+    }
+
+    function _closeAdd() {
+        addOpen = false
+    }
+
+    function _addDraft() {
+        if (draftTitle.trim() === "") return
+        var hh = String(draftHour).padStart(2, "0")
+        var mm = String(draftMinute).padStart(2, "0")
+        CalendarService.addEvent(selectedDate, hh + ":" + mm, draftTitle, draftReminder, draftColor)
+        addOpen = false
     }
 
     Timer {
@@ -256,6 +284,13 @@ Item {
                                 anchors.rightMargin: 6
                                 spacing: 6
 
+                                Rectangle {
+                                    width: 4
+                                    height: 18
+                                    radius: 2
+                                    color: modelData.color || (theme ? theme.active : "#a6cadd")
+                                }
+
                                 Text {
                                     text: modelData.time
                                     color: theme ? theme.textMuted : "#7fa8bc"
@@ -297,63 +332,264 @@ Item {
                 }
             }
 
-            // Ekleme formu
-            RowLayout {
+            // Yeni etkinlik butonu
+            Rectangle {
                 Layout.fillWidth: true
-                spacing: 5
-
-                TextInput {
-                    id: timeInput
-                    Layout.preferredWidth: 46
-                    Layout.preferredHeight: 24
-                    text: root._newTime
+                Layout.preferredHeight: 28
+                radius: 6
+                color: theme ? theme.empty : "#336279"
+                Text {
+                    anchors.centerIn: parent
+                    text: "＋  Yeni Etkinlik Ekle"
                     color: theme ? theme.text : "#c2c5c6"
                     font.pixelSize: 10
                     font.family: theme ? theme.fontFamily : "monospace"
-                    horizontalAlignment: TextInput.AlignHCenter
-                    verticalAlignment: TextInput.AlignVCenter
-                    onTextChanged: root._newTime = text
-                    onAccepted: titleInput.forceActiveFocus()
-
-                    Rectangle { anchors.fill: parent; z: -1; radius: 5; color: theme ? theme.empty : "#336279" }
                 }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root._openAdd()
+                }
+            }
+        }
+    }
 
-                TextInput {
-                    id: titleInput
+    // Yeni etkinlik paneli (modal)
+    Rectangle {
+        anchors.fill: parent
+        visible: root.addOpen
+        color: "#99000000"
+        radius: theme ? theme.popupRadius : 12
+        z: 50
+
+        Rectangle {
+            width: 310
+            height: 324
+            anchors.centerIn: parent
+            radius: 10
+            color: theme ? theme.bgPopup : "#143545"
+            border.color: theme ? theme.border : "#66376075"
+            border.width: 1
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 7
+
+                RowLayout {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 24
-                    text: root._newTitle
-                    color: theme ? theme.text : "#c2c5c6"
-                    font.pixelSize: 10
-                    font.family: theme ? theme.fontFamily : "monospace"
-                    verticalAlignment: TextInput.AlignVCenter
-                    onTextChanged: root._newTitle = text
-                    onAccepted: root._add()
-
-                    Rectangle { anchors.fill: parent; z: -1; radius: 5; color: theme ? theme.empty : "#336279" }
-                }
-
-                Rectangle {
-                    Layout.preferredWidth: 46
-                    Layout.preferredHeight: 24
-                    radius: 5
-                    color: root._newTitle.trim() !== ""
-                        ? (theme ? theme.active : "#a6cadd")
-                        : (theme ? theme.hover : "#5394b6")
                     Text {
-                        anchors.centerIn: parent
-                        text: "Ekle"
-                        color: root._newTitle.trim() !== ""
-                            ? (theme ? theme.activeText : "#272727")
-                            : (theme ? theme.text : "#c2c5c6")
-                        font.pixelSize: 10
+                        Layout.fillWidth: true
+                        text: "Yeni Etkinlik"
+                        color: theme ? theme.textBright : "#f7f7f7"
+                        font.pixelSize: 13
                         font.bold: true
                         font.family: theme ? theme.fontFamily : "monospace"
                     }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root._add()
+                    Text {
+                        text: "×"
+                        color: theme ? theme.textMuted : "#7fa8bc"
+                        font.pixelSize: 16
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root._closeAdd()
+                        }
+                    }
+                }
+
+                TextInput {
+                    id: draftTitleInput
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 28
+                    text: root.draftTitle
+                    color: theme ? theme.text : "#c2c5c6"
+                    font.pixelSize: 11
+                    font.family: theme ? theme.fontFamily : "monospace"
+                    verticalAlignment: TextInput.AlignVCenter
+                    onTextChanged: root.draftTitle = text
+                    onAccepted: root._addDraft()
+                    Rectangle { anchors.fill: parent; z: -1; radius: 5; color: theme ? theme.empty : "#336279" }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: root._key(root.selectedDate)
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
+                }
+
+                // Saat seçici
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 92
+                    radius: 7
+                    color: theme ? theme.empty : "#336279"
+
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 8
+
+                        Tumbler {
+                            id: hourTumbler
+                            Layout.preferredWidth: 54
+                            Layout.preferredHeight: 84
+                            model: 24
+                            currentIndex: root.draftHour
+                            visibleItemCount: 3
+                            wrap: true
+                            onCurrentIndexChanged: root.draftHour = currentIndex
+                            delegate: Text {
+                                required property int index
+                                required property int modelData
+                                text: String(modelData).padStart(2, "0")
+                                color: root.theme ? root.theme.textBright : "#f7f7f7"
+                                opacity: 1.0 - Math.min(1, Math.abs(Tumbler.displacement))
+                                font.pixelSize: 19
+                                font.bold: true
+                                font.family: root.theme ? root.theme.fontFamily : "monospace"
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+
+                        Text {
+                            text: ":"
+                            color: root.theme ? root.theme.textMuted : "#7fa8bc"
+                            font.pixelSize: 18
+                            font.bold: true
+                            font.family: root.theme ? root.theme.fontFamily : "monospace"
+                        }
+
+                        Tumbler {
+                            id: minuteTumbler
+                            Layout.preferredWidth: 54
+                            Layout.preferredHeight: 84
+                            model: 60
+                            currentIndex: root.draftMinute
+                            visibleItemCount: 3
+                            wrap: true
+                            onCurrentIndexChanged: root.draftMinute = currentIndex
+                            delegate: Text {
+                                required property int index
+                                required property int modelData
+                                text: String(modelData).padStart(2, "0")
+                                color: root.theme ? root.theme.textBright : "#f7f7f7"
+                                opacity: 1.0 - Math.min(1, Math.abs(Tumbler.displacement))
+                                font.pixelSize: 19
+                                font.bold: true
+                                font.family: root.theme ? root.theme.fontFamily : "monospace"
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                    }
+                }
+
+                // Hatırlatıcı
+                Text {
+                    Layout.fillWidth: true
+                    text: "Hatırlatıcı"
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Repeater {
+                        model: root.reminderChoices
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 22
+                            radius: 5
+                            color: root.draftReminder === modelData
+                                ? (theme ? theme.active : "#a6cadd")
+                                : (theme ? theme.empty : "#336279")
+                            Text {
+                                anchors.centerIn: parent
+                                text: modelData === 0 ? "Zamanında" : (modelData === 60 ? "1 saat" : modelData + " dk")
+                                color: root.draftReminder === modelData
+                                    ? (theme ? theme.activeText : "#272727")
+                                    : (theme ? theme.text : "#c2c5c6")
+                                font.pixelSize: 8
+                                font.family: theme ? theme.fontFamily : "monospace"
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.draftReminder = modelData
+                            }
+                        }
+                    }
+                }
+
+                // Renk
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 7
+                    Repeater {
+                        model: root.colorChoices
+                        Rectangle {
+                            width: 18; height: 18; radius: 9
+                            color: modelData
+                            border.color: root.draftColor === modelData
+                                ? (theme ? theme.textBright : "#f7f7f7")
+                                : "transparent"
+                            border.width: 2
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.draftColor = modelData
+                            }
+                        }
+                    }
+                }
+
+                Item { Layout.fillHeight: true }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Item { Layout.fillWidth: true }
+                    Rectangle {
+                        implicitWidth: 58; implicitHeight: 24; radius: 5
+                        color: theme ? theme.empty : "#336279"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "İptal"
+                            color: theme ? theme.text : "#c2c5c6"
+                            font.pixelSize: 10
+                            font.family: theme ? theme.fontFamily : "monospace"
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root._closeAdd()
+                        }
+                    }
+                    Rectangle {
+                        implicitWidth: 58; implicitHeight: 24; radius: 5
+                        color: root.draftTitle.trim() !== ""
+                            ? (theme ? theme.active : "#a6cadd")
+                            : (theme ? theme.hover : "#5394b6")
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Ekle"
+                            color: root.draftTitle.trim() !== ""
+                                ? (theme ? theme.activeText : "#272727")
+                                : (theme ? theme.text : "#c2c5c6")
+                            font.pixelSize: 10
+                            font.bold: true
+                            font.family: theme ? theme.fontFamily : "monospace"
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root._addDraft()
+                        }
                     }
                 }
             }

@@ -35,7 +35,7 @@ Item {
         return out
     }
 
-    function addEvent(date, time, title) {
+    function addEvent(date, time, title, remindBefore, color) {
         var t = String(title || "").trim()
         if (t === "") return
         var tm = String(time || "").trim()
@@ -48,7 +48,9 @@ Item {
             date: _key(date),
             time: tm,
             title: t,
-            reminded: false
+            reminded: false,
+            remindBefore: Math.max(0, parseInt(remindBefore) || 0),
+            color: color || "#a6cadd"
         })
         events = list
         _save()
@@ -96,16 +98,22 @@ Item {
         triggeredOnStart: true
         onTriggered: {
             var now = new Date()
-            var key = _key(now)
-            var hh = String(now.getHours()).padStart(2, "0")
-            var mm = String(now.getMinutes()).padStart(2, "0")
-            var cur = hh + ":" + mm
+            var nowMs = now.getTime()
             var changed = false
             var list = events.slice()
             for (var i = 0; i < list.length; i++) {
                 var ev = list[i]
-                if (ev.date === key && !ev.reminded && String(ev.time) <= cur) {
-                    Quickshell.execDetached(["notify-send", "-a", "Takvim", "-u", "normal", ev.title, ev.time])
+                if (ev.reminded) continue
+                var parts = String(ev.date).split("-")
+                var tp = String(ev.time).split(":")
+                if (parts.length !== 3 || tp.length !== 2) continue
+                var d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]),
+                                parseInt(tp[0]), parseInt(tp[1]))
+                var notifyAt = d.getTime() - (parseInt(ev.remindBefore) || 0) * 60000
+                if (nowMs >= notifyAt && nowMs - notifyAt < 3600000) {
+                    var lead = (parseInt(ev.remindBefore) || 0)
+                    var body = ev.time + (lead > 0 ? " · " + lead + " dk önce" : " · şimdi")
+                    Quickshell.execDetached(["notify-send", "-a", "Takvim", "-u", "normal", ev.title, body])
                     list[i] = Object.assign({}, ev, { reminded: true })
                     changed = true
                 }
