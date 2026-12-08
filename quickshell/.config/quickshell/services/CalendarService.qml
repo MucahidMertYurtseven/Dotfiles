@@ -1,0 +1,119 @@
+// ============================================================
+// TAKVİM SERVİSİ (Singleton) — yerel etkinlikler ve hatırlatıcılar
+// Veri: ~/.local/share/quickshell/events.json
+// ============================================================
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Item {
+    id: root
+    visible: false
+
+    readonly property string _path: (Quickshell.env("HOME") || "/home/mert") + "/.local/share/quickshell/events.json"
+
+    property var events: []
+
+    function _key(d) {
+        var y = d.getFullYear()
+        var m = String(d.getMonth() + 1).padStart(2, "0")
+        var day = String(d.getDate()).padStart(2, "0")
+        return y + "-" + m + "-" + day
+    }
+
+    function _todayKey() { return _key(new Date()) }
+
+    function eventsFor(date) {
+        var k = _key(date)
+        var out = []
+        for (var i = 0; i < events.length; i++) {
+            if (events[i].date === k)
+                out.push(events[i])
+        }
+        out.sort(function(a, b) { return String(a.time).localeCompare(String(b.time)) })
+        return out
+    }
+
+    function addEvent(date, time, title) {
+        var t = String(title || "").trim()
+        if (t === "") return
+        var tm = String(time || "").trim()
+        if (!/^\d{1,2}:\d{2}$/.test(tm)) tm = "12:00"
+        var parts = tm.split(":")
+        tm = String(parseInt(parts[0])).padStart(2, "0") + ":" + parts[1]
+        var list = events.slice()
+        list.push({
+            id: Date.now(),
+            date: _key(date),
+            time: tm,
+            title: t,
+            reminded: false
+        })
+        events = list
+        _save()
+    }
+
+    function removeEvent(id) {
+        var out = []
+        for (var i = 0; i < events.length; i++)
+            if (events[i].id !== id) out.push(events[i])
+        events = out
+        _save()
+    }
+
+    function _parse(raw) {
+        try {
+            var data = JSON.parse(String(raw || "[]"))
+            root.events = Array.isArray(data) ? data : []
+        } catch (e) {
+            root.events = []
+        }
+    }
+
+    function _save() {
+        Quickshell.execDetached([
+            "python3",
+            Quickshell.shellDir + "/scripts/events_save.py",
+            JSON.stringify(root.events, null, 2)
+        ])
+    }
+
+    FileView {
+        id: eventFile
+        path: root._path
+        preload: true
+        watchChanges: true
+        onFileChanged: reload()
+        onTextChanged: root._parse(text())
+        onLoadFailed: root.events = []
+    }
+
+    Timer {
+        interval: 30000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            var now = new Date()
+            var key = _key(now)
+            var hh = String(now.getHours()).padStart(2, "0")
+            var mm = String(now.getMinutes()).padStart(2, "0")
+            var cur = hh + ":" + mm
+            var changed = false
+            var list = events.slice()
+            for (var i = 0; i < list.length; i++) {
+                var ev = list[i]
+                if (ev.date === key && !ev.reminded && String(ev.time) <= cur) {
+                    Quickshell.execDetached(["notify-send", "-a", "Takvim", "-u", "normal", ev.title, ev.time])
+                    list[i] = Object.assign({}, ev, { reminded: true })
+                    changed = true
+                }
+            }
+            if (changed) {
+                events = list
+                _save()
+            }
+        }
+    }
+}

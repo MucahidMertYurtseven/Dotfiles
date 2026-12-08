@@ -200,7 +200,7 @@ ShellRoot {
     function popupWidth(type, scr) {
         if (!type) return 1
         switch (type) {
-            case "calendar": return 280
+            case "calendar": return 620
             case "notifications": return 320
             case "wifi": return 320
             case "bluetooth": return 320
@@ -208,7 +208,7 @@ ShellRoot {
             case "brightness": return 320
             case "battery": return 320
             case "power": return 320
-            case "media": return 300
+            case "media": return 620
             case "weather": return 620
             case "launcher": return 400
             case "wallpaper": return (scr ? scr.width : Screen.width) * 0.60
@@ -227,7 +227,7 @@ ShellRoot {
             case "brightness": return 160
             case "battery": return 190
             case "power": return 225
-            case "media": return 471
+            case "media": return 340
             case "weather": return 525
             case "launcher": return 450
             case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
