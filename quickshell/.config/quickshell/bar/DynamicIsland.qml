@@ -308,6 +308,5 @@ Item {
     onActiveNameChanged: {
         if (activeName === "island-media") mediaFace = true
         else if (activeName === "calendar") mediaFace = false
-        else if (activeName === "") mediaFace = false
     }
 }
