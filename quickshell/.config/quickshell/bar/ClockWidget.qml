@@ -16,9 +16,7 @@ Rectangle {
     signal clicked()
 
     property bool _showMedia: false       // saat mi medya mı görünsün
-    property bool _prevHasPlayer: false   // önceki tick'te player var mıydı (değişim tespiti için)
-
-    property var player: null
+    readonly property var player: PlayerService.player
 
     readonly property string _trackTitle: player ? player.trackTitle : ""
     readonly property string _trackArtist: player ? player.trackArtist : ""
@@ -61,65 +59,13 @@ Rectangle {
     // Sayıları iki basamaklı yap (ör: 09)
     function pad(n) { return n < 10 ? "0" + n : n }
 
-    // En uygun MPRIS oynatıcıyı bul
-    function findBestPlayer() {
-        var arr = Mpris.players.values
+    Component.onCompleted: _showMedia = PlayerService.hasPlayer
 
-        // Mevcut player varsa ve başka biri actively Playing değilse onu tut
-        if (player) {
-            var found = false
-            for (var i = 0; i < arr.length; i++) {
-                if (arr[i] === player) { found = true; break }
-            }
-            if (found) {
-                if (player.playbackState !== MprisPlaybackState.Playing) {
-                    for (var i = 0; i < arr.length; i++) {
-                        if (arr[i] !== player && arr[i].playbackState === MprisPlaybackState.Playing) {
-                            player = arr[i]
-                            return
-                        }
-                    }
-                }
-                return
-            }
+    Connections {
+        target: PlayerService
+        function onPlayerChanged() {
+            root._showMedia = PlayerService.hasPlayer
         }
-
-        // Mevcut player yok/gitti, en iyisini bul
-        var best = null
-        var bestPri = -1
-        for (var i = 0; i < arr.length; i++) {
-            var p = arr[i]
-            var pri = 0
-            if (p.playbackState === MprisPlaybackState.Playing) pri = 2
-            else if (p.playbackState === MprisPlaybackState.Paused) pri = 1
-            if (pri > bestPri) {
-                bestPri = pri
-                best = p
-            }
-        }
-        if (best !== player) {
-            player = best
-        }
-
-        // Herhangi bir player var mı?
-        var hasPlayer = best !== null
-
-        // Player geldi/gitti → otomatik aç/kapat
-        if (hasPlayer !== _prevHasPlayer) {
-            _prevHasPlayer = hasPlayer
-            _showMedia = hasPlayer
-        }
-    }
-
-    Component.onCompleted: findBestPlayer()
-
-    // Her saniye en iyi oynatıcıyı kontrol et
-    Timer {
-        interval: 1000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: findBestPlayer()
     }
 
     // -- Saat görünümü --

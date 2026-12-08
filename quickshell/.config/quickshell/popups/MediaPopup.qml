@@ -1,14 +1,10 @@
 // ============================================================
-// MEDIA PLAYER POPUP — Apple-style compact media player
-// Album artwork, track info, progress bar, controls, volume
+// MEDYA POPUP'I — yatay oynatıcı, albüm kapağı, kontroller
 // ============================================================
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import Quickshell
-import Quickshell.Io
-import Quickshell.Services.Pipewire
-import Quickshell.Services.Mpris
+import qs.services
 import qs.components
 
 Item {
@@ -16,282 +12,62 @@ Item {
     property Item theme: null
     property bool open: false
 
-    readonly property int _frameRadius: 8
-    readonly property int _imgRadius: 8
-
     readonly property string _icons: Quickshell.shellDir + "/bar/icons/"
 
-    property var player: null
-
-    property real _trackPosition: 0
-
+    readonly property var player: PlayerService.player
     readonly property bool hasPlayer: player !== null
-    readonly property string trackTitle: hasPlayer ? player.trackTitle : ""
-    readonly property string trackArtist: hasPlayer ? player.trackArtist : ""
-    readonly property bool isPlaying: hasPlayer ? player.isPlaying : false
-    readonly property string coverUrl: _coverUrl || ""
-    readonly property bool hasCover: coverUrl !== ""
+    readonly property string title: hasPlayer ? (player.trackTitle || "") : ""
+    readonly property string artist: hasPlayer ? (player.trackArtist || "") : ""
+    readonly property bool playing: hasPlayer ? player.isPlaying : false
+    readonly property real length: hasPlayer ? Math.max(0, player.length || 0) : 0
+    readonly property string cover: PlayerService.artUrl !== ""
+        ? PlayerService.artUrl
+        : _icons + "default_art.jpg"
 
-    property string _coverUrl: ""
-
-    readonly property real pos: _trackPosition
-    readonly property real len: hasPlayer ? player.length : 0
-    readonly property real progress: len > 0 ? pos / len : 0
-    readonly property real displayProgress: _dragging ? _dragRatio : progress
-    readonly property real displayPos: _dragging ? _dragRatio * len : pos
-
+    property real _pos: 0
     property bool _dragging: false
-    property real _dragRatio: 0
-    property int _titleMarqueeX: 0
-    readonly property bool _shouldMarquee: titleText && titleText.width > 0 && titleText.parent && titleText.width > titleText.parent.width
 
-    property real _progressScaleY: seekArea.containsMouse || _dragging ? 1.0 : 0.75
-    Behavior on _progressScaleY { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-
-    property real vol: Pipewire.defaultAudioSink?.audio?.volume ?? 0
-    onVolChanged: {
-        if (!volSlider._dragging)
-            volSlider.value = root.vol
-    }
-
-    property real _volScaleY: volSlider._hovered || volSlider._dragging ? 1.0 : 0.75
-    Behavior on _volScaleY { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-
-    property string _coverTrackTitle: ""
-
-    function updateCoverUrl() {
-        if (!hasPlayer) {
-            _coverUrl = ""
-            _coverTrackTitle = ""
-            _ytVideoId = ""
-            return
-        }
-
-        var currentTitle = player.trackTitle || ""
-
-        // Mevcut şarkı için zaten URL aldıysak dokunma (Timer'ın üstüne yazmasını engelle)
-        if (_coverUrl !== "" && currentTitle === _coverTrackTitle) {
-            return
-        }
-
-        // Yeni şarkı geldi → temizle
-        if (currentTitle !== _coverTrackTitle) {
-            _coverUrl = ""
-            _ytVideoId = ""
-        }
-
-        // MPRIS doğrudan artUrl veriyorsa onu kullan (Spotify, local player vb.)
-        // Ama eğer zaten bir YouTube URL'imiz varsa buna geçme
-        if (player.trackArtUrl && player.trackArtUrl !== "" && _ytVideoId === "") {
-            var artUrl = player.trackArtUrl
-            if (artUrl.indexOf("googleusercontent.com") >= 0 || artUrl.indexOf("ggpht.com") >= 0) {
-                artUrl = artUrl.replace(/=w\d+-h\d+/, "=w480-h480")
-            }
-            _coverUrl = artUrl
-            _coverTrackTitle = currentTitle
-            return
-        }
-
-        if (!_coverUrl || _coverUrl === "") {
-            _coverTrackTitle = currentTitle
-            var name = player.dbusName || ""
-            if (name) {
-                var pname = name
-                var prefix = "org.mpris.MediaPlayer2."
-                if (pname.substring(0, prefix.length) === prefix)
-                    pname = pname.substring(prefix.length)
-                root._lastPlayerName = pname
-                coverProc.command = ["playerctl", "--player", pname, "metadata", "mpris:artUrl"]
-            } else {
-                root._lastPlayerName = ""
-                coverProc.command = ["playerctl", "metadata", "mpris:artUrl"]
-            }
-            coverProc.running = true
-        }
-    }
+    readonly property real progress: length > 0 ? Math.max(0, Math.min(1, _pos / length)) : 0
 
     function formatTime(s) {
-        if (s <= 0) return "0:00"
-        var totalSec = Math.floor(s)
-        var h = Math.floor(totalSec / 3600)
-        var m = Math.floor((totalSec % 3600) / 60)
-        var sec = totalSec % 60
-        if (h > 0)
-            return h + ":" + (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec
+        if (s <= 0 || !isFinite(s)) return "0:00"
+        var t = Math.floor(s)
+        var h = Math.floor(t / 3600)
+        var m = Math.floor((t % 3600) / 60)
+        var sec = t % 60
+        if (h > 0) return h + ":" + (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec
         return m + ":" + (sec < 10 ? "0" : "") + sec
     }
 
-    function formatRemaining(s) {
-        if (len <= 0) return "0:00"
-        var remaining = len - s
-        if (remaining <= 0) return "0:00"
-        var totalSec = Math.floor(remaining)
-        var h = Math.floor(totalSec / 3600)
-        var m = Math.floor((totalSec % 3600) / 60)
-        var sec = totalSec % 60
-        return "-" + (h > 0 ? h + ":" + (m < 10 ? "0" : "") + m + ":" + (sec < 10 ? "0" : "") + sec : m + ":" + (sec < 10 ? "0" : "") + sec)
+    function seek(ratio) {
+        if (!root.player || !root.player.canSeek || root.length <= 0) return
+        root.player.position = Math.max(0, Math.min(1, ratio)) * root.length
+        root._pos = root.player.position
     }
 
-    function findBestPlayer() {
-        var arr = Mpris.players.values
-
-        // If current player exists, keep it unless another is actively Playing
-        if (player) {
-            var found = false
-            for (var i = 0; i < arr.length; i++) {
-                if (arr[i] === player) { found = true; break }
-            }
-            if (found) {
-                if (player.playbackState !== MprisPlaybackState.Playing) {
-                    for (var i = 0; i < arr.length; i++) {
-                        if (arr[i] !== player && arr[i].playbackState === MprisPlaybackState.Playing) {
-                            player = arr[i]
-                            return
-                        }
-                    }
-                }
-                return
-            }
-        }
-
-        // Current player is gone, find the best one
-        var best = null
-        var bestPri = -1
-        for (var i = 0; i < arr.length; i++) {
-            var p = arr[i]
-            var pri = 0
-            if (p.playbackState === MprisPlaybackState.Playing) pri = 2
-            else if (p.playbackState === MprisPlaybackState.Paused) pri = 1
-            if (pri > bestPri) {
-                bestPri = pri
-                best = p
-            }
-        }
-        if (best !== player) {
-            player = best
-        }
-    }
-
-    Component.onCompleted: {
-        findBestPlayer()
-        if (player) _trackPosition = player.position
+    function playerLabel(p) {
+        if (!p) return ""
+        return p.identity || p.desktopEntry || p.dbusName || "Oynatıcı"
     }
 
     Timer {
-        interval: 250
+        interval: 500
         running: root.visible
         repeat: true
-        triggeredOnStart: true
         onTriggered: {
-            findBestPlayer()
-            updateCoverUrl()
-            if (player && !_dragging) {
-                var p = player.position
-                if (p >= 0) _trackPosition = p
-                if (_trackPosition < 0) _trackPosition = 0
-                if (len > 0 && _trackPosition > len) _trackPosition = len
+            if (root.player && !root._dragging) {
+                var p = root.player.position
+                if (p >= 0) root._pos = p
             }
         }
     }
 
     onPlayerChanged: {
-        if (player) {
-            _trackPosition = player.position
-            _coverUrl = ""
-            _coverTrackTitle = ""
-            _ytVideoId = ""
-        }
-    }
-
-    property string _lastPlayerName: ""
-
-    Process {
-        id: coverProc
-        command: ["true"]
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                var url = line.trim()
-                if (url && url !== "") {
-                    if (url.indexOf("googleusercontent.com") >= 0 || url.indexOf("ggpht.com") >= 0) {
-                        url = url.replace(/=w\d+-h\d+/, "=w480-h480")
-                    }
-                    _coverUrl = url
-                }
-            }
-        }
-        onExited: {
-            if (!_coverUrl || _coverUrl === "") {
-                var pname = root._lastPlayerName
-                if (pname) {
-                    ytFallbackProc.command = ["playerctl", "--player", pname, "metadata", "xesam:url"]
-                } else {
-                    ytFallbackProc.command = ["playerctl", "metadata", "xesam:url"]
-                }
-                ytFallbackProc.running = true
-            }
-        }
-    }
-
-    // YouTube thumbnail kalite sırası:
-    // maxresdefault (1280x720) → sddefault (640x480 kare) → mqdefault (320x180) → hqdefault (480x360)
-    property string _ytVideoId: ""
-
-    Process {
-        id: ytFallbackProc
-        command: ["true"]
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                var url = line.trim()
-                if (url && url !== "") {
-                    var vid = ""
-                    // youtube.com/watch?v=... veya youtu.be/... formatlarını destekle
-                    var idx = url.indexOf("v=")
-                    if (idx >= 0) {
-                        var end = url.indexOf("&", idx)
-                        if (end < 0) end = url.length
-                        vid = url.substring(idx + 2, end)
-                    } else {
-                        // youtu.be/VIDEO_ID formatı
-                        var beIdx = url.indexOf("youtu.be/")
-                        if (beIdx >= 0) {
-                            var start = beIdx + 9
-                            var end2 = url.indexOf("?", start)
-                            if (end2 < 0) end2 = url.length
-                            vid = url.substring(start, end2)
-                        }
-                    }
-                    if (vid) {
-                        root._ytVideoId = vid
-                        root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg"
-                    }
-                }
-            }
-        }
-    }
-
-    onTrackTitleChanged: {
-        root._titleMarqueeX = titleText && titleText.parent ? titleText.parent.width : 260
-    }
-
-    Timer {
-        id: marqueeTimer
-        interval: 30
-        running: root.visible && root.hasPlayer && root.trackTitle !== "" && root._shouldMarquee
-        repeat: true
-        onTriggered: {
-            root._titleMarqueeX = root._titleMarqueeX - 1
-            var tw = titleText ? titleText.width : 0
-            if (root._titleMarqueeX + tw < 0) {
-                root._titleMarqueeX = root._titleMarqueeX + tw + 60
-            }
-        }
+        _pos = player ? player.position : 0
     }
 
     anchors.fill: parent
 
-    // Glass background
     Rectangle {
         anchors.fill: parent
         color: theme ? theme.bgPopupBlur : "#b2102935"
@@ -300,397 +76,227 @@ Item {
         border.width: 1
     }
 
-    ColumnLayout {
-        anchors { fill: parent; margins: 20 }
-        spacing: 0
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: theme?.popupPad ?? 12
+        spacing: 14
 
-        // === ALBUM ARTWORK (Apple-style nested radii) ===
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 260
+        // Sol: kapak + parça bilgisi
+        ColumnLayout {
+            Layout.preferredWidth: 200
+            Layout.fillHeight: true
+            spacing: 7
 
-            // Fallback background
             Rectangle {
-                anchors.fill: parent
-                radius: root._frameRadius
-                color: root.hasCover ? "transparent" : (theme ? theme.empty : "#336279")
-            }
-
-            // Inner image (fills frame, rounded via mask)
-            Item {
-                id: imgWrap
-                anchors.fill: parent
-                visible: root.hasCover
-
-                layer.enabled: true
-                layer.effect: OpacityMask {
-                    maskSource: Rectangle {
-                        width: imgWrap.width; height: imgWrap.height
-                        radius: root._imgRadius
-                        color: "#ffffff"
-                    }
-                }
+                Layout.preferredWidth: 180
+                Layout.preferredHeight: 180
+                Layout.alignment: Qt.AlignHCenter
+                radius: 10
+                color: theme ? theme.empty : "#336279"
+                clip: true
 
                 Image {
                     anchors.fill: parent
-                    source: root.coverUrl
+                    source: root.cover
+                    sourceSize.width: 360
                     sourceSize.height: 360
                     fillMode: Image.PreserveAspectCrop
-                    smooth: false
+                    asynchronous: true
                     cache: false
-                    onStatusChanged: {
-                        if (!root._ytVideoId) return
-                        var vid = root._ytVideoId
-                        var url = root._coverUrl
-
-                        if (status === Image.Error) {
-                            if (url.indexOf("hqdefault") >= 0) {
-                                root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg"
-                            }
-                        } else if (status === Image.Ready) {
-                            if (sourceSize.width > 0 && sourceSize.width <= 120) {
-                                if (url.indexOf("hqdefault") >= 0) {
-                                    root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg"
-                                }
-                            }
-                        }
-                    }
+                    visible: status === Image.Ready
                 }
-            }
 
-            // Fallback icon
-            ColorizedIcon {
-                anchors.centerIn: parent
-                source: root._icons + "music-note-symbolic.svg"
-                iconSize: 64
-                iconColor: theme ? theme.text : "#c2c5c6"
-                visible: !root.hasCover
-            }
-        }
-
-        // === TRACK INFO (marquee) ===
-        Item {
-            id: titleClip
-            Layout.fillWidth: true
-            Layout.topMargin: 12
-            Layout.preferredHeight: 22
-            clip: !root._shouldMarquee
-            layer.enabled: root._shouldMarquee
-            layer.effect: OpacityMask {
-                maskSource: LinearGradient {
-                    width: titleClip.width
-                    height: titleClip.height
-                    start: Qt.point(0, 0)
-                    end: Qt.point(titleClip.width, 0)
-                    gradient: Gradient {
-                        GradientStop { position: 0.0; color: "transparent" }
-                        GradientStop { position: 0.15; color: "white" }
-                        GradientStop { position: 0.85; color: "white" }
-                        GradientStop { position: 1.0; color: "transparent" }
-                    }
+                ColorizedIcon {
+                    anchors.centerIn: parent
+                    source: root._icons + "music-note-symbolic.svg"
+                    iconSize: 56
+                    iconColor: theme ? theme.textMuted : "#7fa8bc"
+                    visible: !root.hasPlayer
                 }
             }
 
             Text {
-                id: titleText
-                x: root._shouldMarquee ? root._titleMarqueeX : 0
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.trackTitle || "No Track"
+                Layout.fillWidth: true
+                text: root.title !== "" ? root.title : (root.hasPlayer ? "Bilinmeyen parça" : "Medya yok")
                 color: theme ? theme.textBright : "#f7f7f7"
-                font.pixelSize: 17
-                font.weight: Font.Bold
+                font.pixelSize: 14
+                font.bold: true
                 font.family: theme ? theme.fontFamily : "monospace"
+                elide: Text.ElideRight
+                maximumLineCount: 1
             }
 
             Text {
-                x: titleText.x + titleText.width + 60
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.trackTitle || "No Track"
-                color: theme ? theme.textBright : "#f7f7f7"
-                font.pixelSize: 17
-                font.weight: Font.Bold
-                font.family: theme ? theme.fontFamily : "monospace"
-                visible: root._shouldMarquee
-            }
-        }
-
-        Text {
-            Layout.fillWidth: true
-            text: root.trackArtist || "\u2014"
-            color: theme ? theme.textMuted : "#7fa8bc"
-            font.pixelSize: 13
-            font.family: theme ? theme.fontFamily : "monospace"
-            elide: Text.ElideRight
-            maximumLineCount: 1
-            Layout.topMargin: 2
-        }
-
-        Item { Layout.preferredHeight: 10 }
-
-        // === PROGRESS BAR ===
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 32
-
-            Rectangle {
-                id: progressTrack
-                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                anchors.verticalCenterOffset: -5
-                height: 8
-                radius: height / 2
-                color: theme ? theme.border : "#66376075"
-
-                transform: Scale { origin.y: 4; yScale: root._progressScaleY }
-
-                Rectangle {
-                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                    width: parent.width * root.displayProgress
-                    radius: parent.radius
-                    color: theme ? theme.active : "#a6cadd"
-
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
-                        anchors.topMargin: 1
-                        width: parent.width * 0.8
-                        height: parent.height * 0.3
-                        radius: height / 2
-                        color: Qt.rgba(1, 1, 1, 0.15)
-                        visible: parent.width > 2
-                    }
-                }
-            }
-
-            Text {
-                anchors { left: parent.left; bottom: parent.bottom }
-                text: root.formatTime(root.displayPos)
+                Layout.fillWidth: true
+                text: root.artist !== "" ? root.artist : (root.hasPlayer ? "\u2014" : "Bir oynatıcı başlat")
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 11
                 font.family: theme ? theme.fontFamily : "monospace"
+                elide: Text.ElideRight
+                maximumLineCount: 1
             }
 
-            Text {
-                anchors { right: parent.right; bottom: parent.bottom }
-                text: root.formatRemaining(root.displayPos)
-                color: theme ? theme.textMuted : "#7fa8bc"
-                font.pixelSize: 11
-                font.family: theme ? theme.fontFamily : "monospace"
-            }
+            Item { Layout.fillHeight: true }
 
-            MouseArea {
-                id: seekArea
-                anchors { fill: parent; topMargin: -4; bottomMargin: -4 }
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                enabled: root.hasPlayer && root.len > 0
-
-                onClicked: (mouse) => {
-                    if (!root.hasPlayer || !root.player || root.len <= 0) return
-                    var ratio = Math.max(0, Math.min(1, mouse.x / progressTrack.width))
-                    var target = ratio * root.len
-                    root._trackPosition = target
-                    root.player.position = target
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: root.formatTime(root._pos)
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
                 }
-                onPressed: (mouse) => {
-                    if (!root.hasPlayer || !root.player || root.len <= 0) return
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: root.formatTime(root.length)
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
+                }
+            }
+
+            LevelSlider {
+                Layout.fillWidth: true
+                theme: root.theme
+                value: root.progress
+                onMoved: function(v) {
                     root._dragging = true
-                    root._dragRatio = Math.max(0, Math.min(1, mouse.x / progressTrack.width))
-                }
-                onPositionChanged: (mouse) => {
-                    if (pressed && root.hasPlayer && root.len > 0) {
-                        root._dragRatio = Math.max(0, Math.min(1, mouse.x / progressTrack.width))
-                    }
-                }
-                onReleased: {
-                    if (!root.hasPlayer || !root.player || root.len <= 0) return
-                    root._dragging = false
-                    var target = root._dragRatio * root.len
-                    root._trackPosition = target
-                    root.player.position = target
+                    root.seek(v)
                 }
             }
         }
 
-        Item { Layout.preferredHeight: 8 }
-
-        // === NAVIGATION CONTROLS ===
-        RowLayout {
+        // Sağ: oynatıcı seçimi + kontroller + ses
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.alignment: Qt.AlignHCenter
-            spacing: 14
-
-            Item {
-                width: 28; height: 28
-                property real _s: prevMa.containsMouse ? 1.15 : 1.0
-                scale: _s
-                Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-
-                ColorizedIcon {
-                    anchors.centerIn: parent
-                    source: root._icons + "media-skip-backward-symbolic.svg"
-                    iconSize: 22
-                    iconColor: root.hasPlayer
-                        ? (theme ? theme.active : "#a6cadd")
-                        : (theme ? theme.empty : "#336279")
-                }
-
-                MouseArea {
-                    id: prevMa
-                    anchors.fill: parent; anchors.margins: -4
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    enabled: root.hasPlayer
-                    onClicked: { if (root.player) root.player.previous() }
-                }
-            }
-
-            Item {
-                width: 36; height: 36
-                property real _s: playMa.containsMouse ? 1.12 : 1.0
-                scale: _s
-                Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-
-                ColorizedIcon {
-                    anchors.centerIn: parent
-                    source: root.isPlaying
-                        ? root._icons + "media-playback-pause-symbolic.svg"
-                        : root._icons + "media-playback-start-symbolic.svg"
-                    iconSize: 30
-                    iconColor: root.hasPlayer
-                        ? (theme ? theme.active : "#a6cadd")
-                        : (theme ? theme.empty : "#336279")
-                }
-
-                MouseArea {
-                    id: playMa
-                    anchors.fill: parent; anchors.margins: -4
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    enabled: root.hasPlayer
-                    onClicked: { if (root.player) root.player.togglePlaying() }
-                }
-            }
-
-            Item {
-                width: 28; height: 28
-                property real _s: nextMa.containsMouse ? 1.15 : 1.0
-                scale: _s
-                Behavior on scale { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-
-                ColorizedIcon {
-                    anchors.centerIn: parent
-                    source: root._icons + "media-skip-forward-symbolic.svg"
-                    iconSize: 22
-                    iconColor: root.hasPlayer
-                        ? (theme ? theme.active : "#a6cadd")
-                        : (theme ? theme.empty : "#336279")
-                }
-
-                MouseArea {
-                    id: nextMa
-                    anchors.fill: parent; anchors.margins: -4
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    enabled: root.hasPlayer
-                    onClicked: { if (root.player) root.player.next() }
-                }
-            }
-        }
-
-        Item { Layout.preferredHeight: 10 }
-
-        // === VOLUME CONTROLS ===
-        RowLayout {
-            Layout.fillWidth: true
+            Layout.fillHeight: true
             spacing: 8
 
-            ColorizedIcon {
-                source: (Pipewire.defaultAudioSink?.audio?.muted ?? false)
-                    ? root._icons + "audio-volume-muted-symbolic.svg"
-                    : root._icons + "audio-volume-low-symbolic.svg"
-                iconSize: 16
-                iconColor: (Pipewire.defaultAudioSink?.audio?.muted ?? false)
-                    ? (theme ? theme.warn : "#d09caa")
-                    : (theme ? theme.textMuted : "#7fa8bc")
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "ŞİMDİ ÇALIYOR"
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: PlayerService.manualSelection ? "elle seçildi" : ""
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 8
+                    font.family: theme ? theme.fontFamily : "monospace"
+                }
             }
 
-            Item {
-                id: volSlider
+            Flow {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 28
-
-                property real value: root.vol
-                readonly property real _pos: Math.min(value, 1.0)
-                property bool _hovered: false
-                property bool _dragging: false
-
-                onValueChanged: {
-                    if (_dragging) {
-                        var a = Pipewire.defaultAudioSink?.audio
-                        if (a) a.volume = value
+                spacing: 4
+                Repeater {
+                    model: PlayerService.players
+                    DeviceChip {
+                        theme: root.theme
+                        label: root.playerLabel(modelData)
+                        selected: PlayerService.player === modelData
+                        onClicked: PlayerService.select(modelData)
                     }
+                }
+            }
+
+            Item { Layout.fillHeight: true }
+
+            // Kontroller
+            Row {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 12
+
+                Repeater {
+                    model: [
+                        { icon: "media-skip-backward-symbolic.svg", action: "prev", size: 18 },
+                        { icon: root.playing ? "media-playback-pause-symbolic.svg" : "media-playback-start-symbolic.svg", action: "toggle", size: 24 },
+                        { icon: "media-skip-forward-symbolic.svg", action: "next", size: 18 }
+                    ]
+
+                    Rectangle {
+                        width: modelData.action === "toggle" ? 48 : 38
+                        height: modelData.action === "toggle" ? 48 : 38
+                        radius: width / 2
+                        color: modelData.action === "toggle"
+                            ? (root.theme ? root.theme.active : "#a6cadd")
+                            : (root.theme ? root.theme.empty : "#336279")
+                        border.color: root.theme ? root.theme.border : "#66376075"
+                        border.width: 1
+                        opacity: root.hasPlayer ? 1 : 0.45
+
+                        ColorizedIcon {
+                            anchors.centerIn: parent
+                            source: root._icons + modelData.icon
+                            iconSize: modelData.size
+                            iconColor: modelData.action === "toggle"
+                                ? (root.theme ? root.theme.activeText : "#272727")
+                                : (root.theme ? root.theme.textBright : "#f7f7f7")
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: root.hasPlayer
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!root.player) return
+                                if (modelData.action === "prev") root.player.previous()
+                                else if (modelData.action === "next") root.player.next()
+                                else root.player.togglePlaying()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Sistem sesi
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+
+                ColorizedIcon {
+                    source: AudioService.muted
+                        ? root._icons + "audio-volume-muted-symbolic.svg"
+                        : root._icons + "audio-volume-high-symbolic.svg"
+                    iconSize: 16
+                    iconColor: AudioService.muted
+                        ? (theme ? theme.warn : "#d09caa")
+                        : (theme ? theme.text : "#c2c5c6")
+                }
+
+                LevelSlider {
+                    Layout.fillWidth: true
+                    theme: root.theme
+                    value: AudioService.volume
+                    muted: AudioService.muted
+                    onMoved: function(v) { AudioService.setVolume(v) }
                 }
 
                 Rectangle {
-                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                    height: 8
-                    radius: height / 2
-                    color: theme ? theme.border : "#66376075"
-
-                    transform: Scale { origin.y: 4; yScale: root._volScaleY }
-
-                    Rectangle {
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
-                        width: parent.width * volSlider._pos
-                        radius: parent.radius
-                        color: theme ? theme.active : "#a6cadd"
-
-                        Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.top: parent.top
-                            anchors.topMargin: 1
-                            width: parent.width * 0.8
-                            height: parent.height * 0.3
-                            radius: height / 2
-                            color: Qt.rgba(1, 1, 1, 0.15)
-                            visible: parent.width > 2
-                        }
+                    width: 28; height: 24; radius: 5
+                    color: AudioService.muted
+                        ? (theme ? theme.hover : "#5394b6")
+                        : (theme ? theme.empty : "#336279")
+                    ColorizedIcon {
+                        anchors.centerIn: parent
+                        source: AudioService.muted
+                            ? root._icons + "audio-volume-muted-symbolic.svg"
+                            : root._icons + "audio-volume-high-symbolic.svg"
+                        iconSize: 12
+                        iconColor: AudioService.muted
+                            ? (theme ? theme.warn : "#d09caa")
+                            : (theme ? theme.text : "#c2c5c6")
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: AudioService.toggleMute()
                     }
                 }
-
-                MouseArea {
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-
-                    onEntered: volSlider._hovered = true
-                    onExited: volSlider._hovered = false
-
-                    onPressed: (mouse) => {
-                        volSlider._dragging = true
-                        volSlider.value = Math.max(0, Math.min(1, mouse.x / width))
-                    }
-
-                    onPositionChanged: (mouse) => {
-                        if (volSlider._dragging && pressed) {
-                            volSlider.value = Math.max(0, Math.min(1, mouse.x / width))
-                        }
-                    }
-
-                    onReleased: {
-                        volSlider._dragging = false
-                    }
-                }
-            }
-
-            ColorizedIcon {
-                source: root._icons + "audio-volume-high-symbolic.svg"
-                iconSize: 16
-                iconColor: (Pipewire.defaultAudioSink?.audio?.muted ?? false)
-                    ? (theme ? theme.warn : "#d09caa")
-                    : (theme ? theme.textMuted : "#7fa8bc")
             }
         }
-
     }
 }
