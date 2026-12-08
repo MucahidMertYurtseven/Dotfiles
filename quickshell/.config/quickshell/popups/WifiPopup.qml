@@ -281,7 +281,7 @@ Item {
 
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 8; anchors.rightMargin: 8
+                                anchors.leftMargin: 8; anchors.rightMargin: 16
                                 spacing: 8
 
                                 ColorizedIcon {

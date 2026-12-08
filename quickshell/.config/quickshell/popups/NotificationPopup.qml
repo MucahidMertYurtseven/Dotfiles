@@ -87,14 +87,16 @@ Item {
 
         // Bildirim listesi (kaydırılabilir)
         ScrollView {
+            id: notifScroll
             Layout.fillHeight: true
             Layout.fillWidth: true
             clip: true
+            contentWidth: availableWidth
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
             ScrollBar.vertical.interactive: true
 
             Column {
-                width: parent.width
+                width: notifScroll.availableWidth
                 spacing: 6
 
                 // Her bildirim için bir satır
@@ -113,7 +115,7 @@ Item {
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 8
-                            anchors.rightMargin: 8
+                            anchors.rightMargin: 16
                             spacing: 8
 
                             // Önem derecesi çizgisi (toast ile uyumlu)
