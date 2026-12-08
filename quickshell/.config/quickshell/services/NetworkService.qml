@@ -128,6 +128,15 @@ Item {
         return net ? net.security !== WifiSecurityType.Open : false
     }
 
+    function wifiIsEnterprise(net) {
+        if (!net) return false
+        var s = net.security
+        return s === WifiSecurityType.Wpa2Eap
+            || s === WifiSecurityType.WpaEap
+            || s === WifiSecurityType.Wpa3SuiteB192
+            || s === WifiSecurityType.Leap
+    }
+
     function wifiSecurityText(net) {
         if (!net) return ""
         if (net.security === WifiSecurityType.Open) return "Açık"

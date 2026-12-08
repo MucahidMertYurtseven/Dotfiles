@@ -48,6 +48,8 @@ Item {
         _error = ""
         if (net.known || !NetworkService.wifiIsSecured(net)) {
             NetworkService.connectWifi(net)
+        } else if (NetworkService.wifiIsEnterprise(net)) {
+            _error = "Kurumsal ağ: terminal veya nm-connection-editor ile bağlanmalı"
         } else {
             _pendingNetwork = net
             _password = ""
