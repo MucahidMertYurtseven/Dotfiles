@@ -175,6 +175,7 @@ ShellRoot {
         function toggleWallpaper(): void { root.openPopup("wallpaper") }
         function close(): void { root.closeActivePopup() }
         function popup(name: string): void { root.openPopup(name) }
+        function popupOn(name: string, screen: string): void { root.openPopup(name, screen) }
     }
 
     // Klavye düzeni OSD'si: sadece bizim tetiklediğimiz değişimlerde göster.
@@ -222,7 +223,7 @@ ShellRoot {
             case "notifications": return 300
             case "wifi": return 340
             case "bluetooth": return 340
-            case "volume": return 160
+            case "volume": return 470
             case "brightness": return 160
             case "battery": return 190
             case "power": return 225
@@ -441,77 +442,52 @@ ShellRoot {
     }
 
     // ============================================================
-    // POPUP KATMANI — sadece popup'ın kapladığı alan input alır
+    // POPUP KATMANI — pencere yalnızca popup boyutunda
     // ============================================================
     Variants { model: Quickshell.screens;
         PanelWindow {
             id: popupWindow
             property var modelData; screen: modelData
             property bool _isPopupScreen: AppState.popupScreen === modelData.name
-            property bool _hoverArmed: false
+            property string _type: AppState.activePopup
+            property real _pw: root.popupWidth(_type, modelData) || 1
+            property real _ph: root.popupHeight(_type, modelData) || 1
+            property real _extraW: (_type === "weather" && AppState.citySearchOpen) ? 335 : 0
+            property real _left: {
+                if (_type === "weather") return 15
+                if (_type === "" || _type === "calendar" || _type === "media" || _type === "launcher" || _type === "wallpaper")
+                    return Math.max(0, Math.floor((modelData.width - _pw) / 2))
+                return Math.max(0, modelData.width - _pw - 15)
+            }
+            property real _top: _type === "wallpaper"
+                ? 48 + Math.max(0, (modelData.height - 48 - _ph) / 2)
+                : 48
             visible: (AppState.activePopup !== "" || AppState.citySearchOpen) && _isPopupScreen
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
-            margins.top: 48
+            anchors.top: true; anchors.left: true
+            margins.top: _top; margins.left: _left
+            implicitWidth: _pw + _extraW
+            implicitHeight: _ph
+            exclusiveZone: 0
             color: "transparent"
             WlrLayershell.namespace: "quickshell:popup"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-            // Input/visible region'ı popup dikdörtgeniyle sınırla.
-            // Böylece dışarıya tıklama alttaki pencereye geçer (ilk tıklama kaybolmaz).
-            mask: Region {
-                item: popupItem
-                Region { item: AppState.citySearchOpen ? citySearchContainer : null }
-            }
-
-            Timer {
-                id: leaveCloseTimer
-                interval: 220
-                repeat: false
-                onTriggered: {
-                    if (!popupHover.hovered && !cityHover.hovered && popupWindow._hoverArmed
-                            && AppState.activePopup !== "launcher" && AppState.activePopup !== "wallpaper")
-                        root.closeActivePopup()
-                }
-            }
-
             // Popup içerik kutusu
             Item {
                 id: popupItem
-                width: popupWidth(AppState.activePopup, modelData) || 1
-                height: popupHeight(AppState.activePopup, modelData) || 1                anchors.top: parent.top; anchors.topMargin: AppState.activePopup === "wallpaper" ? (parent.height - height) / 2 : 0
-                x: {
-                    var p = AppState.activePopup
-                    var w = popupWidth(p, modelData) || 1
-                    if (p === "weather") {
-                        return 15
-                    }
-                    if (p === "" || p === "calendar" || p === "media" || p === "launcher" || p === "wallpaper") {
-                        return Math.floor((parent.width - w) / 2)
-                    }
-                    return parent.width - w - 15
-                }
-                opacity: 0
-                scale: 0.88
+                width: popupWindow._pw
+                height: popupWindow._ph
+                anchors.left: parent.left
+                anchors.top: parent.top
+                opacity: AppState.activePopup !== "" ? 1 : 0
+                scale: AppState.activePopup !== "" ? 1 : 0.88
                 transformOrigin: Item.Top
-
-                HoverHandler {
-                    id: popupHover
-                    onHoveredChanged: {
-                        if (hovered) {
-                            popupWindow._hoverArmed = true
-                            leaveCloseTimer.stop()
-                        } else if (popupWindow._hoverArmed) {
-                            leaveCloseTimer.restart()
-                        }
-                    }
-                }
 
                 // ActivePopup değişince animasyonu tetikle
                 Connections {
                     target: AppState
                     function onActivePopupChanged() {
-                        popupWindow._hoverArmed = false
                         if (AppState.activePopup !== "") {
                             popupCloseAnim.stop()
                             // Wallpaper popup manages its own animation
@@ -683,20 +659,12 @@ ShellRoot {
                 width: 320
                 height: (AppState.activePopup === "weather" && weatherLoader.item) ? weatherLoader.item.implicitHeight : popupItem.height
                 anchors.top: parent.top
-                x: popupItem.x + popupItem.width + 15
+                x: popupItem.width + 15
                 opacity: visible ? 1 : 0
                 scale: visible ? 1 : 0.88
                 transformOrigin: Item.Top
                 Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
                 Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
-
-                HoverHandler {
-                    id: cityHover
-                    onHoveredChanged: {
-                        if (hovered) leaveCloseTimer.stop()
-                        else if (popupWindow._hoverArmed) leaveCloseTimer.restart()
-                    }
-                }
 
                 Loader {
                     anchors.fill: parent
