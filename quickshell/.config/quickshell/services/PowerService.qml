@@ -1,21 +1,38 @@
 // ============================================================
-// GÜÇ SERVİSİ (Singleton) — güç profili yönetimi
-// powerprofilesctl ile Performance/Balanced/Power Saver
+// GÜÇ SERVİSİ (Singleton) — güç profili, uyku zamanlayıcısı,
+// pil sağlığı ve şarj sınırı.
 // ============================================================
 pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 
 Item {
+    id: root
     visible: false
 
+    // Güç profili
     property string mode: "Balanced"
     readonly property var modes: ["Performance", "Balanced", "Power Saver"]
 
+    // Uyku zamanlayıcısı (dakika, 0 = kapalı)
+    property int sleepMinutes: 10
+    readonly property var sleepOptions: [5, 10, 15, 30, 60, 0]
+
+    // Pil / şarj
+    readonly property var battery: UPower.displayDevice
+    property real batteryHealth: -1
+    readonly property real health: batteryHealth
+    property bool chargeLimitEnabled: false
+    property bool chargeLimitSupported: true
+
+    function _batteryPath() {
+        return "/org/freedesktop/UPower/devices/battery_BAT0"
+    }
+
     function refresh() { getProc.running = true }
 
-    // Güç modunu ayarla
     function setMode(m) {
         mode = m
         var arg = m.toLowerCase().replace(" ", "-")
@@ -23,7 +40,37 @@ Item {
         setProc.running = true
     }
 
-    // Mevcut modu oku
+    function setSleepMinutes(m) {
+        var n = parseInt(m)
+        if (isNaN(n) || n < 0) n = 0
+        sleepMinutes = n
+        Quickshell.execDetached([
+            "/bin/sh",
+            Quickshell.shellDir + "/scripts/set_idle.sh",
+            String(n)
+        ])
+    }
+
+    function suspend() {
+        Quickshell.execDetached(["systemctl", "suspend"])
+    }
+
+    function setChargeLimit(on) {
+        chargeLimitEnabled = !!on
+        chargeSet.command = [
+            "busctl", "--system", "call",
+            "org.freedesktop.UPower", root._batteryPath(),
+            "org.freedesktop.UPower.Device",
+            "EnableChargeThreshold", "b", on ? "true" : "false"
+        ]
+        chargeSet.running = true
+    }
+
+    function toggleChargeLimit() {
+        setChargeLimit(!chargeLimitEnabled)
+    }
+
+    // Mevcut güç modunu oku
     Process {
         id: getProc
         command: ["powerprofilesctl", "get"]
@@ -41,10 +88,78 @@ Item {
         }
     }
 
-    // Mod ayarlama process'i
     Process {
         id: setProc
         command: []
         running: false
+    }
+
+    // Uyku süresini diskten yükle; yoksa varsayılan 10 dk
+    Process {
+        id: idleLoad
+        command: ["cat", (Quickshell.env("HOME") || "/home/mert") + "/.cache/quickshell/idle_minutes"]
+        running: true
+        stdout: SplitParser {
+            onRead: function(line) {
+                var n = parseInt(String(line).trim())
+                if (!isNaN(n) && n >= 0 && n <= 240)
+                    root.sleepMinutes = n
+            }
+        }
+        onExited: root.setSleepMinutes(root.sleepMinutes)
+    }
+
+    // Şarj sınırı durumunu oku
+    Process {
+        id: chargeCheck
+        command: [
+            "busctl", "--system", "get-property",
+            "org.freedesktop.UPower", root._batteryPath(),
+            "org.freedesktop.UPower.Device", "ChargeThresholdEnabled"
+        ]
+        running: true
+        stdout: SplitParser {
+            onRead: function(line) {
+                var t = String(line)
+                if (t.indexOf("true") >= 0) {
+                    root.chargeLimitEnabled = true
+                    root.chargeLimitSupported = true
+                } else if (t.indexOf("false") >= 0) {
+                    root.chargeLimitEnabled = false
+                    root.chargeLimitSupported = true
+                }
+            }
+        }
+    }
+
+    // Pil sağlığı (UPower Capacity)
+    Process {
+        id: healthCheck
+        command: [
+            "busctl", "--system", "get-property",
+            "org.freedesktop.UPower", root._batteryPath(),
+            "org.freedesktop.UPower.Device", "Capacity"
+        ]
+        running: true
+        stdout: SplitParser {
+            onRead: function(line) {
+                var m = String(line).match(/([0-9]+(?:\.[0-9]+)?)/)
+                if (m) root.batteryHealth = parseFloat(m[1])
+            }
+        }
+    }
+
+    Timer {
+        interval: 300000
+        running: true
+        repeat: true
+        onTriggered: healthCheck.running = true
+    }
+
+    Process {
+        id: chargeSet
+        command: []
+        running: false
+        onExited: { chargeCheck.running = true }
     }
 }

@@ -7,6 +7,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.UPower
+import qs.services
 import qs.components
 
 Item {
@@ -66,6 +67,14 @@ Item {
                     font.family: theme ? theme.fontFamily : "monospace"
                     visible: text !== ""
                 }
+
+                Text {
+                    visible: PowerService.health > 0
+                    text: "Pil sağlığı: %" + Math.round(PowerService.health)
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
+                }
             }
 
             // Şarj durumu
@@ -82,6 +91,38 @@ Item {
             Layout.fillWidth: true; height: 1
             color: theme ? theme.border : "#66376075"
             opacity: 0.6
+        }
+
+        // Şarj sınırı / konservasyon
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                text: "Şarj Sınırı (%60)"
+                color: theme ? theme.text : "#c2c5c6"
+                font.pixelSize: 10
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
+            Rectangle {
+                width: 40; height: 22; radius: 11
+                opacity: PowerService.chargeLimitSupported ? 1 : 0.4
+                color: PowerService.chargeLimitEnabled
+                    ? (theme ? theme.active : "#a6cadd")
+                    : (theme ? theme.empty : "#336279")
+                Rectangle {
+                    x: PowerService.chargeLimitEnabled ? parent.width - width - 2 : 2; y: 2
+                    width: 18; height: 18; radius: 9
+                    color: PowerService.chargeLimitEnabled ? "#ffffff" : (theme ? theme.text : "#c2c5c6")
+                    Behavior on x { NumberAnimation { duration: 150 } }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: PowerService.chargeLimitSupported
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: PowerService.toggleChargeLimit()
+                }
+            }
         }
 
         // Güç modu seçici başlık
@@ -164,6 +205,79 @@ Item {
                         font.bold: modelData.key === root.mode
                     }
                 }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true; height: 1
+            color: theme ? theme.border : "#66376075"
+            opacity: 0.6
+        }
+
+        // Uyku zamanlayıcısı
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                Layout.fillWidth: true
+                text: "Uyku Zamanlayıcısı"
+                color: theme ? theme.textMuted : "#7fa8bc"
+                font.pixelSize: 10
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
+            Text {
+                text: PowerService.sleepMinutes > 0 ? PowerService.sleepMinutes + " dk" : "Kapalı"
+                color: theme ? theme.textMuted : "#7fa8bc"
+                font.pixelSize: 9
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 3
+            Repeater {
+                model: PowerService.sleepOptions
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 24
+                    radius: 5
+                    color: PowerService.sleepMinutes === modelData
+                        ? (theme ? theme.active : "#a6cadd")
+                        : (theme ? theme.empty : "#336279")
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData === 0 ? "Kapalı" : modelData + " dk"
+                        color: PowerService.sleepMinutes === modelData
+                            ? (theme ? theme.activeText : "#272727")
+                            : (theme ? theme.text : "#c2c5c6")
+                        font.pixelSize: 8
+                        font.family: theme ? theme.fontFamily : "monospace"
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: PowerService.setSleepMinutes(modelData)
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 28
+            radius: 6
+            color: theme ? theme.empty : "#336279"
+            Text {
+                anchors.centerIn: parent
+                text: "Şimdi Uyku"
+                color: theme ? theme.text : "#c2c5c6"
+                font.pixelSize: 10
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: PowerService.suspend()
             }
         }
     }
