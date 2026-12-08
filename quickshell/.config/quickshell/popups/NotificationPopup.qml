@@ -127,6 +127,28 @@ Item {
                                      : (theme ? theme.textMuted : "#7fa8bc")
                             }
 
+                            // Bildirim görseli / uygulama ikonu
+                            Rectangle {
+                                width: 38; height: 38; radius: 6
+                                Layout.alignment: Qt.AlignVCenter
+                                color: theme ? theme.empty : "#336279"
+                                clip: true
+                                visible: (model.image || "") !== "" || (model.appIcon || "") !== ""
+
+                                Image {
+                                    anchors.fill: parent
+                                    source: (model.image || "") !== ""
+                                        ? model.image
+                                        : Quickshell.iconPath(model.appIcon || "")
+                                    sourceSize.width: 76
+                                    sourceSize.height: 76
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: false
+                                    visible: status === Image.Ready
+                                }
+                            }
+
                             // Bildirim içeriği: başlık + mesaj
                             ColumnLayout {
                                 Layout.fillWidth: true

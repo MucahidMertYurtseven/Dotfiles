@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Io
 import qs.services
 import qs.components
 
@@ -22,7 +23,28 @@ Item {
     property string _password: ""
     property string _error: ""
 
+    property bool _qrOpen: false
+    property int _qrNonce: 0
+    property string _qrError: ""
+
     anchors.fill: parent
+
+    function _showQr() {
+        if (!NetworkService.connectedSsid) return
+        _qrError = ""
+        _qrOpen = true
+        qrProc.command = [
+            "/bin/sh",
+            Quickshell.shellDir + "/scripts/wifi_qr.sh",
+            NetworkService.connectedSsid,
+            "/tmp/qs_wifi_qr.png"
+        ]
+        qrProc.running = true
+    }
+
+    function _closeQr() {
+        _qrOpen = false
+    }
 
     function _startScan() {
         NetworkService.setWifiScanning(true)
@@ -67,6 +89,7 @@ Item {
             scanStopTimer.stop()
             NetworkService.setWifiScanning(false)
             _cancelPassword()
+            _qrOpen = false
         }
     }
 
@@ -75,6 +98,13 @@ Item {
         interval: 10000
         repeat: false
         onTriggered: NetworkService.setWifiScanning(false)
+    }
+
+    Process {
+        id: qrProc
+        command: []
+        running: false
+        onExited: root._qrNonce++
     }
 
     // Popup arkaplanı
@@ -180,6 +210,27 @@ Item {
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "monospace"
                 Layout.fillWidth: true
+            }
+
+            Rectangle {
+                visible: NetworkService.wifiEnabled && NetworkService.connectedWifi
+                implicitWidth: qrText.implicitWidth + 12
+                implicitHeight: 20
+                radius: 5
+                color: theme ? theme.hover : "#53b6a4"
+                Text {
+                    id: qrText
+                    anchors.centerIn: parent
+                    text: "QR"
+                    color: theme ? theme.textBright : "#f7f7f7"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root._showQr()
+                }
             }
 
             Rectangle {
@@ -458,4 +509,82 @@ Item {
             }
         }
     }
+    // Wi-Fi QR paylaşım paneli
+    Rectangle {
+        id: qrPanel
+        visible: root._qrOpen
+        z: 25
+        width: parent.width - 28
+        height: 266
+        anchors.centerIn: parent
+        radius: 10
+        color: theme ? theme.bgPopup : "#143545"
+        border.color: theme ? theme.border : "#66376075"
+        border.width: 1
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 12
+            spacing: 7
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "Wi-Fi QR"
+                    color: theme ? theme.textBright : "#f7f7f7"
+                    font.pixelSize: 12
+                    font.bold: true
+                    font.family: theme ? theme.fontFamily : "monospace"
+                }
+                Text {
+                    text: "×"
+                    color: theme ? theme.textMuted : "#7fbcb1"
+                    font.pixelSize: 16
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root._closeQr()
+                    }
+                }
+            }
+
+            Image {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 168
+                Layout.preferredHeight: 168
+                source: "file:///tmp/qs_wifi_qr.png?" + root._qrNonce
+                sourceSize.width: 336
+                sourceSize.height: 336
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                cache: false
+                onStatusChanged: {
+                    if (status === Image.Error) root._qrError = "QR oluşturulamadı"
+                    else if (status === Image.Ready) root._qrError = ""
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: NetworkService.connectedSsid
+                color: theme ? theme.text : "#c2c6c5"
+                font.pixelSize: 10
+                font.family: theme ? theme.fontFamily : "monospace"
+                elide: Text.ElideRight
+            }
+
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                visible: root._qrError !== ""
+                text: root._qrError
+                color: theme ? theme.warn : "#d09caa"
+                font.pixelSize: 9
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
+        }
+    }
+
 }
