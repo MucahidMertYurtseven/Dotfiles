@@ -196,6 +196,12 @@ ShellRoot {
         }
     }
 
+    IpcHandler {
+        target: "brightness"
+        function up(): void { BrightnessService.step(0.05) }
+        function down(): void { BrightnessService.step(-0.05) }
+    }
+
     // Her popup tipi için genişlik döndür
     function popupWidth(type, scr) {
         if (!type) return 1
@@ -224,11 +230,11 @@ ShellRoot {
             case "wifi": return 340
             case "bluetooth": return 340
             case "volume": return 470
-            case "brightness": return 160
-            case "battery": return 190
+            case "brightness": return 300
+            case "battery": return 390
             case "power": return 225
             case "media": return 340
-            case "weather": return 525
+            case "weather": return 650
             case "launcher": return 450
             case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
             default: return 1
@@ -289,6 +295,9 @@ ShellRoot {
                 summary: notification.summary || "",
                 body: notification.body || "",
                 urgency: notification.urgency || 0,
+                appName: notification.appName || "",
+                appIcon: notification.appIcon || "",
+                image: notification.image || "",
                 ref: notification
             })
 
@@ -504,20 +513,48 @@ ShellRoot {
                     }
                 }
 
-                // Açılma animasyonu (QML tarafındaki animasyonlar kapatıldı)
-                SequentialAnimation {
+                // Açılma animasyonu — hafif yaylı / "gooey" his
+                ParallelAnimation {
                     id: popupOpenAnim
                     running: false
-                    PropertyAction { target: popupItem; property: "scale"; value: 1 }
-                    PropertyAction { target: popupItem; property: "opacity"; value: 1 }
+                    NumberAnimation {
+                        target: popupItem
+                        property: "scale"
+                        from: 0.92
+                        to: 1
+                        duration: 280
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 1.15
+                    }
+                    NumberAnimation {
+                        target: popupItem
+                        property: "opacity"
+                        from: 0
+                        to: 1
+                        duration: 170
+                        easing.type: Easing.OutCubic
+                    }
                 }
 
                 // Kapanma animasyonu
-                SequentialAnimation {
+                ParallelAnimation {
                     id: popupCloseAnim
                     running: false
-                    PropertyAction { target: popupItem; property: "scale"; value: 1 }
-                    PropertyAction { target: popupItem; property: "opacity"; value: 0 }
+                    NumberAnimation {
+                        target: popupItem
+                        property: "scale"
+                        from: 1
+                        to: 0.96
+                        duration: 140
+                        easing.type: Easing.InCubic
+                    }
+                    NumberAnimation {
+                        target: popupItem
+                        property: "opacity"
+                        from: 1
+                        to: 0
+                        duration: 120
+                    }
                 }
 
                 // Popup içerikleri — Loader ile sync yüklenir, animasyon başlamadan hazır olur
