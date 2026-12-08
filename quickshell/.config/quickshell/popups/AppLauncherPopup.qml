@@ -91,6 +91,11 @@ Item {
 
         root._filteredApps = result
         root._selectedIndex = 0
+        Qt.callLater(function() { if (appList) appList.positionViewAtBeginning() })
+    }
+
+    function findSearchField() {
+        return searchField
     }
 
     function _launchSelected() {
@@ -104,6 +109,21 @@ Item {
                 Quickshell.execDetached(["sh", "-c", cmd])
                 AppState.activePopup = ""
             }
+        }
+    }
+
+    Rectangle {
+        width: 40; height: 4; radius: 2
+        anchors.top: parent.top
+        anchors.topMargin: 5
+        anchors.horizontalCenter: parent.horizontalCenter
+        color: "#444444"
+        z: 5
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -8
+            cursorShape: Qt.PointingHandCursor
+            onClicked: AppState.activePopup = ""
         }
     }
 

@@ -85,6 +85,32 @@ Item {
         border.color: theme ? theme.border : "#66376075"; border.width: 1
     }
 
+    // Üst orta tutamak: tıklayınca kapanır
+    Rectangle {
+        width: 44; height: 5; radius: 2.5
+        anchors.top: parent.top
+        anchors.topMargin: 6
+        anchors.horizontalCenter: parent.horizontalCenter
+        color: "#555555"
+        z: 10
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -8
+            cursorShape: Qt.PointingHandCursor
+            onClicked: AppState.activePopup = ""
+        }
+    }
+
+    MouseArea {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 24
+        z: 40
+        cursorShape: Qt.PointingHandCursor
+        onClicked: AppState.activePopup = ""
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: theme?.popupPad ?? 12
@@ -99,20 +125,46 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 6
+
+                Rectangle {
+                    width: 24; height: 24; radius: 6
+                    color: theme ? theme.empty : "#1a1a1a"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹"
+                        color: theme ? theme.textBright : "#ffffff"
+                        font.pixelSize: 15
+                        font.bold: true
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: AppState.activePopup = ""
+                    }
+                }
+
                 Text {
-                    text: "Takvim"
-                    color: theme ? theme.textBright : "#f7f7f7"
+                    text: {
+                        var d = root.selectedDate
+                        var wd = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"]
+                        return d.getDate() + " " + root._months[d.getMonth()] + " " + d.getFullYear() + ", " + wd[d.getDay()]
+                    }
+                    color: theme ? theme.textBright : "#ffffff"
                     font.pixelSize: 13
                     font.bold: true
                     font.family: theme ? theme.fontFamily : "monospace"
                     Layout.fillWidth: true
+                    elide: Text.ElideRight
                 }
                 Text {
                     text: {
                         var d = root._now
-                        return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0")
+                        return String(d.getHours()).padStart(2, "0") + ":"
+                            + String(d.getMinutes()).padStart(2, "0") + ":"
+                            + String(d.getSeconds()).padStart(2, "0")
                     }
-                    color: theme ? theme.textMuted : "#7fa8bc"
+                    color: theme ? theme.textMuted : "#9a9a9a"
                     font.pixelSize: 11
                     font.family: theme ? theme.fontFamily : "monospace"
                 }

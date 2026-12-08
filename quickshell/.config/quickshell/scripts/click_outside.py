@@ -11,6 +11,8 @@ import subprocess
 import time
 
 RECT = "/tmp/qs_popup_rect"
+ISLAND_RECT = "/tmp/qs_island_rect"
+RECT_FILES = [RECT, ISLAND_RECT]
 BTN = {0x110, 0x111, 0x112}  # left, right, middle
 EV_KEY = 1
 
@@ -45,12 +47,20 @@ def cursor_pos():
 
 
 def outside_popup(x, y):
-    try:
-        with open(RECT, "r", encoding="utf-8") as f:
-            rx, ry, rw, rh = [int(v) for v in f.read().split()[:4]]
-        return not (rx <= x <= rx + rw and ry <= y <= ry + rh)
-    except Exception:
+    rects = []
+    for path in RECT_FILES:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                rx, ry, rw, rh = [int(v) for v in f.read().split()[:4]]
+            rects.append((rx, ry, rw, rh))
+        except Exception:
+            pass
+    if not rects:
         return False
+    for rx, ry, rw, rh in rects:
+        if rx <= x <= rx + rw and ry <= y <= ry + rh:
+            return False
+    return True
 
 
 def close_popup():

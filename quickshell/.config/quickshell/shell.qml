@@ -146,6 +146,37 @@ ShellRoot {
         }
     }
 
+    // configv3 — solid siyah/beyaz ada teması
+    Item {
+        id: solidTheme
+        visible: false
+        readonly property color bgDark: "#000000"
+        readonly property color bgBar: "#000000"
+        readonly property color bgPopup: "#080808"
+        readonly property color bgPopupBlur: "#000000"
+        readonly property color text: "#e6e6e6"
+        readonly property color textBright: "#ffffff"
+        readonly property color textMuted: "#9a9a9a"
+        readonly property color border: "#2a2a2a"
+        readonly property color hover: "#1c1c1c"
+        readonly property color active: "#ffffff"
+        readonly property color activeText: "#000000"
+        readonly property color empty: "#141414"
+        readonly property color warn: "#ff9aa2"
+        readonly property color green: "#7ee2a8"
+        readonly property color base: "#000000"
+        readonly property color mantle: "#080808"
+        readonly property color surface1: "#141414"
+        readonly property color surface2: "#1c1c1c"
+        readonly property int barHeight: 50
+        readonly property int moduleRadius: 8
+        readonly property int moduleHeight: 16
+        readonly property int popupRadius: 20
+        readonly property int popupPad: 14
+        readonly property int popupWidth: 320
+        readonly property string fontFamily: liveTheme.fontFamily
+    }
+
     // Aktif popup'ı kapat (AppState üzerinden)
     function closeActivePopup() {
         AppState.activePopup = ""
@@ -206,7 +237,7 @@ ShellRoot {
     function popupWidth(type, scr) {
         if (!type) return 1
         switch (type) {
-            case "calendar": return 620
+            case "calendar": return 860
             case "notifications": return 320
             case "wifi": return 320
             case "bluetooth": return 320
@@ -215,8 +246,9 @@ ShellRoot {
             case "battery": return 320
             case "power": return 320
             case "media": return 620
+            case "island-media": return 520
             case "weather": return 620
-            case "launcher": return 400
+            case "launcher": return 420
             case "wallpaper": return (scr ? scr.width : Screen.width) * 0.60
             default: return 1
         }
@@ -225,7 +257,7 @@ ShellRoot {
     function popupHeight(type, scr) {
         if (!type) return 1
         switch (type) {
-            case "calendar": return 340
+            case "calendar": return 560
             case "notifications": return 300
             case "wifi": return 340
             case "bluetooth": return 340
@@ -234,8 +266,9 @@ ShellRoot {
             case "battery": return 390
             case "power": return 225
             case "media": return 340
+            case "island-media": return 300
             case "weather": return 650
-            case "launcher": return 450
+            case "launcher": return 460
             case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
             default: return 1
         }
@@ -401,24 +434,16 @@ ShellRoot {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    WorkspaceIndicator { theme: liveTheme; monitor: hyprMonitor }
+                    WorkspaceIndicator { theme: solidTheme; monitor: hyprMonitor }
                     WeatherWidget {
-                        theme: liveTheme
+                        theme: solidTheme
                         onClicked: root.openPopup("weather", modelData.name)
                     }
-                    SysResourceWidget { theme: liveTheme }
+                    SysResourceWidget { theme: solidTheme }
                 }
 
-                // Orta bölüm: Saat / Medya bilgisi
-                ClockWidget {
-                    id: clockWidget
-                    theme: liveTheme
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.verticalCenter: parent.verticalCenter
-                    onClicked: {
-                        root.openPopup(clockWidget._showMedia ? "media" : "calendar", modelData.name)
-                    }
-                }
+                // Orta bölüm: dinamik ada ayrı bir overlay penceresinde
+                // (aşağıdaki "DİNAMİK ADA KATMANI" bölümüne bakın)
 
                 // Sağ bölüm: Bildirim, Ağ, Ses/Pil, Güç
                 Row {
@@ -427,25 +452,119 @@ ShellRoot {
                     spacing: 6
 
                     NotificationWidget {
-                        theme: liveTheme
+                        theme: solidTheme
                         onNotifyClicked: root.openPopup("notifications", modelData.name)
                     }
                     NetworkWidget {
-                        theme: liveTheme
+                        theme: solidTheme
                         onWifiClicked: root.openPopup("wifi", modelData.name)
                         onBluetoothClicked: root.openPopup("bluetooth", modelData.name)
                     }
                     SystemControlsWidget {
-                        theme: liveTheme
+                        theme: solidTheme
                         onBatteryClicked: root.openPopup("battery", modelData.name)
                         onBrightnessClicked: root.openPopup("brightness", modelData.name)
                         onVolumeClicked: root.openPopup("volume", modelData.name)
                     }
                     PowerButtonWidget {
-                        theme: liveTheme
+                        theme: solidTheme
                         onPowerClicked: root.openPopup("power", modelData.name)
                     }
                 }
+            }
+        }
+    }
+
+    // ============================================================
+    // DİNAMİK ADA KATMANI — tek morphing kapsül
+    // Barın ortasında durur; genişleyince takvim / medya / arama
+    // aynı kapsülün içinden aşağı doğru açılır.
+    // ============================================================
+    Variants { model: Quickshell.screens;
+        PanelWindow {
+            id: islandWindow
+            property var modelData; screen: modelData
+            readonly property var hyprMonitor: {
+                var list = Hyprland.monitors.values
+                for (var i = 0; i < list.length; i++)
+                    if (list[i].name === modelData.name) return list[i]
+                return null
+            }
+            readonly property real _maxW: Math.min(980, modelData.width - 2)
+            readonly property real _maxH: Math.min(640, modelData.height - 16)
+
+            visible: !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
+            // Bar'ın exclusive zone'u (44 px) bu pencereyi aşağı iter;
+            // negatif margin ile yüzeyi ekranın en üstüne geri çekiyoruz.
+            anchors.top: true; anchors.left: true
+            margins.top: -44
+            margins.left: Math.max(0, Math.round((modelData.width - _maxW) / 2))
+            implicitWidth: _maxW
+            implicitHeight: _maxH
+            exclusiveZone: 0
+            exclusionMode: ExclusionMode.Ignore
+            color: "transparent"
+            WlrLayershell.namespace: "quickshell:island"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: island.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+            // Giriş yalnızca ada dikdörtgeninde; dışı tıklamayı geçirir
+            mask: Region {
+                x: Math.round(island.x)
+                y: Math.round(island.y)
+                width: Math.round(island.width)
+                height: Math.round(island.height)
+                radius: Math.round(island.cornerRadius)
+                shape: RegionShape.Rect
+            }
+
+            DynamicIsland {
+                id: island
+                theme: solidTheme
+                screenName: modelData.name
+                isPopupScreen: AppState.popupScreen === modelData.name
+                maxWidth: islandWindow._maxW
+                maxHeight: islandWindow._maxH
+                anchors.top: parent.top
+                anchors.topMargin: 6
+                anchors.horizontalCenter: parent.horizontalCenter
+                onClockClicked: root.openPopup("calendar", modelData.name)
+                onMediaClicked: root.openPopup("island-media", modelData.name)
+                onCloseRequested: root.closeActivePopup()
+            }
+
+            Shortcut {
+                sequence: "Escape"
+                enabled: island.expanded
+                onActivated: root.closeActivePopup()
+            }
+
+            // Fiziksel dış tıklama servisi için ada dikdörtgeni
+            function _publishIslandRect() {
+                if (!island.expanded) {
+                    Quickshell.execDetached(["sh", "-c", "rm -f /tmp/qs_island_rect"])
+                    return
+                }
+                var ax = (modelData.x || 0) + margins.left + island.x
+                var ay = (modelData.y || 0) + 46 + margins.top + island.y
+                Quickshell.execDetached(["sh", "-c",
+                    "printf '%s %s %s %s\\n' " + Math.round(ax) + " " + Math.round(ay) + " "
+                    + Math.round(island.width) + " " + Math.round(island.height)
+                    + " > /tmp/qs_island_rect"])
+            }
+
+            Connections {
+                target: island
+                function onWidthChanged() { rectTimer.restart() }
+                function onHeightChanged() { rectTimer.restart() }
+                function onExpandedChanged() { islandWindow._publishIslandRect() }
+            }
+
+            Timer {
+                id: rectTimer
+                interval: 60
+                repeat: false
+                onTriggered: islandWindow._publishIslandRect()
             }
         }
     }
@@ -462,6 +581,8 @@ ShellRoot {
             property real _pw: root.popupWidth(_type, modelData) || 1
             property real _ph: root.popupHeight(_type, modelData) || 1
             property real _extraW: (_type === "weather" && AppState.citySearchOpen) ? 335 : 0
+            readonly property bool _inIsland: _type === "calendar"
+                || _type === "island-media" || _type === "launcher"
             property real _left: {
                 if (_type === "weather") return 15
                 if (_type === "" || _type === "calendar" || _type === "media" || _type === "launcher" || _type === "wallpaper")
@@ -470,7 +591,7 @@ ShellRoot {
             }
             property real _top: _type === "wallpaper"
                 ? 48 + Math.max(0, (modelData.height - 48 - _ph) / 2)
-                : 48
+                : (_type === "calendar" || _type === "island-media" || _type === "launcher" ? -44 : 48)
             readonly property var _hyprMon: {
                 var list = Hyprland.monitors.values
                 for (var i = 0; i < list.length; i++)
@@ -478,7 +599,7 @@ ShellRoot {
                 return null
             }
             readonly property int _barReserved: (_hyprMon && _hyprMon.activeWorkspace && _hyprMon.activeWorkspace.hasFullscreen) ? 0 : 46
-            visible: (AppState.activePopup !== "" || AppState.citySearchOpen) && _isPopupScreen
+            visible: !_inIsland && (AppState.activePopup !== "" || AppState.citySearchOpen) && _isPopupScreen
 
             function _publishRect() {
                 var ax = popupWindow._backingWindow ? popupWindow._backingWindow.x : 0
@@ -594,21 +715,13 @@ ShellRoot {
                 }
 
                 // Popup içerikleri — Loader ile sync yüklenir, animasyon başlamadan hazır olur
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: CalendarPopup {
-                        visible: AppState.activePopup === "calendar" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
-                        open: true
-                    }
-                }
+                // (takvim / ada medyası / uygulama arama artık dinamik adanın içinde)
                 Loader {
                     anchors.fill: parent
                     active: true
                     sourceComponent: NotificationPopup {
                         visible: AppState.activePopup === "notifications" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                         dnd: AppState.dndEnabled
                         notificationModel: notifModel
@@ -622,7 +735,7 @@ ShellRoot {
                     active: true
                     sourceComponent: WifiPopup {
                         visible: AppState.activePopup === "wifi" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                     }
                 }
@@ -631,7 +744,7 @@ ShellRoot {
                     active: true
                     sourceComponent: BluetoothPopup {
                         visible: AppState.activePopup === "bluetooth" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                     }
                 }
@@ -640,7 +753,7 @@ ShellRoot {
                     active: true
                     sourceComponent: VolumePopup {
                         visible: AppState.activePopup === "volume" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                     }
                 }
@@ -649,7 +762,7 @@ ShellRoot {
                     active: true
                     sourceComponent: BrightnessPopup {
                         visible: AppState.activePopup === "brightness" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                     }
                 }
@@ -658,7 +771,7 @@ ShellRoot {
                     active: true
                     sourceComponent: PowerPopup {
                         visible: AppState.activePopup === "battery" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                         mode: PowerService.mode
                         batteryPct: UPower.displayDevice?.ready ? Math.round((UPower.displayDevice.percentage || 0) * 100) : 0
@@ -671,7 +784,7 @@ ShellRoot {
                     active: true
                     sourceComponent: PowerMenuPopup {
                         visible: AppState.activePopup === "power" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                     }
                 }
@@ -680,16 +793,7 @@ ShellRoot {
                     active: true
                     sourceComponent: MediaPopup {
                         visible: AppState.activePopup === "media" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: AppLauncherPopup {
-                        visible: AppState.activePopup === "launcher" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                     }
                 }
@@ -699,7 +803,7 @@ ShellRoot {
                     active: true
                     sourceComponent: WeatherPopup {
                         visible: AppState.activePopup === "weather" && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: true
                     }
                 }
@@ -744,7 +848,7 @@ ShellRoot {
                     active: true
                     sourceComponent: CitySearchPopup {
                         visible: AppState.citySearchOpen && AppState.popupScreen === modelData.name
-                        theme: liveTheme
+                        theme: solidTheme
                         open: AppState.citySearchOpen
                     }
                 }
@@ -780,7 +884,7 @@ ShellRoot {
                     delegate: NotificationToast {
                         y: index * 68
                         notifId: model.toastId
-                        theme: liveTheme
+                        theme: solidTheme
                         summary: model.summary
                         body: model.body
                         urgency: model.urgency
