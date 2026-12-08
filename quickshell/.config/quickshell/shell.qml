@@ -480,7 +480,16 @@ ShellRoot {
             color: "transparent"
             WlrLayershell.namespace: "quickshell:popup"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+
+            Connections {
+                target: popupWindow._backingWindow
+                function onActiveChanged() {
+                    if (popupWindow.visible && !popupWindow._backingWindow.active
+                            && AppState.activePopup !== "")
+                        root.closeActivePopup()
+                }
+            }
 
             // Popup içerik kutusu
             Item {
@@ -499,6 +508,7 @@ ShellRoot {
                     function onActivePopupChanged() {
                         if (AppState.activePopup !== "") {
                             popupCloseAnim.stop()
+                            popupItem.forceActiveFocus()
                             // Wallpaper popup manages its own animation
                             if (AppState.activePopup !== "wallpaper") {
                                 popupOpenAnim.restart()
