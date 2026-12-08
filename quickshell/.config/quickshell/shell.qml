@@ -441,12 +441,14 @@ ShellRoot {
     }
 
     // ============================================================
-    // POPUP KATMANI — tam ekran overlay, dış tıklamada kapanır
+    // POPUP KATMANI — sadece popup'ın kapladığı alan input alır
     // ============================================================
     Variants { model: Quickshell.screens;
         PanelWindow {
+            id: popupWindow
             property var modelData; screen: modelData
             property bool _isPopupScreen: AppState.popupScreen === modelData.name
+            property bool _hoverArmed: false
             visible: (AppState.activePopup !== "" || AppState.citySearchOpen) && _isPopupScreen
             anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
             margins.top: 48
@@ -455,12 +457,21 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-            // Popup dışına tıklayınca kapat
-            MouseArea {
-                anchors.fill: parent
-                onClicked: {
-                    if (AppState.citySearchOpen) AppState.citySearchOpen = false
-                    else root.closeActivePopup()
+            // Input/visible region'ı popup dikdörtgeniyle sınırla.
+            // Böylece dışarıya tıklama alttaki pencereye geçer (ilk tıklama kaybolmaz).
+            mask: Region {
+                item: popupItem
+                Region { item: AppState.citySearchOpen ? citySearchContainer : null }
+            }
+
+            Timer {
+                id: leaveCloseTimer
+                interval: 220
+                repeat: false
+                onTriggered: {
+                    if (!popupHover.hovered && !cityHover.hovered && popupWindow._hoverArmed
+                            && AppState.activePopup !== "launcher" && AppState.activePopup !== "wallpaper")
+                        root.closeActivePopup()
                 }
             }
 
@@ -468,8 +479,7 @@ ShellRoot {
             Item {
                 id: popupItem
                 width: popupWidth(AppState.activePopup, modelData) || 1
-                height: popupHeight(AppState.activePopup, modelData) || 1
-                anchors.top: parent.top; anchors.topMargin: AppState.activePopup === "wallpaper" ? (parent.height - height) / 2 : 0
+                height: popupHeight(AppState.activePopup, modelData) || 1                anchors.top: parent.top; anchors.topMargin: AppState.activePopup === "wallpaper" ? (parent.height - height) / 2 : 0
                 x: {
                     var p = AppState.activePopup
                     var w = popupWidth(p, modelData) || 1
@@ -485,10 +495,23 @@ ShellRoot {
                 scale: 0.88
                 transformOrigin: Item.Top
 
+                HoverHandler {
+                    id: popupHover
+                    onHoveredChanged: {
+                        if (hovered) {
+                            popupWindow._hoverArmed = true
+                            leaveCloseTimer.stop()
+                        } else if (popupWindow._hoverArmed) {
+                            leaveCloseTimer.restart()
+                        }
+                    }
+                }
+
                 // ActivePopup değişince animasyonu tetikle
                 Connections {
                     target: AppState
                     function onActivePopupChanged() {
+                        popupWindow._hoverArmed = false
                         if (AppState.activePopup !== "") {
                             popupCloseAnim.stop()
                             // Wallpaper popup manages its own animation
@@ -666,6 +689,14 @@ ShellRoot {
                 transformOrigin: Item.Top
                 Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
                 Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
+
+                HoverHandler {
+                    id: cityHover
+                    onHoveredChanged: {
+                        if (hovered) leaveCloseTimer.stop()
+                        else if (popupWindow._hoverArmed) leaveCloseTimer.restart()
+                    }
+                }
 
                 Loader {
                     anchors.fill: parent
@@ -873,6 +904,15 @@ ShellRoot {
             var layout = idx >= 0 ? data.substring(idx + 1) : data
             root._layoutOsdArmed = false
             AppState.showOsd("layout", /Turkish|Türkçe/i.test(layout) ? 1 : 0)
+        }
+        function onActiveToplevelChanged() {
+            // Başka bir pencereye geçildiyse açık popup'ı kapat
+            if (AppState.activePopup !== "" || AppState.citySearchOpen)
+                root.closeActivePopup()
+        }
+        function onFocusedWorkspaceChanged() {
+            if (AppState.activePopup !== "" || AppState.citySearchOpen)
+                root.closeActivePopup()
         }
     }
 }
