@@ -1,22 +1,20 @@
 // ============================================================
-// SES POPUP'I — ses seviyesi göstergesi ve slider
-// Pipewire üzerinden varsayılan hoparlörü kontrol eder
+// SES POPUP'I — çıkış/giriş cihazları, seviyeler ve uygulama miksırı
+// Pipewire / WirePlumber üzerinden native kontrol.
 // ============================================================
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Services.Pipewire
+import qs.services
 import qs.components
 
 Item {
     id: root
     property Item theme: null
-
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
     property bool open: false
 
-    property real vol: Pipewire.defaultAudioSink?.audio?.volume ?? 0
-    property bool muted: Pipewire.defaultAudioSink?.audio?.muted ?? false
+    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
 
     anchors.fill: parent
 
@@ -29,154 +27,290 @@ Item {
     }
 
     ColumnLayout {
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: theme?.popupPad ?? 12 }
-        spacing: 10
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; margins: theme?.popupPad ?? 12 }
+        spacing: 7
 
-        // Ses cihaz adı
-        Text {
-            text: Pipewire.defaultAudioSink?.description ?? Pipewire.defaultAudioSink?.name ?? "Ses"
-            color: theme ? theme.textMuted : "#7fa8bc"
-            font.pixelSize: 10
-            font.family: theme ? theme.fontFamily : "monospace"
+        // Başlık
+        RowLayout {
             Layout.fillWidth: true
-            elide: Text.ElideRight
+            Text {
+                text: "Ses"
+                color: theme ? theme.textBright : "#f7f7f7"
+                font.pixelSize: 13
+                font.bold: true
+                font.family: theme ? theme.fontFamily : "monospace"
+                Layout.fillWidth: true
+            }
+            Text {
+                text: AudioService.ready ? "PipeWire" : "Bağlanıyor…"
+                color: theme ? theme.textMuted : "#7fa8bc"
+                font.pixelSize: 9
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
         }
 
-        // Ses ikonu + yüzde + mute düğmesi
+        // Çıkış
+        Text {
+            text: "ÇIKIŞ"
+            color: theme ? theme.textMuted : "#7fa8bc"
+            font.pixelSize: 9
+            font.family: theme ? theme.fontFamily : "monospace"
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 4
+            Repeater {
+                model: AudioService.outputDevices
+                DeviceChip {
+                    theme: root.theme
+                    label: AudioService._label(modelData)
+                    selected: AudioService.defaultOutput === modelData
+                    onClicked: AudioService.setDefaultOutput(modelData)
+                }
+            }
+        }
+
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
 
             ColorizedIcon {
                 source: {
-                    if (root.muted) return root._icon + "audio-volume-muted-symbolic.svg"
-                    if (root.vol === 0) return root._icon + "audio-volume-off-symbolic.svg"
-                    if (root.vol >= 0.50) return root._icon + "audio-volume-high-symbolic.svg"
+                    if (AudioService.muted) return root._icon + "audio-volume-muted-symbolic.svg"
+                    if (AudioService.volume === 0) return root._icon + "audio-volume-off-symbolic.svg"
+                    if (AudioService.volume >= 0.50) return root._icon + "audio-volume-high-symbolic.svg"
                     return root._icon + "audio-volume-medium-symbolic.svg"
                 }
-                iconSize: 28
-                iconColor: root.muted ? (theme ? theme.warn : "#d09caa") : (theme ? theme.text : "#c2c5c6")
+                iconSize: 20
+                iconColor: AudioService.muted
+                    ? (theme ? theme.warn : "#d09caa")
+                    : (theme ? theme.text : "#c2c5c6")
             }
 
             Text {
-                text: root.muted ? "Sessiz" : Math.round(root.vol * 100) + "%"
+                text: AudioService.muted ? "Sessiz" : Math.round(AudioService.volume * 100) + "%"
                 color: theme ? theme.text : "#c2c5c6"
-                font.pixelSize: 16
+                font.pixelSize: 14
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "monospace"
                 Layout.fillWidth: true
             }
 
-            // Mute toggle düğmesi
             Rectangle {
-                width: 40; height: 30; radius: 6
-                color: root.muted ? (theme ? theme.hover : "#5394b6") : (theme ? theme.empty : "#336279")
+                width: 38; height: 26; radius: 6
+                color: AudioService.muted
+                    ? (theme ? theme.hover : "#5394b6")
+                    : (theme ? theme.empty : "#336279")
                 border.color: theme ? theme.border : "#66376075"
                 border.width: 1
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: root.muted ? root._icon + "audio-volume-muted-symbolic.svg" : root._icon + "audio-volume-high-symbolic.svg"
-                    iconSize: 16
-                    iconColor: root.muted ? (theme ? theme.warn : "#d09caa") : (theme ? theme.text : "#c2c5c6")
+                    source: AudioService.muted
+                        ? root._icon + "audio-volume-muted-symbolic.svg"
+                        : root._icon + "audio-volume-high-symbolic.svg"
+                    iconSize: 14
+                    iconColor: AudioService.muted
+                        ? (theme ? theme.warn : "#d09caa")
+                        : (theme ? theme.text : "#c2c5c6")
                 }
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        var a = Pipewire.defaultAudioSink?.audio
-                        if (a) a.muted = !a.muted
-                    }
+                    onClicked: AudioService.toggleMute()
                 }
             }
         }
 
-        // Ayraç
-        Rectangle {
-            Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#66376075"
-            opacity: 0.6
-        }
-
-        // Ses slider'ı
-        Item {
-            id: slider
+        LevelSlider {
             Layout.fillWidth: true
-            Layout.preferredHeight: 32
-            Layout.leftMargin: 4; Layout.rightMargin: 4
+            theme: root.theme
+            value: AudioService.volume
+            muted: AudioService.muted
+            onMoved: function(v) { AudioService.setVolume(v) }
+        }
 
-            property real value: root.vol
-            readonly property real _pos: Math.min(value, 1.0)
-            property bool _dragging: false
-            property bool _clicking: false
-            property bool _hovered: false
-            property real _scaleY: _hovered || _dragging ? 1.0 : 0.75
-            Behavior on _scaleY { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#66376075"; opacity: 0.55 }
 
-            onValueChanged: {
-                if (_dragging || _clicking) {
-                    var a = Pipewire.defaultAudioSink?.audio
-                    if (a) a.volume = value
+        // Giriş / mikrofon
+        Text {
+            text: "GİRİŞ"
+            color: theme ? theme.textMuted : "#7fa8bc"
+            font.pixelSize: 9
+            font.family: theme ? theme.fontFamily : "monospace"
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 4
+            Repeater {
+                model: AudioService.inputDevices
+                DeviceChip {
+                    theme: root.theme
+                    label: AudioService._label(modelData)
+                    selected: AudioService.defaultInput === modelData
+                    onClicked: AudioService.setDefaultInput(modelData)
                 }
             }
+        }
 
-            // Slider arkaplan (boş kısım)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            ColorizedIcon {
+                source: AudioService.micMuted
+                    ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
+                    : root._icon + "microphone-sensitivity-high-symbolic.svg"
+                iconSize: 18
+                iconColor: AudioService.micMuted
+                    ? (theme ? theme.warn : "#d09caa")
+                    : (theme ? theme.text : "#c2c5c6")
+            }
+
+            Text {
+                text: AudioService.micMuted ? "Mikrofon sessiz" : Math.round(AudioService.micVolume * 100) + "%"
+                color: theme ? theme.text : "#c2c5c6"
+                font.pixelSize: 13
+                font.family: theme ? theme.fontFamily : "monospace"
+                Layout.fillWidth: true
+            }
+
             Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                height: 8
-                radius: height / 2
-                color: theme ? theme.border : "#66376075"
-
-                transform: Scale { origin.y: 4; yScale: slider._scaleY }
-
-                // Slider dolu kısım
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: parent.width * slider._pos
-                    radius: parent.radius
-                    color: theme ? theme.active : "#a6cadd"
-
-                    // Parlaklık efekti
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
-                        anchors.topMargin: 1
-                        width: parent.width * 0.8
-                        height: parent.height * 0.3
-                        radius: height / 2
-                        color: Qt.rgba(1, 1, 1, 0.15)
-                        visible: parent.width > 2
-                    }
+                width: 38; height: 26; radius: 6
+                color: AudioService.micMuted
+                    ? (theme ? theme.hover : "#5394b6")
+                    : (theme ? theme.empty : "#336279")
+                border.color: theme ? theme.border : "#66376075"
+                border.width: 1
+                ColorizedIcon {
+                    anchors.centerIn: parent
+                    source: AudioService.micMuted
+                        ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
+                        : root._icon + "microphone-sensitivity-high-symbolic.svg"
+                    iconSize: 14
+                    iconColor: AudioService.micMuted
+                        ? (theme ? theme.warn : "#d09caa")
+                        : (theme ? theme.text : "#c2c5c6")
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: AudioService.toggleMicMute()
                 }
             }
+        }
 
-            // Slider fare etkileşimi
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
+        LevelSlider {
+            Layout.fillWidth: true
+            theme: root.theme
+            value: AudioService.micVolume
+            muted: AudioService.micMuted
+            onMoved: function(v) { AudioService.setMicVolume(v) }
+        }
 
-                onEntered: slider._hovered = true
-                onExited: slider._hovered = false
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#66376075"; opacity: 0.55 }
 
-                onPressed: (mouse) => {
-                    slider._dragging = true
-                    slider._clicking = true
-                    slider.value = Math.max(0, Math.min(1, mouse.x / width))
-                }
+        // Uygulama miksırı
+        RowLayout {
+            Layout.fillWidth: true
+            Text {
+                text: "UYGULAMALAR"
+                color: theme ? theme.textMuted : "#7fa8bc"
+                font.pixelSize: 9
+                font.family: theme ? theme.fontFamily : "monospace"
+                Layout.fillWidth: true
+            }
+            Text {
+                text: AudioService.appStreams.length > 0 ? AudioService.appStreams.length + " aktif" : ""
+                color: theme ? theme.textMuted : "#7fa8bc"
+                font.pixelSize: 9
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
+        }
 
-                onPositionChanged: (mouse) => {
-                    if (slider._dragging && pressed) {
-                        slider.value = Math.max(0, Math.min(1, mouse.x / width))
+        ScrollView {
+            id: appScroll
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: availableWidth
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            ScrollBar.vertical.interactive: true
+
+            Column {
+                width: appScroll.availableWidth
+                spacing: 5
+
+                Repeater {
+                    model: AudioService.appStreams
+                    Column {
+                        id: appRow
+                        width: parent.width
+                        spacing: 2
+                        property var node: modelData
+
+                        RowLayout {
+                            width: parent.width - 10
+                            spacing: 6
+                            Text {
+                                text: appRow.node ? String(appRow.node.name) : ""
+                                color: root.theme ? root.theme.text : "#c2c5c6"
+                                font.pixelSize: 11
+                                font.family: root.theme ? root.theme.fontFamily : "monospace"
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                text: appRow.node && appRow.node.audio
+                                    ? (appRow.node.audio.muted ? "Sessiz" : Math.round(appRow.node.audio.volume * 100) + "%")
+                                    : ""
+                                color: root.theme ? root.theme.textMuted : "#7fa8bc"
+                                font.pixelSize: 9
+                                font.family: root.theme ? root.theme.fontFamily : "monospace"
+                            }
+                            Rectangle {
+                                width: 26; height: 22; radius: 5
+                                color: appRow.node && appRow.node.audio && appRow.node.audio.muted
+                                    ? (root.theme ? root.theme.hover : "#5394b6")
+                                    : (root.theme ? root.theme.empty : "#336279")
+                                ColorizedIcon {
+                                    anchors.centerIn: parent
+                                    source: appRow.node && appRow.node.audio && appRow.node.audio.muted
+                                        ? root._icon + "audio-volume-muted-symbolic.svg"
+                                        : root._icon + "audio-volume-high-symbolic.svg"
+                                    iconSize: 12
+                                    iconColor: appRow.node && appRow.node.audio && appRow.node.audio.muted
+                                        ? (root.theme ? root.theme.warn : "#d09caa")
+                                        : (root.theme ? root.theme.text : "#c2c5c6")
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: AudioService.toggleAppMute(appRow.node)
+                                }
+                            }
+                        }
+
+                        LevelSlider {
+                            width: parent.width - 10
+                            theme: root.theme
+                            value: appRow.node && appRow.node.audio ? appRow.node.audio.volume : 0
+                            muted: appRow.node && appRow.node.audio ? appRow.node.audio.muted : false
+                            onMoved: function(v) { AudioService.setAppVolume(appRow.node, v) }
+                        }
                     }
                 }
 
-                onReleased: {
-                    slider._dragging = false
-                    slider._clicking = false
+                Text {
+                    width: parent.width
+                    visible: AudioService.appStreams.length === 0
+                    text: "Aktif uygulama sesi yok"
+                    color: root.theme ? root.theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 10
+                    font.family: root.theme ? root.theme.fontFamily : "monospace"
+                    horizontalAlignment: Text.AlignHCenter
+                    topPadding: 8
                 }
             }
         }
