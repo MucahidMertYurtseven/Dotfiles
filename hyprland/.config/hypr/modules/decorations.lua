@@ -23,9 +23,10 @@ hl.config({
     --BORDER--
     general = {
         gaps_in = 2,
-        gaps_out = 2,
+        gaps_out = 4, 
 
         border_size = 2,
+
         
         col = {
             active_border = get_active_border(),
@@ -37,8 +38,7 @@ hl.config({
 
     decoration = {
         rounding = 8,
-        rounding_power = 2,
-        
+        rounding_power = 6, 
         active_opacity = 1,
         inactive_opacity = 0.9,
 
@@ -96,10 +96,10 @@ hl.animation({ leaf = "global",      enabled = true, speed = 10,  bezier = "defa
 -- border: focus değişiminde tetiklenir, hızlı olsun (5→8)
 hl.animation({ leaf = "border",      enabled = true, speed = 8,   bezier = "easeOutCubic" })
 -- pencere açma/kapama/taşıma
-hl.animation({ leaf = "windows",     enabled = true, speed = 5,   bezier = "easeOutCubic" })
-hl.animation({ leaf = "windowsIn",   enabled = true, speed = 5,   bezier = "easeOutCubic", style = "slide" })
-hl.animation({ leaf = "windowsOut",  enabled = true, speed = 5,   bezier = "easeOutCubic", style = "popin 80%" })
-hl.animation({ leaf = "windowsMove", enabled = true, speed = 3.5, bezier = "easeOutCubic" })
+hl.animation({ leaf = "windows",     enabled = true, speed = 3,   bezier = "easeOutCubic" })
+hl.animation({ leaf = "windowsIn",   enabled = true, speed = 3,   bezier = "easeOutCubic", style = "slide" })
+hl.animation({ leaf = "windowsOut",  enabled = true, speed = 3,   bezier = "easeOutCubic", style = "popin 80%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3, bezier = "easeOutCubic" })
 -- fade: normalize edildi (1.73/1.46 → 3.0, çok yavaş hissettiriyordu)
 hl.animation({ leaf = "fadeIn",      enabled = true, speed = 3.0, bezier = "almostLinear" })
 hl.animation({ leaf = "fadeOut",     enabled = true, speed = 3.0, bezier = "almostLinear" })

@@ -4,7 +4,7 @@
 ---
 hl.monitor({
     output   = "HDMI-A-1",
-    mode     = "1920x1080",
+    mode     = "1920x1080@100",
     position = "0x0",
     scale    = "1.0",
 })
@@ -22,7 +22,7 @@ hl.monitor({
      disabled = true
 })
 
--- Workspace assignments
+--Workspace assignments
 -- External (HDMI-A-1): 1-5, Internal (eDP-1): 6-10
 hl.workspace_rule({ workspace = "1", monitor = "HDMI-A-1", default = true, persistent = true })
 hl.workspace_rule({ workspace = "2", monitor = "HDMI-A-1", persistent = true })

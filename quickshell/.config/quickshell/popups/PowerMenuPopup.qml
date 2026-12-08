@@ -19,9 +19,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2143630"
+        color: theme ? theme.bgPopupBlur : "#b2102935"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#6637756a"; border.width: 1
+        border.color: theme ? theme.border : "#66376075"; border.width: 1
     }
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
@@ -38,12 +38,12 @@ Item {
             ColorizedIcon {
                 source: root._icon + "system-shutdown-symbolic.svg"
                 iconSize: 16
-                iconColor: theme ? theme.textMuted : "#7fbcb1"
+                iconColor: theme ? theme.textMuted : "#7fa8bc"
             }
 
             Text {
                 text: "Sistem"
-                color: theme ? theme.textMuted : "#7fbcb1"
+                color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "monospace"
                 font.bold: true
@@ -54,7 +54,7 @@ Item {
         // Ayraç
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#6637756a"
+            color: theme ? theme.border : "#66376075"
             opacity: 0.6
         }
 
@@ -72,7 +72,7 @@ Item {
                 Layout.fillWidth: true
                 implicitHeight: 40
                 radius: 6
-                color: ma.containsMouse ? (theme ? theme.hover : "#53b6a4") : "transparent"
+                color: ma.containsMouse ? (theme ? theme.hover : "#5394b6") : "transparent"
                 Behavior on color { ColorAnimation { duration: 100 } }
 
                 RowLayout {
@@ -83,13 +83,13 @@ Item {
                     ColorizedIcon {
                         source: root._icon + modelData.icon
                         iconSize: 20
-                        iconColor: theme ? theme.text : "#c2c6c5"
+                        iconColor: theme ? theme.text : "#c2c5c6"
                         Layout.alignment: Qt.AlignVCenter
                     }
 
                     Text {
                         text: modelData.label
-                        color: theme ? theme.text : "#c2c6c5"
+                        color: theme ? theme.text : "#c2c5c6"
                         font.pixelSize: 13
                         font.family: theme ? theme.fontFamily : "monospace"
                         font.bold: true
@@ -99,7 +99,7 @@ Item {
 
                     Text {
                         text: "›"
-                        color: theme ? theme.textMuted : "#7fbcb1"
+                        color: theme ? theme.textMuted : "#7fa8bc"
                         font.pixelSize: 18
                         font.family: theme ? theme.fontFamily : "monospace"
                         Layout.alignment: Qt.AlignVCenter

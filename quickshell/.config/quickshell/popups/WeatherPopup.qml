@@ -37,9 +37,9 @@ Item {
         id: popupItem
         width: 620
         implicitHeight: Math.min(650, mainLayout.implicitHeight + 0)
-        color: theme ? theme.bgPopupBlur : "#b2143630"
+        color: theme ? theme.bgPopupBlur : "#b2102935"
         radius: theme ? theme.popupRadius : 24
-        border.color: theme ? theme.border : "#6637756a"
+        border.color: theme ? theme.border : "#66376075"
         border.width: 1
         clip: true
 

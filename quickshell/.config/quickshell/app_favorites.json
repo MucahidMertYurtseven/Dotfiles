@@ -1,12 +1,14 @@
 [
-  "spotify-launcher.desktop",
+  "vscodium.desktop",
+  "zen.desktop",
+  "org.kde.kate.desktop",
   "logseq-desktop.desktop",
+  "com.tradingview.tradingview.desktop",
+  "com.heroicgameslauncher.hgl.desktop",
+  "spotify-launcher.desktop",
+  "tradingview.desktop",
+  "com.obsproject.Studio.desktop",
   "vesktop.desktop",
   "steam.desktop",
-  "com.heroicgameslauncher.hgl.desktop",
-  "org.kde.kate.desktop",
-  "com.obsproject.Studio.desktop",
-  "zen.desktop",
-  "vscodium.desktop",
-  "tradingview.desktop"
+  "jetbrains-idea.desktop"
 ]

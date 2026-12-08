@@ -10,7 +10,7 @@ Item {
     Rectangle {
         anchors.centerIn: parent
         width: 1; height: 22
-        color: theme ? theme.border : "#6637756a"
+        color: theme ? theme.border : "#66376075"
         opacity: 0.6
     }
 }

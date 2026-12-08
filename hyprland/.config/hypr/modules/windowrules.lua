@@ -7,6 +7,11 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    match = { class = "zen" },
+    opacity = "0.99999 override",
+})
+
+hl.window_rule({
     -- Fix some dragging issues with XWayland
     name  = "fix-xwayland-drags",
     match = {
@@ -21,4 +26,3 @@ hl.window_rule({
 
     no_focus = true,
 })
-

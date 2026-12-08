@@ -56,11 +56,11 @@ ColumnLayout {
                         Layout.bottomMargin: 12
                         wrapMode: Text.WordWrap
                     }
-                    RowLayout {
-                        spacing: 4
-                        Text { text: "routine"; font.family: "Material Symbols Outlined"; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 12 }
-                        Text { text: "Batış: " + WeatherService.sunrise24h; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 10; font.family: "Inter" }
-                    }
+                    //RowLayout {
+                       // spacing: 4
+                        //Text { text: "routine"; font.family: "Material Symbols Outlined"; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 12 }
+                        //Text { text: "Batış: " + WeatherService.sunrise24h; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 10; font.family: "Inter" }
+                    //}
                 }
             }
 

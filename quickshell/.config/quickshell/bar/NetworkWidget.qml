@@ -21,9 +21,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgBar : "#7f143630"
+        color: theme ? theme.bgBar : "#7f102935"
         radius: 14
-        border.color: theme ? theme.border : "#6637756a"
+        border.color: theme ? theme.border : "#66376075"
         border.width: 1
         Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
@@ -41,7 +41,7 @@ Item {
                         ? root._icon + "network-wireless-signal-excellent-symbolic.svg"
                         : root._icon + "network-wireless-signal-none-symbolic.svg"
                     iconSize: 16
-                    iconColor: theme ? theme.active : "#a6ddd3"
+                    iconColor: theme ? theme.active : "#a6cadd"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -51,7 +51,7 @@ Item {
 
             // Ayraç
             Item { width: 8; height: 32
-                Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: theme ? theme.border : "#6637756a"; opacity: 0.5 }
+                Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: theme ? theme.border : "#66376075"; opacity: 0.5 }
             }
 
             // Bluetooth ikonu
@@ -63,7 +63,7 @@ Item {
                         ? root._icon + "network-bluetooth-activated-symbolic.svg"
                         : root._icon + "network-bluetooth-inactive-symbolic.svg"
                     iconSize: 18
-                    iconColor: theme ? theme.active : "#a6ddd3"
+                    iconColor: theme ? theme.active : "#a6cadd"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

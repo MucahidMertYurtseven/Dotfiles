@@ -24,9 +24,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2143630"
+        color: theme ? theme.bgPopupBlur : "#b2102935"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#6637756a"; border.width: 1
+        border.color: theme ? theme.border : "#66376075"; border.width: 1
         clip: true
     }
 
@@ -45,8 +45,8 @@ Item {
                     : root._icon + "network-wireless-signal-none-symbolic.svg"
                 iconSize: 18
                 iconColor: NetworkService.enabled
-                    ? (theme ? theme.text : "#c2c6c5")
-                    : (theme ? theme.textMuted : "#7fbcb1")
+                    ? (theme ? theme.text : "#c2c5c6")
+                    : (theme ? theme.textMuted : "#7fa8bc")
             }
 
             Text {
@@ -56,8 +56,8 @@ Item {
                     return "Wi-Fi Açık"
                 }
                 color: NetworkService.enabled
-                    ? (theme ? theme.text : "#c2c6c5")
-                    : (theme ? theme.textMuted : "#7fbcb1")
+                    ? (theme ? theme.text : "#c2c5c6")
+                    : (theme ? theme.textMuted : "#7fa8bc")
                 font.pixelSize: 13
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "monospace"
@@ -69,12 +69,12 @@ Item {
             Rectangle {
                 width: 44; height: 24; radius: 12
                 color: NetworkService.enabled
-                    ? (theme ? theme.active : "#a6ddd3")
-                    : (theme ? theme.empty : "#33796d")
+                    ? (theme ? theme.active : "#a6cadd")
+                    : (theme ? theme.empty : "#336279")
                 Rectangle {
                     x: NetworkService.enabled ? parent.width - width - 2 : 2; y: 2
                     width: 20; height: 20; radius: 10
-                    color: NetworkService.enabled ? "#ffffff" : (theme ? theme.text : "#c2c6c5")
+                    color: NetworkService.enabled ? "#ffffff" : (theme ? theme.text : "#c2c5c6")
                     Behavior on x { NumberAnimation { duration: 150 } }
                 }
                 MouseArea {
@@ -88,14 +88,14 @@ Item {
         // Ayraç
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#6637756a"
+            color: theme ? theme.border : "#66376075"
             opacity: 0.6
         }
 
         // Alt başlık
         Text {
             text: NetworkService.enabled ? "Ağlar" : "Wi-Fi kapalıyken ağlar gösterilmez"
-            color: theme ? theme.textMuted : "#7fbcb1"
+            color: theme ? theme.textMuted : "#7fa8bc"
             font.pixelSize: 10
             font.family: theme ? theme.fontFamily : "monospace"
         }
@@ -121,7 +121,7 @@ Item {
                         implicitHeight: 36
                         radius: 6
                         color: modelData?.connected || wifiHover.containsMouse
-                            ? (theme ? theme.hover : "#53b6a4")
+                            ? (theme ? theme.hover : "#5394b6")
                             : "transparent"
 
                         RowLayout {
@@ -138,7 +138,7 @@ Item {
                                     if (sig > 25) return "󰤢"
                                     return "󰤟"
                                 }
-                                color: theme ? theme.text : "#c2c6c5"
+                                color: theme ? theme.text : "#c2c5c6"
                                 font.pixelSize: 14
                                 font.family: theme ? theme.fontFamily : "monospace"
                             }
@@ -148,7 +148,7 @@ Item {
                                 text: modelData?.name ?? ""
                                 color: modelData?.connected
                                     ? (theme ? theme.textBright : "#f7f7f7")
-                                    : (theme ? theme.text : "#c2c6c5")
+                                    : (theme ? theme.text : "#c2c5c6")
                                 font.pixelSize: 12
                                 font.family: theme ? theme.fontFamily : "monospace"
                                 Layout.fillWidth: true

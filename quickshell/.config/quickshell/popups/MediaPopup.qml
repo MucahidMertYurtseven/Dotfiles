@@ -264,7 +264,7 @@ Item {
                     }
                     if (vid) {
                         root._ytVideoId = vid
-                        root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/maxresdefault.jpg"
+                        root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg"
                     }
                 }
             }
@@ -294,9 +294,9 @@ Item {
     // Glass background
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2143630"
+        color: theme ? theme.bgPopupBlur : "#b2102935"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#6637756a"
+        border.color: theme ? theme.border : "#66376075"
         border.width: 1
     }
 
@@ -313,7 +313,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 radius: root._frameRadius
-                color: root.hasCover ? "transparent" : (theme ? theme.empty : "#33796d")
+                color: root.hasCover ? "transparent" : (theme ? theme.empty : "#336279")
             }
 
             // Inner image (fills frame, rounded via mask)
@@ -334,8 +334,9 @@ Item {
                 Image {
                     anchors.fill: parent
                     source: root.coverUrl
+                    sourceSize.height: 360
                     fillMode: Image.PreserveAspectCrop
-                    smooth: true
+                    smooth: false
                     cache: false
                     onStatusChanged: {
                         if (!root._ytVideoId) return
@@ -343,26 +344,13 @@ Item {
                         var url = root._coverUrl
 
                         if (status === Image.Error) {
-                            // Hata aldık → bir sonraki kaliteye geç
-                            if (url.indexOf("maxresdefault") >= 0) {
-                                // maxresdefault yok → sddefault dene (640x480, kare görünüm)
-                                root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/sddefault.jpg"
-                            } else if (url.indexOf("sddefault") >= 0) {
-                                // sddefault yok → mqdefault dene (320x180)
+                            if (url.indexOf("hqdefault") >= 0) {
                                 root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg"
-                            } else if (url.indexOf("mqdefault") >= 0) {
-                                // mqdefault yok → son çare hqdefault (480x360)
-                                root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg"
                             }
                         } else if (status === Image.Ready) {
-                            // Yüklendi ama çok küçük mü? (YouTube "thumbnail yok" görseli = 120px)
                             if (sourceSize.width > 0 && sourceSize.width <= 120) {
-                                if (url.indexOf("maxresdefault") >= 0) {
-                                    root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/sddefault.jpg"
-                                } else if (url.indexOf("sddefault") >= 0) {
+                                if (url.indexOf("hqdefault") >= 0) {
                                     root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/mqdefault.jpg"
-                                } else if (url.indexOf("mqdefault") >= 0) {
-                                    root._coverUrl = "https://i.ytimg.com/vi/" + vid + "/hqdefault.jpg"
                                 }
                             }
                         }
@@ -375,7 +363,7 @@ Item {
                 anchors.centerIn: parent
                 source: root._icons + "music-note-symbolic.svg"
                 iconSize: 64
-                iconColor: theme ? theme.text : "#c2c6c5"
+                iconColor: theme ? theme.text : "#c2c5c6"
                 visible: !root.hasCover
             }
         }
@@ -429,7 +417,7 @@ Item {
         Text {
             Layout.fillWidth: true
             text: root.trackArtist || "\u2014"
-            color: theme ? theme.textMuted : "#7fbcb1"
+            color: theme ? theme.textMuted : "#7fa8bc"
             font.pixelSize: 13
             font.family: theme ? theme.fontFamily : "monospace"
             elide: Text.ElideRight
@@ -450,7 +438,7 @@ Item {
                 anchors.verticalCenterOffset: -5
                 height: 8
                 radius: height / 2
-                color: theme ? theme.border : "#6637756a"
+                color: theme ? theme.border : "#66376075"
 
                 transform: Scale { origin.y: 4; yScale: root._progressScaleY }
 
@@ -458,7 +446,7 @@ Item {
                     anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                     width: parent.width * root.displayProgress
                     radius: parent.radius
-                    color: theme ? theme.active : "#a6ddd3"
+                    color: theme ? theme.active : "#a6cadd"
 
                     Rectangle {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -476,7 +464,7 @@ Item {
             Text {
                 anchors { left: parent.left; bottom: parent.bottom }
                 text: root.formatTime(root.displayPos)
-                color: theme ? theme.textMuted : "#7fbcb1"
+                color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 11
                 font.family: theme ? theme.fontFamily : "monospace"
             }
@@ -484,7 +472,7 @@ Item {
             Text {
                 anchors { right: parent.right; bottom: parent.bottom }
                 text: root.formatRemaining(root.displayPos)
-                color: theme ? theme.textMuted : "#7fbcb1"
+                color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 11
                 font.family: theme ? theme.fontFamily : "monospace"
             }
@@ -542,8 +530,8 @@ Item {
                     source: root._icons + "media-skip-backward-symbolic.svg"
                     iconSize: 22
                     iconColor: root.hasPlayer
-                        ? (theme ? theme.active : "#a6ddd3")
-                        : (theme ? theme.empty : "#33796d")
+                        ? (theme ? theme.active : "#a6cadd")
+                        : (theme ? theme.empty : "#336279")
                 }
 
                 MouseArea {
@@ -569,8 +557,8 @@ Item {
                         : root._icons + "media-playback-start-symbolic.svg"
                     iconSize: 30
                     iconColor: root.hasPlayer
-                        ? (theme ? theme.active : "#a6ddd3")
-                        : (theme ? theme.empty : "#33796d")
+                        ? (theme ? theme.active : "#a6cadd")
+                        : (theme ? theme.empty : "#336279")
                 }
 
                 MouseArea {
@@ -594,8 +582,8 @@ Item {
                     source: root._icons + "media-skip-forward-symbolic.svg"
                     iconSize: 22
                     iconColor: root.hasPlayer
-                        ? (theme ? theme.active : "#a6ddd3")
-                        : (theme ? theme.empty : "#33796d")
+                        ? (theme ? theme.active : "#a6cadd")
+                        : (theme ? theme.empty : "#336279")
                 }
 
                 MouseArea {
@@ -623,7 +611,7 @@ Item {
                 iconSize: 16
                 iconColor: (Pipewire.defaultAudioSink?.audio?.muted ?? false)
                     ? (theme ? theme.warn : "#d09caa")
-                    : (theme ? theme.textMuted : "#7fbcb1")
+                    : (theme ? theme.textMuted : "#7fa8bc")
             }
 
             Item {
@@ -634,6 +622,7 @@ Item {
                 property real value: root.vol
                 readonly property real _pos: Math.min(value, 1.0)
                 property bool _hovered: false
+                property bool _dragging: false
 
                 onValueChanged: {
                     if (_dragging) {
@@ -646,7 +635,7 @@ Item {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                     height: 8
                     radius: height / 2
-                    color: theme ? theme.border : "#6637756a"
+                    color: theme ? theme.border : "#66376075"
 
                     transform: Scale { origin.y: 4; yScale: root._volScaleY }
 
@@ -654,7 +643,7 @@ Item {
                         anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
                         width: parent.width * volSlider._pos
                         radius: parent.radius
-                        color: theme ? theme.active : "#a6ddd3"
+                        color: theme ? theme.active : "#a6cadd"
 
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
@@ -699,7 +688,7 @@ Item {
                 iconSize: 16
                 iconColor: (Pipewire.defaultAudioSink?.audio?.muted ?? false)
                     ? (theme ? theme.warn : "#d09caa")
-                    : (theme ? theme.textMuted : "#7fbcb1")
+                    : (theme ? theme.textMuted : "#7fa8bc")
             }
         }
 

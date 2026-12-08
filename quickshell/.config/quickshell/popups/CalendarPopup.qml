@@ -25,9 +25,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2143630"
+        color: theme ? theme.bgPopupBlur : "#b2102935"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#6637756a"; border.width: 1
+        border.color: theme ? theme.border : "#66376075"; border.width: 1
     }
 
     ColumnLayout {
@@ -58,7 +58,7 @@ Item {
                 var months = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"]
                 return d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear()
             }
-            color: theme ? theme.textMuted : "#7fbcb1"
+            color: theme ? theme.textMuted : "#7fa8bc"
             font.pixelSize: 14
             font.family: theme ? theme.fontFamily : "monospace"
         }
@@ -66,7 +66,7 @@ Item {
         // Ayraç
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#6637756a"
+            color: theme ? theme.border : "#66376075"
             opacity: 0.6
             Layout.topMargin: 2; Layout.bottomMargin: 2
         }
@@ -82,7 +82,7 @@ Item {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: modelData
-                    color: theme ? theme.textMuted : "#7fbcb1"
+                    color: theme ? theme.textMuted : "#7fa8bc"
                     font.pixelSize: 10
                     font.family: theme ? theme.fontFamily : "monospace"
                 }
@@ -121,7 +121,7 @@ Item {
                         height: Math.min(26, parent.height - 2)
                         radius: Math.min(width, height) / 2
                         visible: modelData > 0 && modelData === root._now.getDate()
-                        color: theme ? theme.active : "#a6ddd3"
+                        color: theme ? theme.active : "#a6cadd"
                     }
 
                     // Gün numarası
@@ -130,7 +130,7 @@ Item {
                         text: modelData > 0 ? modelData.toString() : ""
                         color: modelData > 0 && modelData === root._now.getDate()
                             ? "#000000"
-                            : (theme ? theme.text : "#c2c6c5")
+                            : (theme ? theme.text : "#c2c5c6")
                         font.pixelSize: 12
                         font.family: theme ? theme.fontFamily : "monospace"
                         horizontalAlignment: Text.AlignHCenter

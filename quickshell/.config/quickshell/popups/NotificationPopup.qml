@@ -24,9 +24,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2143630"
+        color: theme ? theme.bgPopupBlur : "#b2102935"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#6637756a"; border.width: 1
+        border.color: theme ? theme.border : "#66376075"; border.width: 1
     }
 
     ColumnLayout {
@@ -47,13 +47,13 @@ Item {
                 iconSize: 18
                 iconColor: dnd
                     ? (theme ? theme.warn : "#d09caa")
-                    : (theme ? theme.text : "#c2c6c5")
+                    : (theme ? theme.text : "#c2c5c6")
             }
 
             // Başlık
             Text {
                 text: dnd ? "Rahatsız Etmeyin Açık" : "Bildirimler"
-                color: theme ? theme.text : "#c2c6c5"
+                color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 13
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "monospace"
@@ -63,11 +63,11 @@ Item {
             // DND toggle düğmesi
             Rectangle {
                 width: 44; height: 24; radius: 12
-                color: dnd ? (theme ? theme.warn : "#d09caa") : (theme ? theme.empty : "#33796d")
+                color: dnd ? (theme ? theme.warn : "#d09caa") : (theme ? theme.empty : "#336279")
                 Rectangle {
                     x: dnd ? parent.width - width - 2 : 2; y: 2
                     width: 20; height: 20; radius: 10
-                    color: dnd ? "#ffffff" : (theme ? theme.text : "#c2c6c5")
+                    color: dnd ? "#ffffff" : (theme ? theme.text : "#c2c5c6")
                     Behavior on x { NumberAnimation { duration: 150 } }
                 }
                 MouseArea {
@@ -81,7 +81,7 @@ Item {
         // Ayraç çizgisi
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#6637756a"
+            color: theme ? theme.border : "#66376075"
             opacity: 0.6
         }
 
@@ -107,7 +107,7 @@ Item {
                         implicitHeight: 54
                         radius: 6
                         color: ma.containsMouse
-                            ? (theme ? theme.hover : "#53b6a4")
+                            ? (theme ? theme.hover : "#5394b6")
                             : "transparent"
 
                         RowLayout {
@@ -121,8 +121,8 @@ Item {
                                 width: 3; height: 40; radius: 1.5
                                 Layout.alignment: Qt.AlignVCenter
                                 color: urgency === 2 ? (theme ? theme.warn : "#d09caa")
-                                     : urgency === 1 ? (theme ? theme.text : "#c2c6c5")
-                                     : (theme ? theme.textMuted : "#7fbcb1")
+                                     : urgency === 1 ? (theme ? theme.text : "#c2c5c6")
+                                     : (theme ? theme.textMuted : "#7fa8bc")
                             }
 
                             // Bildirim içeriği: başlık + mesaj
@@ -143,7 +143,7 @@ Item {
 
                                 Text {
                                     text: body || ""
-                                    color: theme ? theme.text : "#c2c6c5"
+                                    color: theme ? theme.text : "#c2c5c6"
                                     font.pixelSize: 10
                                     font.family: theme ? theme.fontFamily : "monospace"
                                     elide: Text.ElideRight
@@ -156,14 +156,14 @@ Item {
                             // Silme butonu (hover'da görünür)
                             Rectangle {
                                 width: 22; height: 22; radius: 5
-                                color: theme ? theme.hover : "#53b6a4"
+                                color: theme ? theme.hover : "#5394b6"
                                 visible: ma.containsMouse
                                 Layout.alignment: Qt.AlignVCenter
 
                                 Rectangle {
                                     width: 12; height: 2; radius: 1
                                     anchors.centerIn: parent
-                                    color: theme ? theme.text : "#c2c6c5"
+                                    color: theme ? theme.text : "#c2c5c6"
                                 }
 
                                 MouseArea {
@@ -197,7 +197,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     visible: notificationModel ? notificationModel.count === 0 : true
                     text: dnd ? "Bildirimler susturuldu" : "Bildirim yok"
-                    color: theme ? theme.textMuted : "#7fbcb1"
+                    color: theme ? theme.textMuted : "#7fa8bc"
                     font.pixelSize: 11
                     font.family: theme ? theme.fontFamily : "monospace"
                     topPadding: 8
@@ -211,7 +211,7 @@ Item {
             Layout.preferredHeight: 28
             visible: notificationModel ? notificationModel.count > 0 : false
             color: clearAllFooter.containsMouse
-                ? (theme ? theme.hover : "#53b6a4")
+                ? (theme ? theme.hover : "#5394b6")
                 : "transparent"
             radius: 6
 
@@ -220,7 +220,7 @@ Item {
                 text: "Tümünü Temizle"
                 color: clearAllFooter.containsMouse
                     ? (theme ? theme.textBright : "#f7f7f7")
-                    : (theme ? theme.textMuted : "#7fbcb1")
+                    : (theme ? theme.textMuted : "#7fa8bc")
                 font.pixelSize: 11
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "monospace"
