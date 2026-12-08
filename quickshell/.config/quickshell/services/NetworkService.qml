@@ -1,140 +1,252 @@
 // ============================================================
 // AĞ SERVİSİ (Singleton) — Wi-Fi ve Bluetooth yönetimi
-// nmcli ile ağ tarama/bağlanma, bluetoothctl ile BT kontrolü
+// Quickshell'in native NetworkManager ve BlueZ modüllerini kullanır.
+// nmcli / bluetoothctl çıktısı parse edilmez; her şey DBus üzerinden
+// reaktif gelir (tarama, sinyal, bağlantı, batarya, eşleştirme).
 // ============================================================
 pragma Singleton
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import Quickshell.Networking
+import Quickshell.Bluetooth
 
 Item {
+    id: root
     visible: false
 
-    property var networks: []
-    property string connectedSsid: ""
-    property bool enabled: true
-
-    property bool btEnabled: false
-
-    // Wi-Fi taraması başlat
-    function scan() { scanProc.running = true }
-
-    // Ağa bağlan
-    function connectTo(ssid) {
-        connectProc.command = ["nmcli", "device", "wifi", "connect", ssid]
-        connectProc.running = true
-    }
-
-    // Wi-Fi aç/kapat
-    function toggle() {
-        toggleProc.command = enabled
-            ? ["nmcli", "radio", "wifi", "off"]
-            : ["nmcli", "radio", "wifi", "on"]
-        toggleProc.running = true
-    }
-
-    // Durumu yenile
-    function refreshState() {
-        stateProc.running = true
-    }
-
-    // Bluetooth aç/kapat
-    function btToggle() {
-        btEnabled = !btEnabled
-        btToggleProc.command = ["bluetoothctl", "power", btEnabled ? "on" : "off"]
-        btToggleProc.running = true
-    }
-
-    // Wi-Fi toggle sonrası durumu yenile
-    Process {
-        id: toggleProc
-        command: []
-        running: false
-        onExited: { refreshState() }
-    }
-
-    // Wi-Fi taraması
-    Process {
-        id: scanProc
-        command: ["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY,IN-USE", "device", "wifi", "list"]
-        stdout: SplitParser {
-            onRead: function(line) {
-                if (line.trim() === "") return
-                var parts = line.split(":")
-                var ssid = parts[0] || ""
-                var signal = parseInt(parts[1]) || 0
-                var inUse = parts[3] || ""
-                if (ssid === "" || ssid === "--") return
-                if (inUse === "*") connectedSsid = ssid
-                var exists = false
-                for (var i = 0; i < networks.length; i++) {
-                    if (networks[i].name === ssid) { exists = true; break }
-                }
-                if (!exists) {
-                    networks = networks.concat([{
-                        name: ssid,
-                        signalStrength: signal,
-                        connected: ssid === connectedSsid
-                    }])
-                }
-            }
+    readonly property string _icons: Quickshell.shellDir + "/bar/icons/"
+    // ---------------- Wi-Fi ----------------
+    readonly property var wifiDevice: {
+        var list = Networking.devices.values
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].type === DeviceType.Wifi)
+                return list[i]
         }
+        return null
     }
 
-    // Ağa bağlanma process'i
-    Process {
-        id: connectProc
-        command: []
-        running: false
-    }
+    readonly property bool wifiAvailable: wifiDevice !== null
+    readonly property bool wifiEnabled: Networking.wifiEnabled
+    readonly property bool wifiHardwareEnabled: Networking.wifiHardwareEnabled
+    readonly property bool wifiScanning: wifiDevice ? wifiDevice.scannerEnabled : false
+    readonly property var wifiNetworks: wifiDevice ? wifiDevice.networks.values : []
 
-    // Wi-Fi durumu sorgula
-    Process {
-        id: stateProc
-        command: ["nmcli", "-t", "-f", "TYPE,STATE", "device", "status"]
-        running: true
-        stdout: SplitParser {
-            onRead: function(line) {
-                var parts = line.split(":")
-                if (parts.length >= 2 && parts[0] === "wifi") {
-                    enabled = (parts[1] !== "unavailable")
-                }
-            }
+    readonly property var connectedWifi: {
+        var list = wifiNetworks
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].connected)
+                return list[i]
         }
+        return null
     }
 
-    // 30sn'de bir otomatik tara
+    readonly property string connectedSsid: connectedWifi ? connectedWifi.name : ""
+    readonly property real connectedSignal: connectedWifi ? connectedWifi.signalStrength : 0
+
+    // Bağlı olan en üstte, bilinen ağlar önde, sonra sinyal gücüne göre
+    readonly property var wifiNetworksSorted: {
+        var arr = wifiNetworks.slice()
+        arr.sort(function(a, b) {
+            if (a.connected !== b.connected) return a.connected ? -1 : 1
+            if (a.known !== b.known) return a.known ? -1 : 1
+            return (b.signalStrength || 0) - (a.signalStrength || 0)
+        })
+        return arr
+    }
+
+    // ---------------- Bluetooth ----------------
+    readonly property var btAdapter: Bluetooth.defaultAdapter
+    readonly property bool btAvailable: btAdapter !== null
+    readonly property bool btEnabled: btAdapter ? btAdapter.enabled : false
+    readonly property bool btDiscovering: btAdapter ? btAdapter.discovering : false
+    readonly property var btDevices: btAdapter ? btAdapter.devices.values : []
+
+    readonly property var btDevicesSorted: {
+        var arr = btDevices.slice()
+        arr.sort(function(a, b) {
+            if (a.connected !== b.connected) return a.connected ? -1 : 1
+            if (a.paired !== b.paired) return a.paired ? -1 : 1
+            return root.btDisplayName(a).localeCompare(root.btDisplayName(b))
+        })
+        return arr
+    }
+
+    readonly property int btConnectedCount: {
+        var n = 0
+        for (var i = 0; i < btDevices.length; i++)
+            if (btDevices[i].connected) n++
+        return n
+    }
+
+    readonly property var btConnectedDevice: {
+        for (var i = 0; i < btDevices.length; i++)
+            if (btDevices[i].connected) return btDevices[i]
+        return null
+    }
+
+    // ---------------- Wi-Fi işlemleri ----------------
+    function setWifiEnabled(on) {
+        Networking.wifiEnabled = !!on
+    }
+
+    function toggleWifi() {
+        Networking.wifiEnabled = !Networking.wifiEnabled
+    }
+
+    function setWifiScanning(on) {
+        if (!wifiDevice) return
+        on = !!on
+        if (wifiDevice.scannerEnabled !== on)
+            wifiDevice.scannerEnabled = on
+    }
+
+    function rescanWifi() {
+        if (!wifiDevice) return
+        wifiDevice.scannerEnabled = false
+        rescanTimer.restart()
+    }
+
+    function connectWifi(net, psk) {
+        if (!net) return
+        if (psk !== undefined && psk !== null && String(psk).length > 0)
+            net.connectWithPsk(String(psk))
+        else
+            net.connect()
+    }
+
+    function disconnectWifi() {
+        if (connectedWifi)
+            connectedWifi.disconnect()
+    }
+
+    function forgetWifi(net) {
+        if (net)
+            net.forget()
+    }
+
+    function wifiIsSecured(net) {
+        return net ? net.security !== WifiSecurityType.Open : false
+    }
+
+    function wifiSecurityText(net) {
+        if (!net) return ""
+        if (net.security === WifiSecurityType.Open) return "Açık"
+        return WifiSecurityType.toString(net.security)
+    }
+
+    function wifiSignalIcon(strength, connected) {
+        var s = strength || 0
+        if (!connected && s <= 0) return _icons + "network-wireless-signal-none-symbolic.svg"
+        if (s > 0.70) return _icons + "network-wireless-signal-excellent-symbolic.svg"
+        if (s > 0.40) return _icons + "network-wireless-signal-ok-symbolic.svg"
+        if (s > 0.18) return _icons + "network-wireless-signal-weak-symbolic.svg"
+        return _icons + "network-wireless-signal-none-symbolic.svg"
+    }
+
+    // ---------------- Bluetooth işlemleri ----------------
+    function setBtEnabled(on) {
+        if (btAdapter)
+            btAdapter.enabled = !!on
+    }
+
+    function toggleBt() {
+        if (btAdapter)
+            btAdapter.enabled = !btAdapter.enabled
+    }
+
+    function setBtScanning(on) {
+        if (!btAdapter) return
+        on = !!on
+        if (btAdapter.discovering !== on)
+            btAdapter.discovering = on
+    }
+
+    function connectBt(dev) {
+        if (!dev) return
+        if (dev.connected) {
+            dev.disconnect()
+            return
+        }
+        if (dev.paired) {
+            dev.connect()
+            return
+        }
+        // Eşleşmemiş cihaz: önce pair; kısa süre sonra otomatik connect dene
+        root._pairingDevice = dev
+        root._pairAttempts = 0
+        dev.pair()
+        pairTimer.restart()
+    }
+
+    function forgetBt(dev) {
+        if (dev)
+            dev.forget()
+    }
+
+    function btDisplayName(dev) {
+        if (!dev) return ""
+        var n = dev.name || dev.deviceName || dev.address || "Bilinmeyen cihaz"
+        // Bazı cihazlar adının sonuna ":/" gibi çöp karakterler ekliyor
+        n = String(n).replace(/[:\/\\\s]+$/, "").trim()
+        return n.length > 0 ? n : (dev.address || "Bilinmeyen cihaz")
+    }
+
+    function btBatteryPct(dev) {
+        if (!dev || !dev.batteryAvailable || dev.battery === undefined || dev.battery < 0)
+            return -1
+        var b = dev.battery
+        return Math.round(b <= 1.0 ? b * 100 : b)
+    }
+
+    function btIconSource(dev) {
+        if (!dev) return _icons + "network-bluetooth-activated-symbolic.svg"
+        var ic = String(dev.icon || "")
+        if (ic.indexOf("audio") >= 0 || ic.indexOf("headset") >= 0 || ic.indexOf("headphone") >= 0)
+            return _icons + "audio-volume-high-symbolic.svg"
+        if (ic.indexOf("keyboard") >= 0)
+            return _icons + "input-keyboard-symbolic.svg"
+        if (ic.indexOf("mouse") >= 0)
+            return _icons + "computer-symbolic.svg"
+        var sys = ic.length > 0 ? Quickshell.iconPath(ic) : ""
+        if (sys && String(sys).length > 0)
+            return sys
+        return _icons + "network-bluetooth-activated-symbolic.svg"
+    }
+
+    // ---------------- Eski API uyumluluğu ----------------
+    // control-center gibi eski bileşenler kırılmasın diye
+    readonly property var networks: wifiNetworks
+    function scan() { rescanWifi() }
+    function toggle() { toggleWifi() }
+    function btToggle() { toggleBt() }
+
     Timer {
-        interval: 30000
-        running: true
+        id: rescanTimer
+        interval: 120
+        repeat: false
+        onTriggered: if (root.wifiDevice) root.wifiDevice.scannerEnabled = true
+    }
+
+    property var _pairingDevice: null
+    property int _pairAttempts: 0
+    Timer {
+        id: pairTimer
+        interval: 1200
         repeat: true
-        onTriggered: scan()
-    }
-
-    // Bluetooth durumu sorgula
-    Process {
-        id: btCheckProc
-        command: ["bluetoothctl", "show"]
         running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                if (line.indexOf("Powered: yes") !== -1) btEnabled = true
-                if (line.indexOf("Powered: no") !== -1) btEnabled = false
+        onTriggered: {
+            if (!root._pairingDevice || root._pairAttempts >= 12) {
+                root._pairingDevice = null
+                stop()
+                return
+            }
+            root._pairAttempts++
+            if (root._pairingDevice.paired) {
+                if (!root._pairingDevice.connected)
+                    root._pairingDevice.connect()
+                root._pairingDevice = null
+                stop()
             }
         }
-    }
-
-    // Bluetooth toggle process
-    Process {
-        id: btToggleProc
-        command: []
-        running: false
-        onExited: { btCheckProc.running = true }
-    }
-
-    // 10sn'de bir bluetooth durumu kontrol et
-    Timer {
-        interval: 10000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: btCheckProc.running = true
     }
 }

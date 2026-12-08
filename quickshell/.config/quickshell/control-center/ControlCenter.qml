@@ -68,9 +68,9 @@ Item {
                 icon:    "network-wireless-symbolic"
                 label:   "Wi-Fi"
                 sub:     NetworkService.connectedSsid
-                active:  NetworkService.enabled
+                active:  NetworkService.wifiEnabled
                 theme:   root.theme
-                onToggled: NetworkService.toggle()
+                onToggled: NetworkService.toggleWifi()
             }
             ToggleTile {
                 Layout.fillWidth: true

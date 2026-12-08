@@ -5,6 +5,7 @@
 // ============================================================
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.UPower
 import Quickshell.Services.Notifications
@@ -86,7 +87,7 @@ ShellRoot {
                 t.destroy()
             }
             // Başlangıçta her zaman en güncel JSON temasını oku
-            themeApplyProc.running = true
+            themeFile.reload()
         }
 
         property int revision: 0
@@ -103,113 +104,99 @@ ShellRoot {
         onTriggered: root._preloadedWallpaper = true
     }
 
-    // inotifywait: /tmp/qs_theme.json dosyası her yazıldığında bir satır basar
-    // → themeApplyProc okur ve temayı anında günceller
-    Process {
-        id: themeWatcher
-        command: ["sh", "-c",
-            // Dosya yoksa önce oluştur (inotifywait var olan dosyayı izler)
-            "mkdir -p /tmp && touch /tmp/qs_theme.json; " +
-            "inotifywait -m -q -e close_write --format '%f' /tmp/qs_theme.json 2>/dev/null"
-        ]
-        running: true
-        stdout: SplitParser {
-            onRead: function(line) {
-                // Dosya yazıldı sinyali geldi — hemen oku
-                themeApplyProc.running = true
-            }
+    // Tema JSON dosyasını izle — generate_theme.py --live bu dosyayı yazar.
+    // FileView inotify'ı kendi içinde kullanır; ayrı bir süreç/process yok.
+    FileView {
+        id: themeFile
+        path: "/tmp/qs_theme.json"
+        preload: true
+        watchChanges: true
+        onFileChanged: reload()
+        onTextChanged: root.applyThemeJson(text())
+        onLoadFailed: function(error) {
+            // İlk açılışta dosya henüz oluşmamış olabilir; sessizce bekle
         }
-        // inotifywait çökürlerse yeniden başlat
-        onRunningChanged: {
-            if (!running) {
-                watcherRestartTimer.restart()
-            }
-        }
-    }
-    // inotifywait crash/exit durumunda 2sn sonra yeniden başlat
-    Timer {
-        id: watcherRestartTimer
-        interval: 2000
-        repeat: false
-        onTriggered: { themeWatcher.running = true }
     }
 
-    // Gerçek tema okuyucu — inotifywait sinyal verince çalışır
-    Process {
-        id: themeApplyProc
-        command: ["sh", "-c", "cat /tmp/qs_theme.json 2>/dev/null || echo ''"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var raw = this.text.trim()
-                if (!raw || raw === root._lastThemeJson) return
-                root._lastThemeJson = raw
-                try {
-                    var p = JSON.parse(raw)
-                    var changed = 0
-                    if (p.bgDark      !== undefined) { liveTheme.bgDark      = p.bgDark;      changed++ }
-                    if (p.bgBar       !== undefined) { liveTheme.bgBar       = p.bgBar;       changed++ }
-                    if (p.bgPopup     !== undefined) { liveTheme.bgPopup     = p.bgPopup;     changed++ }
-                    if (p.bgPopupBlur !== undefined) { liveTheme.bgPopupBlur = p.bgPopupBlur; changed++ }
-                    if (p.text        !== undefined) { liveTheme.text        = p.text;        changed++ }
-                    if (p.textBright  !== undefined) { liveTheme.textBright  = p.textBright;  changed++ }
-                    if (p.textMuted   !== undefined) { liveTheme.textMuted   = p.textMuted;   changed++ }
-                    if (p.border      !== undefined) { liveTheme.border      = p.border;      changed++ }
-                    if (p.hover       !== undefined) { liveTheme.hover       = p.hover;       changed++ }
-                    if (p.active      !== undefined) { liveTheme.active      = p.active;      changed++ }
-                    if (p.activeText  !== undefined) { liveTheme.activeText  = p.activeText;  changed++ }
-                    if (p.empty       !== undefined) { liveTheme.empty       = p.empty;       changed++ }
-                    if (p.warn        !== undefined) { liveTheme.warn        = p.warn;        changed++ }
-                    if (p.green       !== undefined) { liveTheme.green       = p.green;       changed++ }
-                    liveTheme.revision++
-                    console.log("Theme updated (inotify):", changed, "props, rev:", liveTheme.revision)
-                } catch (e) {
-                    console.log("Theme parse error:", String(e))
-                }
-            }
+    function applyThemeJson(raw) {
+        raw = String(raw || "").trim()
+        if (!raw || raw === root._lastThemeJson) return
+        root._lastThemeJson = raw
+        try {
+            var p = JSON.parse(raw)
+            var changed = 0
+            if (p.bgDark      !== undefined) { liveTheme.bgDark      = p.bgDark;      changed++ }
+            if (p.bgBar       !== undefined) { liveTheme.bgBar       = p.bgBar;       changed++ }
+            if (p.bgPopup     !== undefined) { liveTheme.bgPopup     = p.bgPopup;     changed++ }
+            if (p.bgPopupBlur !== undefined) { liveTheme.bgPopupBlur = p.bgPopupBlur; changed++ }
+            if (p.text        !== undefined) { liveTheme.text        = p.text;        changed++ }
+            if (p.textBright  !== undefined) { liveTheme.textBright  = p.textBright;  changed++ }
+            if (p.textMuted   !== undefined) { liveTheme.textMuted   = p.textMuted;   changed++ }
+            if (p.border      !== undefined) { liveTheme.border      = p.border;      changed++ }
+            if (p.hover       !== undefined) { liveTheme.hover       = p.hover;       changed++ }
+            if (p.active      !== undefined) { liveTheme.active      = p.active;      changed++ }
+            if (p.activeText  !== undefined) { liveTheme.activeText  = p.activeText;  changed++ }
+            if (p.empty       !== undefined) { liveTheme.empty       = p.empty;       changed++ }
+            if (p.warn        !== undefined) { liveTheme.warn        = p.warn;        changed++ }
+            if (p.green       !== undefined) { liveTheme.green       = p.green;       changed++ }
+            liveTheme.revision++
+            console.log("Theme updated (FileView):", changed, "props, rev:", liveTheme.revision)
+        } catch (e) {
+            console.log("Theme parse error:", String(e))
         }
     }
 
     // Aktif popup'ı kapat (AppState üzerinden)
     function closeActivePopup() {
         AppState.activePopup = ""
+        AppState.citySearchOpen = false
     }
 
-    // Popup aç/kapat — aynı isme tekrar tıklanırsa kapat
-    function openPopup(name) {
-        AppState.activePopup = AppState.activePopup === name ? "" : name
-    }
-
-    // File-based launcher trigger via inotifywait (Sıfır CPU Kullanımı!)
-    Process {
-        id: launcherWatcher
-        command: ["sh", "-c", "touch /tmp/quickshell-launcher; inotifywait -m -q -e attrib --format '%w' /tmp/quickshell-launcher 2>/dev/null"]
-        running: true
-        stdout: SplitParser {
-            onRead: function(line) {
-                root.openPopup("launcher")
-            }
+    // Popup aç/kapat — aynı isme tekrar tıklanırsa kapat.
+    // screenName verilmezse odaklı monitörde açılır.
+    function openPopup(name, screenName) {
+        var target = screenName
+        if (!target)
+            target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        if (!target && Quickshell.screens.length > 0)
+            target = Quickshell.screens[0].name
+        if (AppState.activePopup === name && AppState.popupScreen === target) {
+            AppState.activePopup = ""
+            return
         }
-        onRunningChanged: if(!running) restartTimerLauncher.restart()
+        AppState.popupScreen = target
+        AppState.activePopup = name
     }
-    Timer { id: restartTimerLauncher; interval: 2000; onTriggered: launcherWatcher.running = true }
 
-    // File-based wallpaper trigger via inotifywait (Sıfır CPU Kullanımı!)
-    Process {
-        id: wallpaperWatcher
-        command: ["sh", "-c", "touch /tmp/quickshell-wallpaper; inotifywait -m -q -e attrib --format '%w' /tmp/quickshell-wallpaper 2>/dev/null"]
-        running: true
-        stdout: SplitParser {
-            onRead: function(line) {
-                root.openPopup("wallpaper")
-            }
-        }
-        onRunningChanged: if(!running) restartTimerWallpaper.restart()
+    // IPC: Hyprland bind'ları /tmp dosyası yerine buradan tetikler
+    IpcHandler {
+        target: "shell"
+        function toggleLauncher(): void { root.openPopup("launcher") }
+        function toggleWallpaper(): void { root.openPopup("wallpaper") }
+        function close(): void { root.closeActivePopup() }
+        function popup(name: string): void { root.openPopup(name) }
     }
-    Timer { id: restartTimerWallpaper; interval: 2000; onTriggered: wallpaperWatcher.running = true }
+
+    // Klavye düzeni OSD'si: sadece bizim tetiklediğimiz değişimlerde göster.
+    // Bluetooth cihazı bağlanınca gelen activelayout event'leri OSD açmaz.
+    property bool _layoutOsdArmed: false
+    Timer {
+        id: layoutArmTimer
+        interval: 1500
+        repeat: false
+        onTriggered: root._layoutOsdArmed = false
+    }
+    IpcHandler {
+        target: "layout"
+        function next(): void {
+            root._layoutOsdArmed = true
+            layoutArmTimer.restart()
+            Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
+        }
+    }
 
     // Her popup tipi için genişlik döndür
-    function popupWidth(type) {
+    function popupWidth(type, scr) {
         if (!type) return 1
         switch (type) {
             case "calendar": return 280
@@ -223,12 +210,12 @@ ShellRoot {
             case "media": return 300
             case "weather": return 620
             case "launcher": return 400
-            case "wallpaper": return Screen.width * 0.60
+            case "wallpaper": return (scr ? scr.width : Screen.width) * 0.60
             default: return 1
         }
     }
     // Her popup tipi için yükseklik döndür
-    function popupHeight(type) {
+    function popupHeight(type, scr) {
         if (!type) return 1
         switch (type) {
             case "calendar": return 340
@@ -242,7 +229,7 @@ ShellRoot {
             case "media": return 471
             case "weather": return 525
             case "launcher": return 450
-            case "wallpaper": return Screen.height * 0.50
+            case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
             default: return 1
         }
     }
@@ -345,6 +332,7 @@ ShellRoot {
 
     // Toast kuyruğuna yeni bildirim ekle
     function _addToast(data) {
+        AppState.toastScreen = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
         toastModel.insert(0, data)
     }
 
@@ -364,6 +352,16 @@ ShellRoot {
     Variants { model: Quickshell.screens;
         PanelWindow {
             property var modelData; screen: modelData
+            property var hyprMonitor: {
+                var list = Hyprland.monitors.values
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i].name === modelData.name)
+                        return list[i]
+                }
+                return null
+            }
+            // Tam ekran pencere varken bar otomatik gizlenir
+            visible: !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
             anchors.top: true; anchors.left: true; anchors.right: true
             margins.top: 2; margins.left: 15; margins.right: 15
             implicitHeight: 44; color: "transparent"
@@ -393,10 +391,10 @@ ShellRoot {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    WorkspaceIndicator { theme: liveTheme }
+                    WorkspaceIndicator { theme: liveTheme; monitor: hyprMonitor }
                     WeatherWidget {
                         theme: liveTheme
-                        onClicked: root.openPopup("weather")
+                        onClicked: root.openPopup("weather", modelData.name)
                     }
                     SysResourceWidget { theme: liveTheme }
                 }
@@ -408,7 +406,7 @@ ShellRoot {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
                     onClicked: {
-                        root.openPopup(clockWidget._showMedia ? "media" : "calendar")
+                        root.openPopup(clockWidget._showMedia ? "media" : "calendar", modelData.name)
                     }
                 }
 
@@ -420,22 +418,22 @@ ShellRoot {
 
                     NotificationWidget {
                         theme: liveTheme
-                        onNotifyClicked: root.openPopup("notifications")
+                        onNotifyClicked: root.openPopup("notifications", modelData.name)
                     }
                     NetworkWidget {
                         theme: liveTheme
-                        onWifiClicked: root.openPopup("wifi")
-                        onBluetoothClicked: root.openPopup("bluetooth")
+                        onWifiClicked: root.openPopup("wifi", modelData.name)
+                        onBluetoothClicked: root.openPopup("bluetooth", modelData.name)
                     }
                     SystemControlsWidget {
                         theme: liveTheme
-                        onBatteryClicked: root.openPopup("battery")
-                        onBrightnessClicked: root.openPopup("brightness")
-                        onVolumeClicked: root.openPopup("volume")
+                        onBatteryClicked: root.openPopup("battery", modelData.name)
+                        onBrightnessClicked: root.openPopup("brightness", modelData.name)
+                        onVolumeClicked: root.openPopup("volume", modelData.name)
                     }
                     PowerButtonWidget {
                         theme: liveTheme
-                        onPowerClicked: root.openPopup("power")
+                        onPowerClicked: root.openPopup("power", modelData.name)
                     }
                 }
             }
@@ -448,13 +446,14 @@ ShellRoot {
     Variants { model: Quickshell.screens;
         PanelWindow {
             property var modelData; screen: modelData
-            visible: AppState.activePopup !== "" || AppState.citySearchOpen
+            property bool _isPopupScreen: AppState.popupScreen === modelData.name
+            visible: (AppState.activePopup !== "" || AppState.citySearchOpen) && _isPopupScreen
             anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
             margins.top: 48
             color: "transparent"
             WlrLayershell.namespace: "quickshell:popup"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: AppState.activePopup !== "" || AppState.citySearchOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
             // Popup dışına tıklayınca kapat
             MouseArea {
@@ -468,12 +467,12 @@ ShellRoot {
             // Popup içerik kutusu
             Item {
                 id: popupItem
-                width: popupWidth(AppState.activePopup) || 1
-                height: popupHeight(AppState.activePopup) || 1
+                width: popupWidth(AppState.activePopup, modelData) || 1
+                height: popupHeight(AppState.activePopup, modelData) || 1
                 anchors.top: parent.top; anchors.topMargin: AppState.activePopup === "wallpaper" ? (parent.height - height) / 2 : 0
                 x: {
                     var p = AppState.activePopup
-                    var w = popupWidth(p) || 1
+                    var w = popupWidth(p, modelData) || 1
                     if (p === "weather") {
                         return 15
                     }
@@ -527,7 +526,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: CalendarPopup {
-                        visible: AppState.activePopup === "calendar"
+                        visible: AppState.activePopup === "calendar" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -536,7 +535,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: NotificationPopup {
-                        visible: AppState.activePopup === "notifications"
+                        visible: AppState.activePopup === "notifications" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                         dnd: AppState.dndEnabled
@@ -550,7 +549,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: WifiPopup {
-                        visible: AppState.activePopup === "wifi"
+                        visible: AppState.activePopup === "wifi" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -559,7 +558,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: BluetoothPopup {
-                        visible: AppState.activePopup === "bluetooth"
+                        visible: AppState.activePopup === "bluetooth" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -568,7 +567,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: VolumePopup {
-                        visible: AppState.activePopup === "volume"
+                        visible: AppState.activePopup === "volume" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -577,7 +576,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: BrightnessPopup {
-                        visible: AppState.activePopup === "brightness"
+                        visible: AppState.activePopup === "brightness" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -586,7 +585,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: PowerPopup {
-                        visible: AppState.activePopup === "battery"
+                        visible: AppState.activePopup === "battery" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                         mode: PowerService.mode
@@ -599,7 +598,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: PowerMenuPopup {
-                        visible: AppState.activePopup === "power"
+                        visible: AppState.activePopup === "power" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -608,7 +607,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: MediaPopup {
-                        visible: AppState.activePopup === "media"
+                        visible: AppState.activePopup === "media" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -617,7 +616,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: AppLauncherPopup {
-                        visible: AppState.activePopup === "launcher"
+                        visible: AppState.activePopup === "launcher" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -627,7 +626,7 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: WeatherPopup {
-                        visible: AppState.activePopup === "weather"
+                        visible: AppState.activePopup === "weather" && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: true
                     }
@@ -638,7 +637,7 @@ ShellRoot {
                     active: root._preloadedWallpaper || AppState.activePopup === "wallpaper"
                     asynchronous: true
                     sourceComponent: WallpaperPopup {
-                        visible: AppState.activePopup === "wallpaper"
+                        visible: AppState.activePopup === "wallpaper" && AppState.popupScreen === modelData.name
                         palette: liveTheme
                     }
                     onLoaded: wallpaperLoader.active = true
@@ -657,7 +656,7 @@ ShellRoot {
 
             Item {
                 id: citySearchContainer
-                visible: AppState.citySearchOpen
+                visible: AppState.citySearchOpen && AppState.popupScreen === modelData.name
                 width: 320
                 height: (AppState.activePopup === "weather" && weatherLoader.item) ? weatherLoader.item.implicitHeight : popupItem.height
                 anchors.top: parent.top
@@ -672,18 +671,10 @@ ShellRoot {
                     anchors.fill: parent
                     active: true
                     sourceComponent: CitySearchPopup {
-                        visible: AppState.citySearchOpen
+                        visible: AppState.citySearchOpen && AppState.popupScreen === modelData.name
                         theme: liveTheme
                         open: AppState.citySearchOpen
                     }
-                }
-            }
-
-            // Kısayol: Alt+Space ile uygulama başlatıcı
-            Shortcut {
-                sequence: "Alt+Space"
-                onActivated: {
-                    root.openPopup("launcher")
                 }
             }
         }
@@ -695,7 +686,7 @@ ShellRoot {
     Variants { model: Quickshell.screens;
         PanelWindow {
             property var modelData; screen: modelData
-            visible: toastModel.count > 0
+            visible: toastModel.count > 0 && (AppState.toastScreen === "" || AppState.toastScreen === modelData.name)
             anchors.top: true
             anchors.right: true
             margins.top: 50
@@ -735,7 +726,7 @@ ShellRoot {
     Variants { model: Quickshell.screens;
         PanelWindow {
             property var modelData; screen: modelData
-            visible: AppState.osdType !== ""
+            visible: AppState.osdType !== "" && (AppState.osdScreen === "" || AppState.osdScreen === modelData.name)
             anchors.bottom: true
             margins.bottom: 90
             exclusiveZone: 0
@@ -853,6 +844,10 @@ ShellRoot {
             if (_osdReady && AppState.activePopup !== "volume")
                 AppState.showOsd("volume", AudioService.volume)
         }
+        function onMutedChanged() {
+            if (_osdReady && AppState.activePopup !== "volume")
+                AppState.showOsd("volume", AudioService.volume)
+        }
     }
 
     Connections {
@@ -864,58 +859,20 @@ ShellRoot {
     }
 
     // ============================================================
-    // KLAVYE DÜZENİ İZLEME — Hyprland event socket üzerinden
+    // KLAVYE DÜZENİ İZLEME — Hyprland'in kendi event sinyali
     // ============================================================
-
-    property string _lastLayout: ""
-
-    // Hyprland socket'ten aktif layout değişimlerini dinle
-    Process {
-        id: layoutMonitor
-        command: ["sh", "-c", "D=$XDG_RUNTIME_DIR/hypr; I=$(ls -t $D 2>/dev/null | head -1); [ -n \"$I\" ] && socat - \"UNIX-CONNECT:$D/$I/.socket2.sock\""]
-        running: true
-        stdout: SplitParser {
-            onRead: (line) => {
-                var msg = String(line).trim()
-                var re = /activelayout>>[^,]+,(.+)/
-                var match = re.exec(msg)
-                if (match) {
-                    var layout = match[1]
-                    if (layout && layout !== root._lastLayout) {
-                        root._lastLayout = layout
-                        AppState.showOsd("layout", layout.match(/Turkish|Türkçe/)? 1 : 0)
-                    }
-                }
-            }
-        }
-    }
-
-    // Yedek: socket ölürse poll ile kontrol et
-    Process {
-        id: layoutPoll
-        command: ["sh", "-c", "hyprctl devices -j | sed -n 's/.*\"active_keymap\": \"\\([^\"]*\\)\".*/\\1/p' | head -1"]
-        running: false
-        stdout: SplitParser {
-            onRead: (line) => {
-                var layout = String(line).trim()
-                if (layout && layout !== _lastLayout) {
-                    _lastLayout = layout
-                    AppState.showOsd("layout", layout.match(/Turkish|Türkçe/)? 1 : 0)
-                }
-            }
-        }
-    }
-
-    // 30sn'de bir layoutMonitor hala çalışıyor mu kontrol et
-    Timer {
-        interval: 30000
-        running: true
-        repeat: true
-        onTriggered: {
-            if (!layoutMonitor.running) {
-                layoutMonitor.running = true
-                layoutPoll.running = true
-            }
+    // Not: Bluetooth cihazı bağlanınca da "activelayout" event'i gelir.
+    // Sadece kendi layout IPC'mizle tetiklenen değişimlerde OSD gösteriyoruz.
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) {
+            if (!event || event.name !== "activelayout") return
+            if (!root._layoutOsdArmed) return
+            var data = String(event.data || "")
+            var idx = data.lastIndexOf(",")
+            var layout = idx >= 0 ? data.substring(idx + 1) : data
+            root._layoutOsdArmed = false
+            AppState.showOsd("layout", /Turkish|Türkçe/i.test(layout) ? 1 : 0)
         }
     }
 }

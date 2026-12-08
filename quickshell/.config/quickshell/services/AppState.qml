@@ -4,9 +4,11 @@
 // ============================================================
 pragma Singleton
 import QtQuick
+import Quickshell.Hyprland
 
 QtObject {
     property string activePopup: ""          // hangi popup açık
+    property string popupScreen: ""          // popup hangi monitörde açık (screen.name)
     property bool dndEnabled: false          // rahatsız etmeyin
     property bool hasNotifs: false           // okunmamış bildirim var mı
     property bool citySearchOpen: false      // şehir arama menüsü açık mı
@@ -15,10 +17,17 @@ QtObject {
     property string osdType: ""      // "volume" | "brightness" | "layout"
     property real osdValue: 0
     property int osdTimer: 0
+    property string osdScreen: ""    // OSD hangi monitörde gösterilecek
+    property string toastScreen: ""  // toast hangi monitörde gösterilecek
+
+    function focusedScreenName() {
+        return Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+    }
 
     function showOsd(type, value) {
         osdType = type
         osdValue = value
+        osdScreen = focusedScreenName()
         osdTimer++
     }
 

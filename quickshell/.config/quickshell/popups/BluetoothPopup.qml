@@ -1,12 +1,11 @@
 // ============================================================
-// BLUETOOTH POPUP'I — bluetooth cihazlarını listeler
-// bluetoothctl ile cihaz taraması ve bağlantı yönetimi
+// BLUETOOTH POPUP'I — native BlueZ (Quickshell.Bluetooth)
+// Tarama, eşleştirme, bağlanma/koparma, unutma ve batarya.
 // ============================================================
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import qs.services
 import qs.components
 
@@ -19,91 +18,34 @@ Item {
 
     anchors.fill: parent
 
-    property var _devices: []
-
-    // Cihaz listesini yenile
-    function _refresh() {
-        listProc.running = true
+    function _startScan() {
+        if (!NetworkService.btEnabled) return
+        NetworkService.setBtScanning(true)
+        btScanStopTimer.restart()
     }
 
-    // Bluetooth cihaza bağlan
-    function _connect(mac) {
-        connectProc.command = ["bluetoothctl", "connect", mac]
-        connectProc.running = true
-    }
-
-    // Bluetooth bağlantıyı kes
-    function _disconnect(mac) {
-        connectProc.command = ["bluetoothctl", "disconnect", mac]
-        connectProc.running = true
-    }
-
-    // Popup açılınca tara
-    onVisibleChanged: { if (visible) _refresh() }
-
-    // Cihaz listesini al
-    Process {
-        id: listProc
-        command: ["bluetoothctl", "devices"]
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                var m = line.match(/^Device\s+([0-9A-Fa-f:]+)\s+(.+)$/)
-                if (m) {
-                    var mac = m[1]
-                    var name = m[2]
-                    var exists = false
-                    for (var i = 0; i < root._devices.length; i++) {
-                        if (root._devices[i].mac === mac) { exists = true; break }
-                    }
-                    if (!exists) {
-                        var devs = root._devices.slice()
-                        devs.push({ mac: mac, name: name, connected: false })
-                        root._devices = devs
-                    }
-                }
-            }
-        }
-        onExited: { connectedProc.running = true }
-    }
-
-    // Bağlı cihazları işaretle
-    Process {
-        id: connectedProc
-        command: ["bluetoothctl", "devices", "Connected"]
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                var m = line.match(/^Device\s+([0-9A-Fa-f:]+)\s+(.+)$/)
-                if (m) {
-                    var cmac = m[1]
-                    for (var i = 0; i < root._devices.length; i++) {
-                        if (root._devices[i].mac === cmac) {
-                            var devs = root._devices.slice()
-                            devs[i] = Object.assign({}, devs[i], { connected: true })
-                            root._devices = devs
-                            break
-                        }
-                    }
-                }
-            }
+    onVisibleChanged: {
+        if (visible) {
+            _startScan()
+        } else {
+            btScanStopTimer.stop()
+            NetworkService.setBtScanning(false)
         }
     }
 
-    // Bağlan/kopar işlemi sonrası yenile
-    Process {
-        id: connectProc
-        command: []
-        running: false
-        onExited: { Qt.callLater(_refresh) }
+    Timer {
+        id: btScanStopTimer
+        interval: 15000
+        repeat: false
+        onTriggered: NetworkService.setBtScanning(false)
     }
 
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2102935"
+        color: theme ? theme.bgPopupBlur : "#b2143630"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#66376075"; border.width: 1
+        border.color: theme ? theme.border : "#6637756a"; border.width: 1
         clip: true
     }
 
@@ -111,48 +53,73 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; margins: theme?.popupPad ?? 12 }
         spacing: 8
 
-        // Header: Bluetooth ikonu + durum + toggle
+        // Header: ikon + durum + toggle
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
 
             ColorizedIcon {
                 source: NetworkService.btEnabled
-                    ? root._icon + "network-bluetooth-activated-symbolic.svg"
+                    ? (NetworkService.btConnectedCount > 0
+                        ? root._icon + "network-bluetooth-connected-symbolic.svg"
+                        : root._icon + "network-bluetooth-activated-symbolic.svg")
                     : root._icon + "network-bluetooth-inactive-symbolic.svg"
-                iconSize: 16
-                iconColor: theme ? theme.text : "#c2c5c6"
+                iconSize: 17
+                iconColor: NetworkService.btEnabled
+                    ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.active : "#a6ddd3"))
+                    : (theme ? theme.textMuted : "#7fbcb1")
             }
 
-            Text {
-                text: NetworkService.btEnabled ? "Bluetooth Açık" : "Bluetooth Kapalı"
-                color: NetworkService.btEnabled
-                    ? (theme ? theme.text : "#c2c5c6")
-                    : (theme ? theme.textMuted : "#7fa8bc")
-                font.pixelSize: 13
-                font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: 1
+
+                Text {
+                    text: {
+                        if (!NetworkService.btAvailable) return "Bluetooth adaptörü yok"
+                        return NetworkService.btEnabled ? "Bluetooth Açık" : "Bluetooth Kapalı"
+                    }
+                    color: NetworkService.btEnabled
+                        ? (theme ? theme.textBright : "#f7f7f7")
+                        : (theme ? theme.textMuted : "#7fbcb1")
+                    font.pixelSize: 13
+                    font.bold: true
+                    font.family: theme ? theme.fontFamily : "monospace"
+                    Layout.fillWidth: true
+                }
+
+                Text {
+                    visible: NetworkService.btEnabled && NetworkService.btConnectedCount > 0
+                    text: {
+                        var d = NetworkService.btConnectedDevice
+                        return d ? (NetworkService.btDisplayName(d) + " bağlı") : ""
+                    }
+                    color: theme ? theme.textMuted : "#7fbcb1"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
             }
 
             // Bluetooth toggle
             Rectangle {
                 width: 44; height: 24; radius: 12
                 color: NetworkService.btEnabled
-                    ? (theme ? theme.active : "#a6cadd")
-                    : (theme ? theme.empty : "#336279")
+                    ? (theme ? theme.active : "#a6ddd3")
+                    : (theme ? theme.empty : "#33796d")
                 Rectangle {
                     x: NetworkService.btEnabled ? parent.width - width - 2 : 2; y: 2
                     width: 20; height: 20; radius: 10
-                    color: NetworkService.btEnabled ? "#ffffff" : (theme ? theme.text : "#c2c5c6")
+                    color: NetworkService.btEnabled ? "#ffffff" : (theme ? theme.text : "#c2c6c5")
                     Behavior on x { NumberAnimation { duration: 150 } }
                 }
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        NetworkService.btToggle()
-                        if (!NetworkService.btEnabled) root._devices = []
+                        NetworkService.toggleBt()
+                        if (!NetworkService.btEnabled) NetworkService.setBtScanning(false)
                     }
                 }
             }
@@ -161,102 +128,175 @@ Item {
         // Ayraç
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#66376075"
+            color: theme ? theme.border : "#6637756a"
             opacity: 0.6
         }
 
-        // Alt başlık
-        Text {
-            text: NetworkService.btEnabled ? "Eşleşmiş Cihazlar" : "Bluetooth kapalıyken cihazlar gösterilmez"
-            color: theme ? theme.textMuted : "#7fa8bc"
-            font.pixelSize: 10
-            font.family: theme ? theme.fontFamily : "monospace"
+        // Alt başlık + tarama
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+
+            Text {
+                text: NetworkService.btEnabled ? "Cihazlar" : "Bluetooth kapalı"
+                color: theme ? theme.textMuted : "#7fbcb1"
+                font.pixelSize: 10
+                font.family: theme ? theme.fontFamily : "monospace"
+                Layout.fillWidth: true
+            }
+
+            Rectangle {
+                visible: NetworkService.btEnabled
+                implicitWidth: btScanText.implicitWidth + 12
+                implicitHeight: 20
+                radius: 5
+                color: NetworkService.btDiscovering ? (theme ? theme.active : "#a6ddd3") : (theme ? theme.hover : "#53b6a4")
+                Text {
+                    id: btScanText
+                    anchors.centerIn: parent
+                    text: NetworkService.btDiscovering ? "Durdur" : "Tara"
+                    color: NetworkService.btDiscovering
+                        ? (theme ? theme.activeText : "#272727")
+                        : (theme ? theme.textBright : "#f7f7f7")
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "monospace"
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (NetworkService.btDiscovering) {
+                            NetworkService.setBtScanning(false)
+                            btScanStopTimer.stop()
+                        } else {
+                            root._startScan()
+                        }
+                    }
+                }
+            }
         }
 
-        // Cihaz listesi (kaydırılabilir)
+        // Cihaz listesi
         ScrollView {
+            id: btScroll
             Layout.fillHeight: true
             Layout.fillWidth: true
             clip: true
+            contentWidth: availableWidth
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
             ScrollBar.vertical.interactive: true
 
             Column {
-                width: parent.width
+                width: btScroll.availableWidth
                 spacing: 4
 
                 Repeater {
-                    model: NetworkService.btEnabled ? root._devices : []
+                    model: NetworkService.btEnabled ? NetworkService.btDevicesSorted : []
 
-                    Rectangle {
-                        id: btItem
+                    Column {
+                        id: btDelegate
                         width: parent.width
-                        implicitHeight: 36
-                        radius: 6
-                        color: modelData?.connected || btHover.containsMouse
-                            ? (theme ? theme.hover : "#5394b6")
-                            : "transparent"
+                        spacing: 3
+                        property var dev: modelData
+                        property int _battery: NetworkService.btBatteryPct(modelData)
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 8; anchors.rightMargin: 8
-                            spacing: 8
+                        Rectangle {
+                            id: btRow
+                            width: parent.width
+                            implicitHeight: 44
+                            radius: 6
+                            color: (btDelegate.dev && btDelegate.dev.connected) || btHover.containsMouse
+                                ? (theme ? theme.hover : "#53b6a4")
+                                : "transparent"
 
-                            // Bluetooth ikonu
-                            ColorizedIcon {
-                                source: modelData?.connected
-                                    ? root._icon + "network-bluetooth-connected-symbolic.svg"
-                                    : root._icon + "network-bluetooth-activated-symbolic.svg"
-                                iconSize: 14
-                                iconColor: modelData?.connected
-                                    ? (theme ? theme.green : "#78c293")
-                                    : (theme ? theme.text : "#c2c5c6")
+                            MouseArea {
+                                id: btHover
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: NetworkService.connectBt(btDelegate.dev)
                             }
 
-                            // Cihaz adı
-                            Text {
-                                text: modelData?.name ?? ""
-                                color: modelData?.connected
-                                    ? (theme ? theme.textBright : "#f7f7f7")
-                                    : (theme ? theme.text : "#c2c5c6")
-                                font.pixelSize: 12
-                                font.family: theme ? theme.fontFamily : "monospace"
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8; anchors.rightMargin: 8
+                                spacing: 8
 
-                            // Bağlıysa yeşil nokta
-                            Text {
-                                text: modelData?.connected ? "\u25CF" : ""
-                                color: theme ? theme.green : "#78c293"
-                                font.pixelSize: 10
-                            }
-                        }
+                                ColorizedIcon {
+                                    source: NetworkService.btIconSource(btDelegate.dev)
+                                    iconSize: 16
+                                    iconColor: btDelegate.dev.connected
+                                        ? (theme ? theme.green : "#78c293")
+                                        : (btDelegate.dev.paired ? (theme ? theme.text : "#c2c6c5") : (theme ? theme.textMuted : "#7fbcb1"))
+                                }
 
-                        MouseArea {
-                            id: btHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (modelData) {
-                                    if (modelData.connected)
-                                        root._disconnect(modelData.mac)
-                                    else
-                                        root._connect(modelData.mac)
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 0
+
+                                    Text {
+                                        text: NetworkService.btDisplayName(btDelegate.dev)
+                                        color: btDelegate.dev.connected
+                                            ? (theme ? theme.textBright : "#f7f7f7")
+                                            : (theme ? theme.text : "#c2c6c5")
+                                        font.pixelSize: 12
+                                        font.family: theme ? theme.fontFamily : "monospace"
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
+                                    }
+
+                                    RowLayout {
+                                        spacing: 6
+                                        Text {
+                                            text: {
+                                                if (btDelegate.dev.pairing) return "Eşleşiyor…"
+                                                if (btDelegate.dev.connected) return "Bağlı"
+                                                if (btDelegate.dev.paired) return "Eşleşmiş"
+                                                return "Yeni cihaz"
+                                            }
+                                            color: theme ? theme.textMuted : "#7fbcb1"
+                                            font.pixelSize: 9
+                                            font.family: theme ? theme.fontFamily : "monospace"
+                                        }
+                                        Text {
+                                            visible: btDelegate._battery >= 0
+                                            text: "· %" + btDelegate._battery
+                                            color: btDelegate._battery <= 20 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.textMuted : "#7fbcb1")
+                                            font.pixelSize: 9
+                                            font.family: theme ? theme.fontFamily : "monospace"
+                                        }
+                                        Text {
+                                            visible: btDelegate.dev.paired && !btDelegate.dev.connected
+                                            text: "· Unut"
+                                            color: theme ? theme.textMuted : "#7fbcb1"
+                                            font.pixelSize: 9
+                                            font.family: theme ? theme.fontFamily : "monospace"
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: NetworkService.forgetBt(btDelegate.dev)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    visible: btDelegate.dev.connected
+                                    text: "●"
+                                    color: theme ? theme.green : "#78c293"
+                                    font.pixelSize: 10
                                 }
                             }
                         }
                     }
                 }
 
-                // Boş durum metni
                 Text {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    visible: NetworkService.btEnabled && root._devices.length === 0
-                    text: "Eşleşmiş cihaz bulunamadı"
-                    color: theme ? theme.textMuted : "#7fa8bc"
+                    visible: NetworkService.btEnabled && NetworkService.btDevicesSorted.length === 0
+                    text: NetworkService.btDiscovering ? "Cihazlar taranıyor…" : "Cihaz bulunamadı — Tara'ya bas"
+                    color: theme ? theme.textMuted : "#7fbcb1"
                     font.pixelSize: 11
                     font.family: theme ? theme.fontFamily : "monospace"
                     topPadding: 8

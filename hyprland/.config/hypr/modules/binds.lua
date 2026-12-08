@@ -22,8 +22,9 @@ hl.bind(mainMod .. " + C", hl.dsp.window.close())
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("touch /tmp/quickshell-launcher"))
-hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("touch /tmp/quickshell-wallpaper"))
+hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("qs ipc call shell toggleLauncher"))
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc call shell toggleWallpaper"))
+hl.bind("ALT + SPACE", hl.dsp.exec_cmd("qs ipc call shell toggleLauncher"))
 hl.bind("CTRL + ALT + P", hl.dsp.exec_cmd("PATH=$HOME/.local/bin:$PATH quickshell -c $HOME/.config/quickshell/HyprQuickFrame/ -n"))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("sh -c 'cliphist list | wofi --dmenu --show dmenu -p \"Pano: \" | cliphist decode | wl-copy'"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("/home/mert/.config/quickshell/lockscreen/lock.sh"))
@@ -108,5 +109,5 @@ end
 -- UYKU MODU
 -- Kilit ekranındayken ESC'ye basınca monitörleri kapat
 -- Laptop kapağını kapatınca uyku moduna geç
-hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd("hyprctl switchxkblayout current next"))
+hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd("qs ipc call layout next"))
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("systemctl suspend"))

@@ -37,11 +37,15 @@ Item {
                 width: 24; height: 32
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: NetworkService.enabled && NetworkService.connectedSsid
-                        ? root._icon + "network-wireless-signal-excellent-symbolic.svg"
+                    source: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedWifi
+                            ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
+                            : root._icon + "network-wireless-signal-none-symbolic.svg")
                         : root._icon + "network-wireless-signal-none-symbolic.svg"
                     iconSize: 16
-                    iconColor: theme ? theme.active : "#a6cadd"
+                    iconColor: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedWifi ? (theme ? theme.green : "#78c293") : (theme ? theme.text : "#c2c5c6"))
+                        : (theme ? theme.textMuted : "#7fa8bc")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -60,10 +64,14 @@ Item {
                 ColorizedIcon {
                     anchors.centerIn: parent
                     source: NetworkService.btEnabled
-                        ? root._icon + "network-bluetooth-activated-symbolic.svg"
+                        ? (NetworkService.btConnectedCount > 0
+                            ? root._icon + "network-bluetooth-connected-symbolic.svg"
+                            : root._icon + "network-bluetooth-activated-symbolic.svg")
                         : root._icon + "network-bluetooth-inactive-symbolic.svg"
                     iconSize: 18
-                    iconColor: theme ? theme.active : "#a6cadd"
+                    iconColor: NetworkService.btEnabled
+                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.active : "#a6ddd3"))
+                        : (theme ? theme.textMuted : "#7fa8bc")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

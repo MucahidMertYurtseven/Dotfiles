@@ -68,9 +68,9 @@ Item {
 
     function refresh() { getProc.running = true }
 
-    // 100ms'de bir güncelle
+    // 500ms'de bir güncelle (100ms gereğinden fazla process açıyordu)
     Timer {
-        interval: 100
+        interval: 500
         running: true
         repeat: true
         onTriggered: refresh()
