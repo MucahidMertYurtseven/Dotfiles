@@ -471,7 +471,41 @@ ShellRoot {
             property real _top: _type === "wallpaper"
                 ? 48 + Math.max(0, (modelData.height - 48 - _ph) / 2)
                 : 48
+            readonly property var _hyprMon: {
+                var list = Hyprland.monitors.values
+                for (var i = 0; i < list.length; i++)
+                    if (list[i].name === modelData.name) return list[i]
+                return null
+            }
+            readonly property int _barReserved: (_hyprMon && _hyprMon.activeWorkspace && _hyprMon.activeWorkspace.hasFullscreen) ? 0 : 46
             visible: (AppState.activePopup !== "" || AppState.citySearchOpen) && _isPopupScreen
+
+            function _publishRect() {
+                var ax = popupWindow._backingWindow ? popupWindow._backingWindow.x : 0
+                var ay = popupWindow._backingWindow ? popupWindow._backingWindow.y : 0
+                if (ax === 0 && ay === 0) {
+                    ax = (modelData.x || 0) + _left
+                    ay = (modelData.y || 0) + _top + _barReserved
+                }
+                Quickshell.execDetached(["sh", "-c",
+                    "printf '%s %s %s %s\\n' " + ax + " " + ay + " " + _pw + " " + _ph + " > /tmp/qs_popup_rect"])
+            }
+
+            function _clearRect() {
+                Quickshell.execDetached(["sh", "-c", "rm -f /tmp/qs_popup_rect"])
+            }
+
+            onVisibleChanged: {
+                if (visible) _publishRect()
+                else _clearRect()
+            }
+
+            Connections {
+                target: AppState
+                function onActivePopupChanged() {
+                    if (popupWindow.visible) popupWindow._publishRect()
+                }
+            }
             anchors.top: true; anchors.left: true
             margins.top: _top; margins.left: _left
             implicitWidth: _pw + _extraW
@@ -482,14 +516,6 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-            Connections {
-                target: popupWindow._backingWindow
-                function onActiveChanged() {
-                    if (popupWindow.visible && !popupWindow._backingWindow.active
-                            && AppState.activePopup !== "")
-                        root.closeActivePopup()
-                }
-            }
 
             // Popup içerik kutusu
             Item {
@@ -919,15 +945,6 @@ ShellRoot {
             var layout = idx >= 0 ? data.substring(idx + 1) : data
             root._layoutOsdArmed = false
             AppState.showOsd("layout", /Turkish|Türkçe/i.test(layout) ? 1 : 0)
-        }
-        function onActiveToplevelChanged() {
-            // Başka bir pencereye geçildiyse açık popup'ı kapat
-            if (AppState.activePopup !== "" || AppState.citySearchOpen)
-                root.closeActivePopup()
-        }
-        function onFocusedWorkspaceChanged() {
-            if (AppState.activePopup !== "" || AppState.citySearchOpen)
-                root.closeActivePopup()
         }
     }
 }

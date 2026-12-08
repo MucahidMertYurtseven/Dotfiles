@@ -16,6 +16,9 @@ hl.on("hyprland.start", function ()
     -- Theme.qml.next varsa kopyala, quickshell'i baslat
     hl.exec_cmd("cp ~/.config/quickshell/bar/Theme.qml.next ~/.config/quickshell/bar/Theme.qml 2>/dev/null; QT_QPA_PLATFORMTHEME= quickshell")
 
+    -- Popup dışına tıklamayı dinleyen küçük yardımcı (gerçek tıklamayı yutmaz)
+    hl.exec_cmd("systemctl --user stop quickshell-clickwatch 2>/dev/null; systemd-run --user --unit=quickshell-clickwatch --collect --service-type=simple --property=Restart=on-failure /usr/bin/python3 \"$HOME/.config/quickshell/scripts/click_outside.py\" >/dev/null 2>&1")
+
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("wl-paste --type text --watch cliphist store &")
     hl.exec_cmd("wl-paste --type image --watch cliphist store &")
