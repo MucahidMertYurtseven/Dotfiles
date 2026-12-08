@@ -1,6 +1,5 @@
 // ============================================================
-// PARLAKLIK POPUP'I — ekran parlaklığı göstergesi ve slider
-// BrightnessService üzerinden brightnessctl ile kontrol
+// PARLAKLIK POPUP'I — laptop + harici monitör
 // ============================================================
 import QtQuick
 import QtQuick.Layouts
@@ -11,15 +10,13 @@ import qs.components
 Item {
     id: root
     property Item theme: null
-
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
     property bool open: false
 
-    property real _val: BrightnessService.value
+    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    property bool syncBoth: true
 
     anchors.fill: parent
 
-    // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
         color: theme ? theme.bgPopupBlur : "#b2102935"
@@ -29,138 +26,147 @@ Item {
 
     ColumnLayout {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: theme?.popupPad ?? 12 }
-        spacing: 10
+        spacing: 8
 
-        // Cihaz adı
-        Text {
-            text: BrightnessService.deviceName
-            color: theme ? theme.textMuted : "#7fa8bc"
-            font.pixelSize: 10
-            font.family: theme ? theme.fontFamily : "monospace"
+        RowLayout {
             Layout.fillWidth: true
-            elide: Text.ElideRight
+            Text {
+                text: "Parlaklık"
+                color: theme ? theme.textBright : "#f7f7f7"
+                font.pixelSize: 13
+                font.bold: true
+                font.family: theme ? theme.fontFamily : "monospace"
+                Layout.fillWidth: true
+            }
+            Rectangle {
+                width: 34; height: 20; radius: 10
+                color: root.syncBoth
+                    ? (theme ? theme.active : "#a6cadd")
+                    : (theme ? theme.empty : "#336279")
+                Rectangle {
+                    x: root.syncBoth ? parent.width - width - 2 : 2; y: 2
+                    width: 16; height: 16; radius: 8
+                    color: root.syncBoth ? "#ffffff" : (theme ? theme.text : "#c2c5c6")
+                    Behavior on x { NumberAnimation { duration: 150 } }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.syncBoth = !root.syncBoth
+                }
+            }
+            Text {
+                text: "Birlikte"
+                color: theme ? theme.textMuted : "#7fa8bc"
+                font.pixelSize: 8
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
         }
 
-        // İkon + yüzde
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#66376075"; opacity: 0.55 }
+
+        // Laptop
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-
             ColorizedIcon {
                 source: {
-                    var pct = Math.round(root._val * 100)
+                    var pct = Math.round(BrightnessService.value * 100)
                     return root._icon + (pct > 60 ? "brightness-high-symbolic.svg"
                         : pct > 20 ? "brightness-medium-symbolic.svg"
                         : pct > 0 ? "brightness-low-symbolic.svg"
                         : "brightness-empty-symbolic.svg")
                 }
-                iconSize: 28
-                iconColor: root._val <= 0.05
-                    ? (theme ? theme.warn : "#d09caa")
-                    : (theme ? theme.text : "#c2c5c6")
+                iconSize: 18
+                iconColor: theme ? theme.active : "#a6ddd3"
             }
-
             Text {
-                text: Math.round(root._val * 100) + "%"
+                Layout.fillWidth: true
+                text: BrightnessService.deviceName
                 color: theme ? theme.text : "#c2c5c6"
-                font.pixelSize: 16
+                font.pixelSize: 10
+                font.family: theme ? theme.fontFamily : "monospace"
+                elide: Text.ElideRight
+            }
+            Text {
+                text: Math.round(BrightnessService.value * 100) + "%"
+                color: theme ? theme.text : "#c2c5c6"
+                font.pixelSize: 11
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "monospace"
-                Layout.fillWidth: true
             }
         }
 
-        // Ayraç
-        Rectangle {
-            Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#66376075"
-            opacity: 0.6
-        }
-
-        // Parlaklık slider'ı
-        Item {
-            id: slider
+        LevelSlider {
             Layout.fillWidth: true
-            Layout.preferredHeight: 32
-            Layout.leftMargin: 4; Layout.rightMargin: 4
-
-            property real from: 0.05
-            property real to: 1
-            property real value: root._val
-
-            readonly property real _pos: to > from ? (value - from) / (to - from) : 0
-            property bool _dragging: false
-            property bool _clicking: false
-            property bool _hovered: false
-            property real _scaleY: _hovered || _dragging ? 1.0 : 0.75
-            Behavior on _scaleY { NumberAnimation { duration: 250; easing.type: Easing.OutQuad } }
-
-            onValueChanged: {
-                if (_dragging || _clicking)
-                    BrightnessService.setValue(value)
+            theme: root.theme
+            value: BrightnessService.value
+            onMoved: function(v) {
+                if (root.syncBoth && BrightnessService.externalAvailable)
+                    BrightnessService.setBoth(v)
+                else
+                    BrightnessService.setValue(v)
             }
+        }
 
-            // Slider arkaplan
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                height: 8
-                radius: height / 2
-                color: theme ? theme.border : "#66376075"
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#66376075"; opacity: 0.55 }
 
-                transform: Scale { origin.y: 4; yScale: slider._scaleY }
-
-                // Slider dolu kısım
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: parent.width * slider._pos
-                    radius: parent.radius
-                    color: theme ? theme.active : "#a6cadd"
-
-                    Rectangle {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.top: parent.top
-                        anchors.topMargin: 1
-                        width: parent.width * 0.8
-                        height: parent.height * 0.3
-                        radius: height / 2
-                        color: Qt.rgba(1, 1, 1, 0.15)
-                        visible: parent.width > 2
-                    }
-                }
+        // Harici monitör
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            ColorizedIcon {
+                source: root._icon + "computer-symbolic.svg"
+                iconSize: 18
+                iconColor: BrightnessService.externalAvailable
+                    ? (theme ? theme.active : "#a6ddd3")
+                    : (theme ? theme.textMuted : "#7fa8bc")
             }
-
-            // Slider fare etkileşimi
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-
-                onEntered: slider._hovered = true
-                onExited: slider._hovered = false
-
-                onPressed: (mouse) => {
-                    slider._dragging = true
-                    slider._clicking = true
-                    var ratio = Math.max(0, Math.min(1, mouse.x / width))
-                    slider.value = slider.from + ratio * (slider.to - slider.from)
-                }
-
-                onPositionChanged: (mouse) => {
-                    if (slider._dragging && pressed) {
-                        var ratio = Math.max(0, Math.min(1, mouse.x / width))
-                        slider.value = slider.from + ratio * (slider.to - slider.from)
-                    }
-                }
-
-                onReleased: {
-                    slider._dragging = false
-                    slider._clicking = false
-                }
+            Text {
+                Layout.fillWidth: true
+                text: BrightnessService.externalName
+                color: BrightnessService.externalAvailable
+                    ? (theme ? theme.text : "#c2c5c6")
+                    : (theme ? theme.textMuted : "#7fa8bc")
+                font.pixelSize: 10
+                font.family: theme ? theme.fontFamily : "monospace"
+                elide: Text.ElideRight
             }
+            Text {
+                text: BrightnessService.externalAvailable
+                    ? Math.round(BrightnessService.externalValue * 100) + "%"
+                    : "yok"
+                color: BrightnessService.externalAvailable
+                    ? (theme ? theme.text : "#c2c5c6")
+                    : (theme ? theme.textMuted : "#7fa8bc")
+                font.pixelSize: 11
+                font.bold: true
+                font.family: theme ? theme.fontFamily : "monospace"
+            }
+        }
+
+        LevelSlider {
+            Layout.fillWidth: true
+            theme: root.theme
+            enabled: BrightnessService.externalAvailable
+            opacity: BrightnessService.externalAvailable ? 1 : 0.45
+            value: BrightnessService.externalValue
+            onMoved: function(v) {
+                if (root.syncBoth)
+                    BrightnessService.setBoth(v)
+                else
+                    BrightnessService.setExternal(v)
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            visible: !BrightnessService.externalAvailable
+            text: "Harici monitör için ddcutil gerekli"
+            color: theme ? theme.warn : "#d09caa"
+            font.pixelSize: 9
+            font.family: theme ? theme.fontFamily : "monospace"
+            wrapMode: Text.Wrap
         }
     }
 }
