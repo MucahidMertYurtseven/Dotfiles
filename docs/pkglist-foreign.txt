@@ -1,0 +1,15 @@
+anytype-bin
+appimagelauncher
+docker-desktop
+intellij-idea-ultimate-edition
+jack
+libopenrazer
+linux-boot-analyzer-bin
+logseq-desktop-bin
+nodejs-lts-iron
+pipes.sh
+polychromatic
+razergenie
+tradingview
+vesktop
+visual-studio-code-bin
