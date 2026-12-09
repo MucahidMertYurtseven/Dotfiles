@@ -98,6 +98,15 @@ cp -r Wallpapers ~/Resimler/Wallpapers      # İngilizce XDG varsa: ln -s ~/Pict
 `generate_theme.py`, `lock.sh` ve `WallpaperPopup.qml` **`~/Resimler/Wallpapers`** bekliyor,
 fallback dosyası `dark_skulls.png`.
 
+**Duvar kağıtları opsiyonel** — sonradan da eklenebilir:
+
+- Dosya yokken hiçbir şey bozulmaz: `generate_theme.py` `get_default_palette()` ile
+  varsayılan paleti üretir, `/tmp/qs_theme.json` yine yazılır.
+- Kilit ekranı `/tmp/lock_blur.png` üretilmediği için düz koyu arka planla açılır.
+- Duvar kağıdı seçici "No wallpapers found" gösterir (boş dizin).
+- Ekledikten sonra: `awww img <dosya>` + `python3 ~/.config/quickshell/scripts/generate_theme.py --auto --live`
+  (veya yeniden oturum aç; boot'ta otomatik çalışır).
+
 ## 5. Monitörler ve uygulama adları
 
 - `hyprland/.config/hypr/modules/monitors.lua`: sabit `HDMI-A-1` + `eDP-1`,
