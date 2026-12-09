@@ -1,7 +1,7 @@
 /* 1. Ana pencere arka planı */
 window.background.thunar,
 window.background.thunar.csd {
-    background-color: rgba(10, 10, 12, 0.74);
+    background-color: @theme_bg_color;
     background-image: none;
 }
 
@@ -40,7 +40,7 @@ window.background.thunar.csd headerbar.titlebar,
 window.background.thunar.csd headerbar.titlebar:backdrop,
 window.background.thunar headerbar,
 window.background.thunar headerbar:backdrop {
-    background-color: rgba(10, 10, 12, 0.76);
+    background-color: shade(@theme_bg_color, 1.08);
     background-image: none;
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);
     box-shadow: none;

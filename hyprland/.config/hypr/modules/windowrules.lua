@@ -26,3 +26,11 @@ hl.window_rule({
 
     no_focus = true,
 })
+
+-- Thunar: pasifken de tamamen opak kalsın (inactive_opacity sızmasın)
+hl.window_rule({
+    name  = "thunar-opaque",
+    match = { class = "thunar" },
+    opacity = "1.0 override",
+    opaque = true,
+})
