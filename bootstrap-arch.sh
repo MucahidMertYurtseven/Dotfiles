@@ -64,7 +64,8 @@ sudo pacman -S --needed --noconfirm zsh neovim git nodejs npm jdk-openjdk alacri
   qt6ct qt5ct nwg-look kde-gtk-config materia-gtk-theme ttf-jetbrains-mono-nerd 2>/dev/null || true
 sudo pacman -S --needed --noconfirm fish 2>/dev/null || true
 sudo pacman -S --needed --noconfirm cachyos-zsh-config cachyos-fish-config 2>/dev/null || true
-sudo pacman -S --needed --noconfirm lightdm lightdm-gtk-greeter 2>/dev/null || true
+# NOT: görüntü yöneticisi (greetd/lightdm/sddm) kurulmaz. CachyOS kurulumunda greetd
+# veya başka bir DM zaten aktif olur; ikinci DM login ekranını bozar.
 
 echo "==> Font cache"
 fc-cache -f >/dev/null 2>&1 || true
