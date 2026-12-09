@@ -248,8 +248,6 @@ ShellRoot {
             case "media": return 620
             case "island-media": return 520
             case "weather": return 620
-            case "sysmonitor": return 420
-            case "controlcenter": return 420
             case "launcher": return 420
             case "wallpaper": return (scr ? scr.width : Screen.width) * 0.60
             default: return 1
@@ -270,8 +268,6 @@ ShellRoot {
             case "media": return 340
             case "island-media": return 300
             case "weather": return 650
-            case "sysmonitor": return 470
-            case "controlcenter": return 480
             case "launcher": return 460
             case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
             default: return 1
@@ -368,9 +364,7 @@ ShellRoot {
 
         // Takip edilen bildirim değiştiğinde AppState'i güncelle
         onTrackedNotificationsChanged: {
-            var n = trackedNotifications ? (trackedNotifications.length || 0) : 0
-            AppState.hasNotifs = n > 0
-            AppState.notifCount = n
+            AppState.hasNotifs = trackedNotifications.length > 0
         }
     }
 
@@ -445,21 +439,37 @@ ShellRoot {
                         theme: solidTheme
                         onClicked: root.openPopup("weather", modelData.name)
                     }
-                    SysResourceWidget {
-                        theme: solidTheme
-                        onClicked: root.openPopup("sysmonitor", modelData.name)
-                    }
+                    SysResourceWidget { theme: solidTheme }
                 }
 
                 // Orta bölüm: dinamik ada ayrı bir overlay penceresinde
                 // (aşağıdaki "DİNAMİK ADA KATMANI" bölümüne bakın)
 
-                // Sağ bölüm: tek birleşik küme (bildirim, ağ, pil, ses, güç)
-                StatusCluster {
+                // Sağ bölüm: Bildirim, Ağ, Ses/Pil, Güç
+                Row {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    theme: solidTheme
-                    onClicked: root.openPopup("controlcenter", modelData.name)
+                    spacing: 6
+
+                    NotificationWidget {
+                        theme: solidTheme
+                        onNotifyClicked: root.openPopup("notifications", modelData.name)
+                    }
+                    NetworkWidget {
+                        theme: solidTheme
+                        onWifiClicked: root.openPopup("wifi", modelData.name)
+                        onBluetoothClicked: root.openPopup("bluetooth", modelData.name)
+                    }
+                    SystemControlsWidget {
+                        theme: solidTheme
+                        onBatteryClicked: root.openPopup("battery", modelData.name)
+                        onBrightnessClicked: root.openPopup("brightness", modelData.name)
+                        onVolumeClicked: root.openPopup("volume", modelData.name)
+                    }
+                    PowerButtonWidget {
+                        theme: solidTheme
+                        onPowerClicked: root.openPopup("power", modelData.name)
+                    }
                 }
             }
         }
@@ -521,7 +531,6 @@ ShellRoot {
                 anchors.horizontalCenterOffset: island.anchorShift
                 onClockClicked: root.openPopup("calendar", modelData.name)
                 onMediaClicked: root.openPopup("island-media", modelData.name)
-                onWeatherClicked: root.openPopup("weather", modelData.name)
                 onCloseRequested: root.closeActivePopup()
             }
 
@@ -577,8 +586,7 @@ ShellRoot {
             readonly property bool _inIsland: _type === "calendar"
                 || _type === "island-media" || _type === "launcher"
             property real _left: {
-                if (_type === "weather") return Math.max(0, Math.floor((modelData.width - _pw) / 2))
-                if (_type === "sysmonitor") return 15
+                if (_type === "weather") return 15
                 if (_type === "" || _type === "calendar" || _type === "media" || _type === "launcher" || _type === "wallpaper")
                     return Math.max(0, Math.floor((modelData.width - _pw) / 2))
                 return Math.max(0, modelData.width - _pw - 15)
@@ -797,24 +805,6 @@ ShellRoot {
                     active: true
                     sourceComponent: WeatherPopup {
                         visible: AppState.activePopup === "weather" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: SystemMonitorPopup {
-                        visible: AppState.activePopup === "sysmonitor" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: ControlCenterPopup {
-                        visible: AppState.activePopup === "controlcenter" && AppState.popupScreen === modelData.name
                         theme: solidTheme
                         open: true
                     }

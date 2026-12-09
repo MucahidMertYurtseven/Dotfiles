@@ -8,7 +8,6 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.services
-import qs.components
 import "../popups"
 
 Item {
@@ -21,7 +20,6 @@ Item {
 
     signal clockClicked()
     signal mediaClicked()
-    signal weatherClicked()
     signal closeRequested()
 
     readonly property string activeName: isPopupScreen ? AppState.activePopup : ""
@@ -30,10 +28,8 @@ Item {
         || activeName === "launcher"
     readonly property bool calendarAddOpen: calendarLoader.item ? !!calendarLoader.item.addPanelOpen : false
 
-    // Kapalıyken hangi yüz gösterilsin: 0 saat, 1 medya, 2 hava durumu
-    // (tekerlekle kayar; hava durumu her zaman en sonda)
-    property int face: 0
-    readonly property bool mediaFace: face === 1
+    // Kapalıyken hangi yüz gösterilsin: saat / medya
+    property bool mediaFace: false
 
     readonly property bool hasMedia: PlayerService.hasPlayer
     readonly property string title: PlayerService.trackTitle
@@ -43,13 +39,12 @@ Item {
     // ---- boyutlar -------------------------------------------------
     readonly property real clockW: Math.min(maxWidth, clockRow.implicitWidth + 34)
     readonly property real mediaW: Math.min(maxWidth, 300)
-    readonly property real weatherW: Math.min(maxWidth, 230)
 
     readonly property real targetWidth: {
         if (activeName === "calendar") return Math.min(maxWidth, calendarAddOpen ? 820 : 520)
         if (activeName === "island-media") return Math.min(maxWidth, 520)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
-        return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
+        return mediaFace ? mediaW : clockW
     }
     readonly property real targetHeight: {
         if (activeName === "calendar") return Math.min(maxHeight, 300)
@@ -115,7 +110,7 @@ Item {
     property int _eqTick: 0
     Timer {
         interval: 120
-        running: !root.expanded && root.face === 1
+        running: !root.expanded && root.mediaFace
         repeat: true
         onTriggered: {
             root._eqTick++
@@ -151,16 +146,12 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 32
-                opacity: (!root.expanded && root.face === 0) ? 1 : 0
-                scale: (!root.expanded && root.face === 0) ? 1 : 0.88
+                opacity: (!root.expanded && !root.mediaFace) ? 1 : 0
+                scale: (!root.expanded && !root.mediaFace) ? 1 : 0.88
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                Behavior on opacity { NumberAnimation { duration: 150 } }
                 Behavior on scale {
-                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-                }
-                transform: Translate {
-                    x: (0 - root.face) * 16
-                    Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
                 }
 
                 Row {
@@ -185,16 +176,12 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 32
-                opacity: (!root.expanded && root.face === 1) ? 1 : 0
-                scale: (!root.expanded && root.face === 1) ? 1 : 0.88
+                opacity: (!root.expanded && root.mediaFace) ? 1 : 0
+                scale: (!root.expanded && root.mediaFace) ? 1 : 0.88
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                Behavior on opacity { NumberAnimation { duration: 150 } }
                 Behavior on scale {
-                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-                }
-                transform: Translate {
-                    x: (1 - root.face) * 16
-                    Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
                 }
 
                 Row {
@@ -230,63 +217,6 @@ Item {
                         color: "#ffffff"
                         font.pixelSize: 12
                         font.bold: true
-                        font.family: root.theme ? root.theme.fontFamily : "Inter"
-                        elide: Text.ElideRight
-                    }
-                }
-            }
-
-            // ===== KAPALI: hava durumu =====
-            Item {
-                id: weatherFaceItem
-                anchors.top: parent.top
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 32
-                opacity: (!root.expanded && root.face === 2) ? 1 : 0
-                scale: (!root.expanded && root.face === 2) ? 1 : 0.88
-                visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
-                Behavior on scale {
-                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-                }
-                transform: Translate {
-                    x: (2 - root.face) * 16
-                    Behavior on x { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-                }
-
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 7
-
-                    ColorizedIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        source: Quickshell.shellDir + "/bar/icons/weather/" + WeatherService.icon
-                        iconSize: 18
-                        iconColor: root.theme ? root.theme.active : "#ffffff"
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: WeatherService.temp + "\u00B0"
-                        color: root.theme ? root.theme.textBright : "#ffffff"
-                        font.pixelSize: 14
-                        font.bold: true
-                        font.family: root.theme ? root.theme.fontFamily : "Inter"
-                    }
-
-                    Rectangle {
-                        width: 1; height: 14
-                        color: root.theme ? root.theme.border : "#2a2a2a"
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 100
-                        text: WeatherService.desc
-                        color: root.theme ? root.theme.textMuted : "#9a9a9a"
-                        font.pixelSize: 11
                         font.family: root.theme ? root.theme.fontFamily : "Inter"
                         elide: Text.ElideRight
                     }
@@ -354,16 +284,15 @@ Item {
         enabled: !root.expanded
         cursorShape: Qt.PointingHandCursor
         onClicked: {
-            if (root.face === 1)
+            if (root.mediaFace) {
                 root.mediaClicked()
-            else if (root.face === 2)
-                root.weatherClicked()
-            else
+            } else {
+                root.mediaFace = false
                 root.clockClicked()
+            }
         }
         onWheel: (wheel) => {
-            var up = wheel.angleDelta.y > 0
-            root.face = (root.face + (up ? 1 : 2)) % 3
+            root.mediaFace = !root.mediaFace
         }
     }
 
@@ -385,7 +314,7 @@ Item {
 
     // Açıkken medya tıklamasında yüz medya kalsın
     onActiveNameChanged: {
-        if (activeName === "island-media") face = 1
-        else if (activeName === "calendar") face = 0
+        if (activeName === "island-media") mediaFace = true
+        else if (activeName === "calendar") mediaFace = false
     }
 }
