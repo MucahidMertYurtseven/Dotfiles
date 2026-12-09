@@ -9,8 +9,8 @@ Bu config **noctalia-qs 0.0.12** fork'unu ve **Lua destekli Hyprland 0.57.2**'yi
 ## 1. Depoyu al
 
 ```bash
-git clone git@github.com:MucahidMertYurtseven/Dotfiles.git ~/dotfiles
-cd ~/dotfiles && git checkout configv3
+git clone git@github.com:MucahidMertYurtseven/Dotfiles.git ~/syncthing/dotfiles
+cd ~/syncthing/dotfiles && git checkout configv3
 ```
 
 (`configv2` eski çalışan sürüm, `main` en gerideki hali.)
@@ -18,7 +18,7 @@ cd ~/dotfiles && git checkout configv3
 ## 2. Kurulum betiğini çalıştır
 
 ```bash
-cd ~/dotfiles && ./bootstrap-arch.sh
+cd ~/syncthing/dotfiles && ./bootstrap-arch.sh
 ```
 
 Betik sırayla şunları yapar:
@@ -66,7 +66,7 @@ bildirim sunucusu, polkit ajanı, duvar kağıdı yönetimi). Bizim config bunla
 Quickshell shell'iyle yapıyor, o yüzden ikisi birlikte çalışınca çift bar / çift kilit çıkar.
 
 ```bash
-cd ~/dotfiles && ./cleanup-cachyos.sh      # -y ile onaysız
+cd ~/syncthing/dotfiles && ./cleanup-cachyos.sh      # -y ile onaysız
 ```
 
 - Kaldırır: `noctalia`, `hyprshutdown`, `cachyos-hypr-noctalia` (meta, bağımlılıkları silmeden),
@@ -152,7 +152,7 @@ Sonradan eklediğin duvar kağıtları makinede kalır; repoya girmesini isterse
 ## 6. Sertleşmiş yollar (kullanıcı adı/UID farklıysa)
 
 ```bash
-cd ~/dotfiles
+cd ~/syncthing/dotfiles
 grep -rIl '/home/mert' . | grep -v '^./.git/' | xargs sed -i "s#/home/mert#$HOME#g"
 grep -rIl '/run/user/1000' . | grep -v '^./.git/' \
   | xargs sed -i "s#/run/user/1000#/run/user/$(id -u)#g"

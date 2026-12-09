@@ -14,12 +14,15 @@ if [ "$(id -u)" -eq 0 ]; then
   exit 1
 fi
 
-DOTFILES="${DOTFILES:-$HOME/dotfiles}"
+# Repo yolu: DOTFILES env > ~/syncthing/dotfiles > ~/dotfiles
+if [ -z "${DOTFILES:-}" ]; then
+  if [ -d "$HOME/syncthing/dotfiles" ]; then DOTFILES="$HOME/syncthing/dotfiles"; else DOTFILES="$HOME/dotfiles"; fi
+fi
 AUR_HELPER="${AUR_HELPER:-paru}"
 
 if [ ! -d "$DOTFILES/hyprland/.config/hypr" ] || [ ! -d "$DOTFILES/quickshell/.config/quickshell" ]; then
   echo "Dotfiles bulunamadı: $DOTFILES" >&2
-  echo "Önce: git clone git@github.com:MucahidMertYurtseven/Dotfiles.git ~/dotfiles" >&2
+  echo "Önce: git clone git@github.com:MucahidMertYurtseven/Dotfiles.git ~/syncthing/dotfiles" >&2
   exit 1
 fi
 
