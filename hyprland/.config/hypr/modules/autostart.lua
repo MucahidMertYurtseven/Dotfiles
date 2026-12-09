@@ -22,6 +22,9 @@ hl.on("hyprland.start", function ()
     -- Popup dışına tıklamayı dinleyen küçük yardımcı (gerçek tıklamayı yutmaz)
     hl.exec_cmd("systemctl --user stop quickshell-clickwatch 2>/dev/null; systemd-run --user --unit=quickshell-clickwatch --collect --service-type=simple --property=Restart=on-failure /usr/bin/python3 \"$HOME/.config/quickshell/scripts/click_outside.py\" >/dev/null 2>&1")
 
+    -- USB bellekleri otomatik bagla (udiskie kuruluysa)
+    hl.exec_cmd("bash -c 'command -v udiskie >/dev/null && (pgrep -x udiskie >/dev/null || udiskie --automount --notify >/dev/null 2>&1 &)'")
+
     hl.exec_cmd("awww-daemon")
     hl.exec_cmd("wl-paste --type text --watch cliphist store &")
     hl.exec_cmd("wl-paste --type image --watch cliphist store &")
