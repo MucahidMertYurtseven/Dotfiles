@@ -205,6 +205,11 @@ ShellRoot {
         function toggleLauncher(): void { root.openPopup("launcher") }
         function toggleWallpaper(): void { root.openPopup("wallpaper") }
         function close(): void { root.closeActivePopup() }
+        function closeIf(name: string, screen: string): void {
+            if (AppState.activePopup === name
+                && (screen === "" || AppState.popupScreen === screen))
+                root.closeActivePopup()
+        }
         function popup(name: string): void { root.openPopup(name) }
         function popupOn(name: string, screen: string): void { root.openPopup(name, screen) }
     }
@@ -435,10 +440,6 @@ ShellRoot {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
                     WorkspaceIndicator { theme: solidTheme; monitor: hyprMonitor }
-                    WeatherWidget {
-                        theme: solidTheme
-                        onClicked: root.openPopup("weather", modelData.name)
-                    }
                     SysResourceWidget { theme: solidTheme }
                 }
 
@@ -506,7 +507,13 @@ ShellRoot {
             color: "transparent"
             WlrLayershell.namespace: "quickshell:island"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: island.expanded ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: {
+                if (!island.expanded) return WlrKeyboardFocus.None
+                // Yazı gereken yüzler klavyeyi alır; pasif yüzler almaz
+                if (island.activeName === "launcher" || island.activeName === "calendar")
+                    return WlrKeyboardFocus.Exclusive
+                return WlrKeyboardFocus.None
+            }
 
             // Giriş yalnızca ada dikdörtgeninde; dışı tıklamayı geçirir
             mask: Region {
@@ -531,6 +538,7 @@ ShellRoot {
                 anchors.horizontalCenterOffset: island.anchorShift
                 onClockClicked: root.openPopup("calendar", modelData.name)
                 onMediaClicked: root.openPopup("island-media", modelData.name)
+                onWeatherClicked: root.openPopup("island-weather", modelData.name)
                 onCloseRequested: root.closeActivePopup()
             }
 
@@ -550,8 +558,9 @@ ShellRoot {
                 var ax = (modelData.x || 0) + margins.left + island.x
                 var ay = (modelData.y || 0) + 46 + margins.top + island.y
                 Quickshell.execDetached(["sh", "-c",
-                    "printf '%s %s %s %s\\n' " + Math.round(ax) + " " + Math.round(ay) + " "
-                    + Math.round(island.width) + " " + Math.round(island.height)
+                    "printf '%s %s %s %s %s %s\\n' " + Math.round(ax) + " " + Math.round(ay) + " "
+                    + Math.round(island.width) + " " + Math.round(island.height) + " "
+                    + AppState.activePopup + " " + modelData.name
                     + " > /tmp/qs_island_rect"])
             }
 
@@ -560,6 +569,11 @@ ShellRoot {
                 function onWidthChanged() { rectTimer.restart() }
                 function onHeightChanged() { rectTimer.restart() }
                 function onExpandedChanged() { islandWindow._publishIslandRect() }
+            }
+
+            Connections {
+                target: AppState
+                function onActivePopupChanged() { rectTimer.restart() }
             }
 
             Timer {
@@ -585,6 +599,7 @@ ShellRoot {
             property real _extraW: (_type === "weather" && AppState.citySearchOpen) ? 335 : 0
             readonly property bool _inIsland: _type === "calendar"
                 || _type === "island-media" || _type === "launcher"
+                || _type === "island-weather"
             property real _left: {
                 if (_type === "weather") return 15
                 if (_type === "" || _type === "calendar" || _type === "media" || _type === "launcher" || _type === "wallpaper")
@@ -611,7 +626,9 @@ ShellRoot {
                     ay = (modelData.y || 0) + _top + _barReserved
                 }
                 Quickshell.execDetached(["sh", "-c",
-                    "printf '%s %s %s %s\\n' " + ax + " " + ay + " " + _pw + " " + _ph + " > /tmp/qs_popup_rect"])
+                    "printf '%s %s %s %s %s %s\\n' " + Math.round(ax) + " " + Math.round(ay) + " "
+                    + Math.round(_pw) + " " + Math.round(_ph)
+                    + " " + popupWindow._type + " " + modelData.name + " > /tmp/qs_popup_rect"])
             }
 
             function _clearRect() {
@@ -637,7 +654,14 @@ ShellRoot {
             color: "transparent"
             WlrLayershell.namespace: "quickshell:popup"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+            // Sadece yazı gereken popup'lar klavye alır. Pasif popup'lar
+            // arkadaki pencereye yazmayı engellemez (HCI).
+            WlrLayershell.keyboardFocus: {
+                if (!visible) return WlrKeyboardFocus.None
+                if (_type === "wifi" || _type === "wallpaper")
+                    return WlrKeyboardFocus.OnDemand
+                return WlrKeyboardFocus.None
+            }
 
 
             // Popup içerik kutusu

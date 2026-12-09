@@ -97,32 +97,42 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
+            ColorizedIcon {
+                source: root._icon + (PowerService.chargeLimitReached
+                    ? "battery-limit-symbolic.svg" : "eco-symbolic.svg")
+                iconSize: 14
+                iconColor: PowerService.chargeLimitReached
+                    ? (theme ? theme.green : "#78c293")
+                    : (theme ? theme.textMuted : "#7fa8bc")
+            }
             Text {
                 Layout.fillWidth: true
-                text: "Şarj Sınırı (%60)"
+                text: "Şarj sınırı (%" + PowerService.chargeThreshold + ")"
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "Inter"
             }
-            Rectangle {
-                width: 40; height: 22; radius: 11
-                opacity: PowerService.chargeLimitSupported ? 1 : 0.4
-                color: PowerService.chargeLimitEnabled
-                    ? (theme ? theme.active : "#a6cadd")
-                    : (theme ? theme.empty : "#336279")
-                Rectangle {
-                    x: PowerService.chargeLimitEnabled ? parent.width - width - 2 : 2; y: 2
-                    width: 18; height: 18; radius: 9
-                    color: PowerService.chargeLimitEnabled ? "#ffffff" : (theme ? theme.text : "#c2c5c6")
-                    Behavior on x { NumberAnimation { duration: 150 } }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: PowerService.chargeLimitSupported
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: PowerService.toggleChargeLimit()
-                }
+            Text {
+                text: PowerService.chargeLimitReached ? "kesildi" : "aktif"
+                color: PowerService.chargeLimitReached
+                    ? (theme ? theme.green : "#78c293")
+                    : (theme ? theme.textMuted : "#7fa8bc")
+                font.pixelSize: 9
+                font.bold: true
+                font.family: theme ? theme.fontFamily : "Inter"
             }
+        }
+
+        // Pil koruması açıklaması (bilimsel: yüksek SoC yaşlanmayı hızlandırır)
+        Text {
+            Layout.fillWidth: true
+            text: "Pil ömrü için şarj %" + PowerService.chargeThreshold
+                + "'te kesiliyor (yüksek doluluk yaşlanmayı hızlandırır)."
+            color: theme ? theme.textMuted : "#7fa8bc"
+            font.pixelSize: 8
+            font.family: theme ? theme.fontFamily : "Inter"
+            wrapMode: Text.WordWrap
+            visible: PowerService.chargeThreshold < 100
         }
 
         // Güç modu seçici başlık
@@ -284,6 +294,7 @@ Item {
 
     // Pil seviyesine göre ikon seç
     function _batteryIcon() {
+        if (PowerService.chargeLimitReached) return "battery-limit-symbolic.svg"
         if (charging) return "battery-android-frame-charging.svg"
         if (batteryPct >= 100) return "battery-android-frame-full.svg"
         if (batteryPct < 10) return "battery-android-frame-alert.svg"
@@ -293,6 +304,8 @@ Item {
 
     // Şarj durumu metni
     function _statusText() {
+        if (PowerService.chargeLimitReached)
+            return "Sınırda (%" + PowerService.chargeThreshold + ")"
         var dev = UPower.displayDevice
         if (!dev || !dev.ready) return ""
         if (dev.state === 1) return "Şarj Oluyor"
@@ -302,6 +315,7 @@ Item {
 
     // Şarj durumu rengi
     function _statusColor() {
+        if (PowerService.chargeLimitReached) return theme ? theme.green : "#78c293"
         if (charging) return theme ? theme.green : "#78c293"
         return theme ? theme.textMuted : "#7fa8bc"
     }

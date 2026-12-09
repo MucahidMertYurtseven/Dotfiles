@@ -1,11 +1,21 @@
 #!/usr/bin/env python3
-"""Popup dışına yapılan gerçek fare tıklamalarını dinler.
-Tıklamayı yakalamaz; yalnızca okur, bu yüzden alttaki uygulama tıklamayı normal alır.
-/tmp/qs_popup_rect veya /tmp/qs_island_rect varsa ve imleç dikdörtgenlerin
-dışındaysa popup'ı kapatır. Giriş aygıtları periyodik olarak yeniden taranır;
-böylece kablosuz fare kopup geri bağlandığında da çalışmaya devam eder.
+"""Popup dışına yapılan gerçek fare/dokunma tıklamalarını dinler.
+
+Tıklamayı yakalamaz; yalnızca okur, bu yüzden alttaki uygulama tıklamayı
+normal alır. /tmp/qs_popup_rect veya /tmp/qs_island_rect varsa ve imleç
+(veya dokunma noktası) dikdörtgenlerin dışındaysa popup'ı kapatır.
+
+Yarış önlemi (HCI): tıklama anında ekranda olan popup'ın kimliği, tıklamadan
+önce alınan anlık görüntüden okunur ve yalnızca o popup için "closeIf"
+çağrılır. Böylece popup açıkken başka bir bar öğesine tıklayıp yeni bir popup
+açıldığında yeni popup yanlışlıkla kapanmaz.
+
+Dokunmatik: EV_ABS koordinatları cihazın eksen aralığından ekran
+koordinatına çevrilir; Hyprland imleci taşımasa da dış dokunma kapatır.
 """
+import fcntl
 import glob
+import json
 import os
 import select
 import struct
@@ -15,8 +25,18 @@ import time
 RECT = "/tmp/qs_popup_rect"
 ISLAND_RECT = "/tmp/qs_island_rect"
 RECT_FILES = [RECT, ISLAND_RECT]
-BTN = {0x110, 0x111, 0x112}  # left, right, middle
+BTN = {0x110, 0x111, 0x112, 0x14A}  # left, right, middle, BTN_TOUCH
 EV_KEY = 1
+EV_ABS = 3
+ABS_X = 0
+ABS_Y = 1
+ABS_MT_X = 0x35
+ABS_MT_Y = 0x36
+EVIOCGABS = 0x80184540
+
+dev_state = {}          # fd -> {"x": raw, "y": raw, "rx": (min,max), "ry": (min,max)}
+_screen_size = (0, 0)
+_screen_ts = 0.0
 
 
 def setup_env():
@@ -28,14 +48,49 @@ def setup_env():
             )
 
 
+def screen_size():
+    global _screen_size, _screen_ts
+    if time.time() - _screen_ts < 5.0 and _screen_size[0] > 0:
+        return _screen_size
+    try:
+        out = subprocess.check_output(
+            ["hyprctl", "monitors", "-j"], text=True, timeout=1
+        )
+        mons = json.loads(out)
+        if mons:
+            m = next((m for m in mons if m.get("focused")), mons[0])
+            _screen_size = (int(m.get("width", 0)), int(m.get("height", 0)))
+            _screen_ts = time.time()
+    except Exception:
+        pass
+    return _screen_size
+
+
+def abs_range(fd, code):
+    try:
+        buf = bytearray(24)
+        fcntl.ioctl(fd, EVIOCGABS + code, buf, True)
+        vals = struct.unpack("<6i", buf)
+        mn, mx = vals[1], vals[2]
+        if mx > mn:
+            return (mn, mx)
+    except Exception:
+        pass
+    return None
+
+
 def open_devices():
     devices = []
+    dev_state.clear()
     for path in glob.glob("/dev/input/event*"):
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
-            devices.append(fd)
         except (PermissionError, FileNotFoundError):
-            pass
+            continue
+        rx = abs_range(fd, ABS_X) or abs_range(fd, ABS_MT_X)
+        ry = abs_range(fd, ABS_Y) or abs_range(fd, ABS_MT_Y)
+        dev_state[fd] = {"x": None, "y": None, "rx": rx, "ry": ry}
+        devices.append(fd)
     return devices
 
 
@@ -48,15 +103,42 @@ def cursor_pos():
         return None
 
 
-def outside_popup(x, y):
+def touch_pos(fd):
+    st = dev_state.get(fd)
+    if not st or st["x"] is None or st["y"] is None:
+        return None
+    if not st["rx"] or not st["ry"]:
+        return None
+    sw, sh = screen_size()
+    if sw <= 0 or sh <= 0:
+        return None
+    rx, ry = st["rx"], st["ry"]
+    x = (st["x"] - rx[0]) / max(1, rx[1] - rx[0]) * sw
+    y = (st["y"] - ry[0]) / max(1, ry[1] - ry[0]) * sh
+    return int(round(x)), int(round(y))
+
+
+def read_state():
+    """Aktif popup dikdörtgenleri + kimliği (type, screen) döndürür."""
     rects = []
+    name = ""
+    screen = ""
     for path in RECT_FILES:
         try:
             with open(path, "r", encoding="utf-8") as f:
-                rx, ry, rw, rh = [int(v) for v in f.read().split()[:4]]
+                parts = f.read().split()
+            rx, ry, rw, rh = [int(float(v)) for v in parts[:4]]
             rects.append((rx, ry, rw, rh))
+            if len(parts) >= 5:
+                name = parts[4]
+            if len(parts) >= 6:
+                screen = parts[5]
         except Exception:
             pass
+    return rects, name, screen
+
+
+def outside_popup(rects, x, y):
     if not rects:
         return False
     for rx, ry, rw, rh in rects:
@@ -65,10 +147,14 @@ def outside_popup(x, y):
     return True
 
 
-def close_popup():
+def close_popup(name="", screen=""):
     try:
+        if name:
+            cmd = ["qs", "ipc", "call", "shell", "closeIf", name, screen]
+        else:
+            cmd = ["qs", "ipc", "call", "shell", "close"]
         subprocess.Popen(
-            ["qs", "ipc", "call", "shell", "close"],
+            cmd,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -82,8 +168,8 @@ def main():
     last = 0.0
     last_scan = 0.0
     while True:
-        # Yeni/geri bağlanan fare ve klavyeleri periyodik olarak yakala.
-        if time.time() - last_scan > 5.0:
+        # Yeni/geri bağlanan fare, klavye ve dokunmatikleri periyodik yakala.
+        if time.time() - last_scan > 1.0:
             for fd in devices:
                 try:
                     os.close(fd)
@@ -94,8 +180,12 @@ def main():
             if not devices:
                 time.sleep(1)
                 continue
+
+        # Tıklamadan ÖNCEKİ durum: popup açıksa kimliğiyle birlikte sakla.
+        rects, name, screen = read_state()
+
         try:
-            readable, _, _ = select.select(devices, [], [], 1.0)
+            readable, _, _ = select.select(devices, [], [], 0.05)
         except (OSError, ValueError):
             for fd in devices:
                 try:
@@ -107,6 +197,7 @@ def main():
             if not devices:
                 time.sleep(1)
             continue
+
         for fd in readable:
             try:
                 data = os.read(fd, 24 * 64)
@@ -114,22 +205,43 @@ def main():
                 try:
                     devices.remove(fd)
                     os.close(fd)
+                    dev_state.pop(fd, None)
                 except (ValueError, OSError):
                     pass
                 continue
+
             for off in range(0, len(data) - 23, 24):
                 _sec, _usec, typ, code, value = struct.unpack_from("llHHi", data, off)
+
+                # Dokunma/drag koordinatlarını biriktir
+                if typ == EV_ABS:
+                    st = dev_state.get(fd)
+                    if st is not None:
+                        if code in (ABS_X, ABS_MT_X):
+                            st["x"] = value
+                        elif code in (ABS_Y, ABS_MT_Y):
+                            st["y"] = value
+                    continue
+
                 if typ != EV_KEY or code not in BTN or value != 1:
                     continue
+
                 now = time.time()
                 if now - last < 0.12:
                     continue
                 last = now
-                if not any(os.path.exists(p) for p in RECT_FILES):
+                if not rects:
                     continue
-                pos = cursor_pos()
-                if pos and outside_popup(pos[0], pos[1]):
-                    close_popup()
+
+                if code == 0x14A:
+                    pos = touch_pos(fd)
+                    if pos is None:
+                        pos = cursor_pos()
+                else:
+                    pos = cursor_pos()
+
+                if pos and outside_popup(rects, pos[0], pos[1]):
+                    close_popup(name, screen)
 
 
 if __name__ == "__main__":

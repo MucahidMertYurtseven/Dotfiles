@@ -5,6 +5,8 @@ import qs.services
 Item {
     id: root
     property Item theme: null
+    property bool cityChangeEnabled: true
+    property bool showCityHint: true
 
     Layout.fillWidth: true
     implicitHeight: 130
@@ -23,6 +25,7 @@ Item {
 
         Text {
             text: "Şehri Değiştir"
+            visible: root.showCityHint
             color: theme ? theme.text : "#87929a"
             font.pixelSize: 12
             font.family: "Inter"
@@ -80,7 +83,8 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
+        enabled: root.cityChangeEnabled
+        cursorShape: root.cityChangeEnabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: WeatherService.changeCity()
     }
 }

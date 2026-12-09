@@ -67,6 +67,7 @@ Item {
                     ColorizedIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         source: {
+                            if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
                             if (root._charging) return root._icon + "battery-android-frame-charging.svg"
                             if (root._batPct > 90) return root._icon + "battery-android-frame-full.svg"
                             if (root._batPct > 70) return root._icon + "battery-android-frame-6.svg"
@@ -76,13 +77,17 @@ Item {
                             return root._icon + "battery-android-frame-2.svg"
                         }
                         iconSize: 20
-                        iconColor: root._batPct <= 10 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd")
+                        iconColor: PowerService.chargeLimitReached
+                            ? (theme ? theme.green : "#7ee2a8")
+                            : (root._batPct <= 10 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd"))
                     }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root._batPct + "%"
-                        color: theme ? theme.text : "#c2c5c6"
+                        color: PowerService.chargeLimitReached
+                            ? (theme ? theme.green : "#7ee2a8")
+                            : (theme ? theme.text : "#c2c5c6")
                         font.pixelSize: 14
                         font.family: theme ? theme.fontFamily : "Inter"
                         font.bold: true

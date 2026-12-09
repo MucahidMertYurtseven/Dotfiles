@@ -26,6 +26,16 @@ Item {
     readonly property real health: batteryHealth
     property bool chargeLimitEnabled: false
     property bool chargeLimitSupported: true
+    property int chargeThreshold: 80
+    property bool chargeThresholdKnown: false
+
+    // Pil, eşiğe ulaşıp şarj kesildi mi? (ikon ve UI bunu kullanır)
+    readonly property bool chargeLimitReached: {
+        if (!battery || !battery.ready) return false
+        if (chargeThreshold >= 100) return false
+        var pct = Math.round((battery.percentage || 0) * 100)
+        return pct >= chargeThreshold - 1 && battery.state !== 1
+    }
 
     function _batteryPath() {
         return "/org/freedesktop/UPower/devices/battery_BAT0"
@@ -130,6 +140,30 @@ Item {
                 }
             }
         }
+    }
+
+    // Şarj kesme eşiğini sysfs'ten oku (ThinkPad: BAT0)
+    Process {
+        id: thresholdRead
+        command: ["cat", "/sys/class/power_supply/BAT0/charge_control_end_threshold"]
+        running: true
+        stdout: SplitParser {
+            onRead: function(line) {
+                var n = parseInt(String(line).trim())
+                if (!isNaN(n) && n > 0 && n <= 100) {
+                    root.chargeThreshold = n
+                    root.chargeThresholdKnown = true
+                }
+            }
+        }
+    }
+
+    Timer {
+        interval: 60000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: thresholdRead.running = true
     }
 
     // Pil sağlığı (UPower Capacity)

@@ -11,6 +11,7 @@ Item {
     id: root
     property Item theme: null
     property bool open: false
+    property bool islandMode: false
 
     implicitWidth: popupItem.width
     implicitHeight: popupItem.height
@@ -36,11 +37,13 @@ Item {
     Rectangle {
         id: popupItem
         width: 620
-        implicitHeight: Math.min(650, mainLayout.implicitHeight + 0)
-        color: theme ? theme.bgPopupBlur : "#b2102935"
-        radius: theme ? theme.popupRadius : 24
+        implicitHeight: root.islandMode
+            ? 330
+            : Math.min(650, mainLayout.implicitHeight + 0)
+        color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#b2102935")
+        radius: root.islandMode ? 0 : (theme ? theme.popupRadius : 24)
         border.color: theme ? theme.border : "#66376075"
-        border.width: 1
+        border.width: root.islandMode ? 0 : 1
         clip: true
 
         RowLayout {
@@ -48,6 +51,7 @@ Item {
             anchors.fill: parent
             anchors.margins: 0
             spacing: 0
+            visible: !root.islandMode
 
             // ==========================================
             // SOL SÜTUN: Genel Durum ve Döngüler (%40)
@@ -68,6 +72,8 @@ Item {
 
                     WeatherHeader {
                         theme: root.theme
+                        cityChangeEnabled: !root.islandMode
+                        showCityHint: !root.islandMode
                     }
 
                     Item { Layout.fillHeight: true }
@@ -114,6 +120,12 @@ Item {
                     Item { Layout.preferredHeight: 12 } // bottom margin equiv
                 }
             }
+        }
+
+        WeatherIslandContent {
+            anchors.fill: parent
+            visible: root.islandMode
+            theme: root.theme
         }
     }
 }
