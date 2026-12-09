@@ -84,7 +84,7 @@ Item {
                         text: root._batPct + "%"
                         color: theme ? theme.text : "#c2c5c6"
                         font.pixelSize: 14
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                         font.bold: true
                     }
                 }

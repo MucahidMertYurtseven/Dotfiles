@@ -153,7 +153,7 @@ Item {
                         : (theme ? theme.textMuted : "#7fbcb1")
                     font.pixelSize: 13
                     font.bold: true
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                     Layout.fillWidth: true
                     elide: Text.ElideRight
                 }
@@ -168,7 +168,7 @@ Item {
                     }
                     color: theme ? theme.textMuted : "#7fbcb1"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
             }
 
@@ -208,7 +208,7 @@ Item {
                 text: NetworkService.wifiEnabled ? "Ağlar" : "Wi-Fi kapalı"
                 color: theme ? theme.textMuted : "#7fbcb1"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
 
@@ -224,7 +224,7 @@ Item {
                     text: "QR"
                     color: theme ? theme.textBright : "#f7f7f7"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -245,7 +245,7 @@ Item {
                     text: "Bağlantıyı Kes"
                     color: theme ? theme.text : "#c2c6c5"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -266,7 +266,7 @@ Item {
                     text: NetworkService.wifiScanning ? "Tarıyor…" : "Tara"
                     color: theme ? theme.textBright : "#f7f7f7"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -283,7 +283,7 @@ Item {
             text: root._error
             color: theme ? theme.warn : "#d09caa"
             font.pixelSize: 10
-            font.family: theme ? theme.fontFamily : "monospace"
+            font.family: theme ? theme.fontFamily : "Inter"
             wrapMode: Text.Wrap
             elide: Text.ElideRight
             maximumLineCount: 2
@@ -352,7 +352,7 @@ Item {
                                             ? (theme ? theme.textBright : "#f7f7f7")
                                             : (theme ? theme.text : "#c2c6c5")
                                         font.pixelSize: 12
-                                        font.family: theme ? theme.fontFamily : "monospace"
+                                        font.family: theme ? theme.fontFamily : "Inter"
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                     }
@@ -360,7 +360,7 @@ Item {
                                         text: NetworkService.wifiSecurityText(netDelegate.net)
                                         color: theme ? theme.textMuted : "#7fbcb1"
                                         font.pixelSize: 9
-                                        font.family: theme ? theme.fontFamily : "monospace"
+                                        font.family: theme ? theme.fontFamily : "Inter"
                                     }
                                 }
 
@@ -376,7 +376,7 @@ Item {
                                     text: "Unut"
                                     color: theme ? theme.textMuted : "#7fbcb1"
                                     font.pixelSize: 9
-                                    font.family: theme ? theme.fontFamily : "monospace"
+                                    font.family: theme ? theme.fontFamily : "Inter"
                                     MouseArea {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
@@ -403,7 +403,7 @@ Item {
                     text: NetworkService.wifiScanning ? "Ağlar taranıyor…" : "Ağ bulunamadı"
                     color: theme ? theme.textMuted : "#7fbcb1"
                     font.pixelSize: 11
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                     topPadding: 8
                 }
             }
@@ -434,7 +434,7 @@ Item {
                 color: theme ? theme.textBright : "#f7f7f7"
                 font.pixelSize: 12
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
 
             Text {
@@ -442,7 +442,7 @@ Item {
                 text: root._pendingNetwork ? root._pendingNetwork.name : ""
                 color: theme ? theme.textMuted : "#7fbcb1"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
             }
 
@@ -455,7 +455,7 @@ Item {
                 selectionColor: theme ? theme.active : "#a6ddd3"
                 selectedTextColor: theme ? theme.activeText : "#272727"
                 font.pixelSize: 13
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 verticalAlignment: TextInput.AlignVCenter
                 onAccepted: root._submitPassword()
 
@@ -480,7 +480,7 @@ Item {
                         text: "İptal"
                         color: theme ? theme.text : "#c2c6c5"
                         font.pixelSize: 10
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -498,7 +498,7 @@ Item {
                         color: theme ? theme.activeText : "#272727"
                         font.pixelSize: 10
                         font.bold: true
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -535,7 +535,7 @@ Item {
                     color: theme ? theme.textBright : "#f7f7f7"
                     font.pixelSize: 12
                     font.bold: true
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
                 Text {
                     text: "×"
@@ -571,7 +571,7 @@ Item {
                 text: NetworkService.connectedSsid
                 color: theme ? theme.text : "#c2c6c5"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
             }
 
@@ -582,7 +582,7 @@ Item {
                 text: root._qrError
                 color: theme ? theme.warn : "#d09caa"
                 font.pixelSize: 9
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
     }

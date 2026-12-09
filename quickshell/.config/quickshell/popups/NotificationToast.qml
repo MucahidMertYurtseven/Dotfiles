@@ -107,7 +107,7 @@ Item {
                 color: theme ? theme.textBright : "#f7f7f7"
                 font.pixelSize: 11
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -116,7 +116,7 @@ Item {
                 text: root.body
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
                 wrapMode: Text.WordWrap
                 maximumLineCount: 1

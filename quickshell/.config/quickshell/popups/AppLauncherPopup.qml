@@ -143,7 +143,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 color: theme ? theme.textBright : "#f7f7f7"
                 font.pixelSize: 13
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 clip: true
 
                 Text {
@@ -253,7 +253,7 @@ Item {
                             ? (theme ? theme.textBright : "#f7f7f7")
                             : (theme ? theme.text : "#c2c5c6")
                         font.pixelSize: 12
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
@@ -295,7 +295,7 @@ Item {
             text: root._filteredApps.length + " uygulama"
             color: theme ? theme.textMuted : "#7fa8bc"
             font.pixelSize: 10
-            font.family: theme ? theme.fontFamily : "monospace"
+            font.family: theme ? theme.fontFamily : "Inter"
             horizontalAlignment: Text.AlignHCenter
         }
     }

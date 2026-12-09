@@ -56,7 +56,7 @@ Item {
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 13
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
 
@@ -160,7 +160,7 @@ Item {
                                     color: theme ? theme.textBright : "#f7f7f7"
                                     font.pixelSize: 11
                                     font.bold: true
-                                    font.family: theme ? theme.fontFamily : "monospace"
+                                    font.family: theme ? theme.fontFamily : "Inter"
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -169,7 +169,7 @@ Item {
                                     text: body || ""
                                     color: theme ? theme.text : "#c2c5c6"
                                     font.pixelSize: 10
-                                    font.family: theme ? theme.fontFamily : "monospace"
+                                    font.family: theme ? theme.fontFamily : "Inter"
                                     elide: Text.ElideRight
                                     wrapMode: Text.WordWrap
                                     maximumLineCount: 2
@@ -223,7 +223,7 @@ Item {
                     text: dnd ? "Bildirimler susturuldu" : "Bildirim yok"
                     color: theme ? theme.textMuted : "#7fa8bc"
                     font.pixelSize: 11
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                     topPadding: 8
                 }
             }
@@ -247,7 +247,7 @@ Item {
                     : (theme ? theme.textMuted : "#7fa8bc")
                 font.pixelSize: 11
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
 
             MouseArea {

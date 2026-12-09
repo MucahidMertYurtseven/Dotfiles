@@ -26,6 +26,7 @@ Item {
     readonly property bool expanded: activeName === "calendar"
         || activeName === "island-media"
         || activeName === "launcher"
+    readonly property bool calendarAddOpen: calendarLoader.item ? !!calendarLoader.item.addPanelOpen : false
 
     // Kapalıyken hangi yüz gösterilsin: saat / medya
     property bool mediaFace: false
@@ -40,18 +41,19 @@ Item {
     readonly property real mediaW: Math.min(maxWidth, 300)
 
     readonly property real targetWidth: {
-        if (activeName === "calendar") return Math.min(maxWidth, 860)
+        if (activeName === "calendar") return Math.min(maxWidth, calendarAddOpen ? 820 : 520)
         if (activeName === "island-media") return Math.min(maxWidth, 520)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         return mediaFace ? mediaW : clockW
     }
     readonly property real targetHeight: {
-        if (activeName === "calendar") return Math.min(maxHeight, 560)
+        if (activeName === "calendar") return Math.min(maxHeight, 300)
         if (activeName === "island-media") return Math.min(maxHeight, 300)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
         return 32
     }
-    property real cornerRadius: expanded ? 24 : 16
+    property real cornerRadius: activeName === "calendar" ? 18 : (expanded ? 24 : 16)
+    property real anchorShift: activeName === "calendar" && calendarAddOpen ? 150 : 0
 
     width: targetWidth
     height: targetHeight
@@ -64,6 +66,9 @@ Item {
         NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
     }
     Behavior on cornerRadius {
+        NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+    }
+    Behavior on anchorShift {
         NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
     }
 
@@ -153,11 +158,13 @@ Item {
                     id: clockRow
                     anchors.centerIn: parent
                     Text {
+                        width: 72
+                        horizontalAlignment: Text.AlignHCenter
                         color: "#ffffff"
                         text: root.clockString
                         font.pixelSize: 14
                         font.bold: true
-                        font.family: root.theme ? root.theme.fontFamily : "monospace"
+                        font.family: root.theme ? root.theme.fontFamily : "Inter"
                     }
                 }
             }
@@ -210,7 +217,7 @@ Item {
                         color: "#ffffff"
                         font.pixelSize: 12
                         font.bold: true
-                        font.family: root.theme ? root.theme.fontFamily : "monospace"
+                        font.family: root.theme ? root.theme.fontFamily : "Inter"
                         elide: Text.ElideRight
                     }
                 }
@@ -225,6 +232,7 @@ Item {
                 visible: root.expanded || opacity > 0
 
                 Loader {
+                    id: calendarLoader
                     anchors.fill: parent
                     active: root.expanded && root.activeName === "calendar"
                     sourceComponent: CalendarPopup {
@@ -290,7 +298,7 @@ Item {
 
     // Açıkken üst orta / bar ortası: kapat
     Rectangle {
-        visible: root.expanded
+        visible: root.expanded && !(calendarLoader.item && calendarLoader.item.addPanelOpen)
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right

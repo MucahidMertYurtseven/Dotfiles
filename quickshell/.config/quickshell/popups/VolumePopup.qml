@@ -38,14 +38,14 @@ Item {
                 color: theme ? theme.textBright : "#f7f7f7"
                 font.pixelSize: 13
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
             Text {
                 text: AudioService.ready ? "PipeWire" : "Bağlanıyor…"
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 9
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -54,7 +54,7 @@ Item {
             text: "ÇIKIŞ"
             color: theme ? theme.textMuted : "#7fa8bc"
             font.pixelSize: 9
-            font.family: theme ? theme.fontFamily : "monospace"
+            font.family: theme ? theme.fontFamily : "Inter"
         }
 
         Flow {
@@ -93,7 +93,7 @@ Item {
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 14
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
 
@@ -137,7 +137,7 @@ Item {
             text: "GİRİŞ"
             color: theme ? theme.textMuted : "#7fa8bc"
             font.pixelSize: 9
-            font.family: theme ? theme.fontFamily : "monospace"
+            font.family: theme ? theme.fontFamily : "Inter"
         }
 
         Flow {
@@ -172,7 +172,7 @@ Item {
                 text: AudioService.micMuted ? "Mikrofon sessiz" : Math.round(AudioService.micVolume * 100) + "%"
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 13
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
 
@@ -218,14 +218,14 @@ Item {
                 text: "UYGULAMALAR"
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 9
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
             Text {
                 text: AudioService.appStreams.length > 0 ? AudioService.appStreams.length + " aktif" : ""
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 9
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -257,7 +257,7 @@ Item {
                                 text: appRow.node ? String(appRow.node.name) : ""
                                 color: root.theme ? root.theme.text : "#c2c5c6"
                                 font.pixelSize: 11
-                                font.family: root.theme ? root.theme.fontFamily : "monospace"
+                                font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -267,7 +267,7 @@ Item {
                                     : ""
                                 color: root.theme ? root.theme.textMuted : "#7fa8bc"
                                 font.pixelSize: 9
-                                font.family: root.theme ? root.theme.fontFamily : "monospace"
+                                font.family: root.theme ? root.theme.fontFamily : "Inter"
                             }
                             Rectangle {
                                 width: 26; height: 22; radius: 5
@@ -308,7 +308,7 @@ Item {
                     text: "Aktif uygulama sesi yok"
                     color: root.theme ? root.theme.textMuted : "#7fa8bc"
                     font.pixelSize: 10
-                    font.family: root.theme ? root.theme.fontFamily : "monospace"
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
                     horizontalAlignment: Text.AlignHCenter
                     topPadding: 8
                 }

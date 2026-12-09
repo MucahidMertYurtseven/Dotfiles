@@ -35,7 +35,7 @@ Item {
                 color: theme ? theme.textBright : "#f7f7f7"
                 font.pixelSize: 13
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
             Rectangle {
@@ -59,7 +59,7 @@ Item {
                 text: "Birlikte"
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 8
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -85,7 +85,7 @@ Item {
                 text: BrightnessService.deviceName
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
             }
             Text {
@@ -93,7 +93,7 @@ Item {
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 11
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -129,7 +129,7 @@ Item {
                     ? (theme ? theme.text : "#c2c5c6")
                     : (theme ? theme.textMuted : "#7fa8bc")
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
             }
             Text {
@@ -141,7 +141,7 @@ Item {
                     : (theme ? theme.textMuted : "#7fa8bc")
                 font.pixelSize: 11
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -165,7 +165,7 @@ Item {
             text: "Harici monitör için ddcutil gerekli"
             color: theme ? theme.warn : "#d09caa"
             font.pixelSize: 9
-            font.family: theme ? theme.fontFamily : "monospace"
+            font.family: theme ? theme.fontFamily : "Inter"
             wrapMode: Text.Wrap
         }
     }

@@ -81,7 +81,7 @@ Rectangle {
             anchors.centerIn: parent
             color: root.theme ? root.theme.text : "#c5c5c5"
             font.pixelSize: 14; font.bold: true
-            font.family: root.theme ? root.theme.fontFamily : "monospace"
+            font.family: root.theme ? root.theme.fontFamily : "Inter"
 
             // Her saniye güncelle
             Timer {
@@ -178,7 +178,7 @@ Rectangle {
                 text: root._dispText
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 12; font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
 
             // Kayan yazının tekrarı (sürekli döngü için)
@@ -188,7 +188,7 @@ Rectangle {
                 text: root._dispText
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 12; font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 visible: true
             }
 

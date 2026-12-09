@@ -64,7 +64,7 @@ ShellRoot {
         readonly property int popupPad:     12
         readonly property int popupWidth:   320
 
-        readonly property string fontFamily: "JetBrainsMono Nerd Font"
+        readonly property string fontFamily: "Inter"
 
         Component.onCompleted: {
             var comp = Qt.createComponent("./bar/Theme.qml")
@@ -237,7 +237,7 @@ ShellRoot {
     function popupWidth(type, scr) {
         if (!type) return 1
         switch (type) {
-            case "calendar": return 860
+            case "calendar": return 520
             case "notifications": return 320
             case "wifi": return 320
             case "bluetooth": return 320
@@ -257,7 +257,7 @@ ShellRoot {
     function popupHeight(type, scr) {
         if (!type) return 1
         switch (type) {
-            case "calendar": return 560
+            case "calendar": return 300
             case "notifications": return 300
             case "wifi": return 340
             case "bluetooth": return 340
@@ -490,7 +490,7 @@ ShellRoot {
                     if (list[i].name === modelData.name) return list[i]
                 return null
             }
-            readonly property real _maxW: Math.min(980, modelData.width - 2)
+            readonly property real _maxW: Math.min(1400, modelData.width - 2)
             readonly property real _maxH: Math.min(640, modelData.height - 16)
 
             visible: !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
@@ -528,6 +528,7 @@ ShellRoot {
                 anchors.top: parent.top
                 anchors.topMargin: 6
                 anchors.horizontalCenter: parent.horizontalCenter
+                anchors.horizontalCenterOffset: island.anchorShift
                 onClockClicked: root.openPopup("calendar", modelData.name)
                 onMediaClicked: root.openPopup("island-media", modelData.name)
                 onCloseRequested: root.closeActivePopup()
@@ -535,12 +536,13 @@ ShellRoot {
 
             Shortcut {
                 sequence: "Escape"
-                enabled: island.expanded
+                enabled: island.expanded && !(island.calendarAddOpen)
                 onActivated: root.closeActivePopup()
             }
 
             // Fiziksel dış tıklama servisi için ada dikdörtgeni
             function _publishIslandRect() {
+                if (AppState.popupScreen !== modelData.name) return
                 if (!island.expanded) {
                     Quickshell.execDetached(["sh", "-c", "rm -f /tmp/qs_island_rect"])
                     return

@@ -45,7 +45,7 @@ Item {
                 text: "Sistem"
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 font.bold: true
                 Layout.fillWidth: true
             }
@@ -91,7 +91,7 @@ Item {
                         text: modelData.label
                         color: theme ? theme.text : "#c2c5c6"
                         font.pixelSize: 13
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                         font.bold: true
                         Layout.fillWidth: true
                         Layout.alignment: Qt.AlignVCenter
@@ -101,7 +101,7 @@ Item {
                         text: "›"
                         color: theme ? theme.textMuted : "#7fa8bc"
                         font.pixelSize: 18
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                         Layout.alignment: Qt.AlignVCenter
                         visible: ma.containsMouse
                     }

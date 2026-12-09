@@ -32,5 +32,5 @@ QtObject {
     readonly property int popupPad:     12
     readonly property int popupWidth:   320
 
-    readonly property string fontFamily: "JetBrainsMono Nerd Font"
+    readonly property string fontFamily: "Inter"
 }

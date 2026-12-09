@@ -155,7 +155,7 @@ Item {
                     color: "#ffffff"
                     font.pixelSize: 8
                     font.bold: true
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
             }
         }
@@ -172,7 +172,7 @@ Item {
                 color: theme ? theme.textBright : "#f7f7f7"
                 font.pixelSize: 21
                 font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -186,7 +186,7 @@ Item {
                     text: root.artist !== "" ? root.artist : (root.hasPlayer ? "\u2014" : "Bir oynatıcı başlat")
                     color: theme ? theme.textMuted : "#7fa8bc"
                     font.pixelSize: 11
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                     elide: Text.ElideRight
                 }
 
@@ -204,7 +204,7 @@ Item {
                         text: root.player ? (root.player.identity || "MPRIS") : ""
                         color: theme ? theme.textMuted : "#7fa8bc"
                         font.pixelSize: 8
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                         elide: Text.ElideRight
                     }
                 }
@@ -221,7 +221,7 @@ Item {
                     text: root.formatTime(root._pos)
                     color: theme ? theme.textMuted : "#7fa8bc"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
 
                 Item {
@@ -264,7 +264,7 @@ Item {
                     text: root.formatTime(root.length)
                     color: theme ? theme.textMuted : "#7fa8bc"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
             }
 
@@ -398,7 +398,7 @@ Item {
                 text: "ŞİMDİ ÇALIYOR"
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 9
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
 
             Flow {
@@ -423,7 +423,7 @@ Item {
                 text: root.player && root.player.identity ? root.player.identity : ""
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 8
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
             }
 

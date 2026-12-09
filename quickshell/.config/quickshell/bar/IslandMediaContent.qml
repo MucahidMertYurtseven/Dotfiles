@@ -150,7 +150,7 @@ Item {
         property color textColor: "#ffffff"
         property int pixelSize: 18
         property bool bold: true
-        property string family: "monospace"
+        property string family: "Inter"
         implicitHeight: mtext.implicitHeight
         clip: true
 
@@ -259,7 +259,7 @@ Item {
                 textColor: "#ffffff"
                 pixelSize: 18
                 bold: true
-                family: root.theme ? root.theme.fontFamily : "monospace"
+                family: root.theme ? root.theme.fontFamily : "Inter"
             }
 
             Text {
@@ -267,7 +267,7 @@ Item {
                 text: root.hasPlayer ? (root.player.identity || "MPRIS") : ""
                 color: "#8f8f8f"
                 font.pixelSize: 10
-                font.family: root.theme ? root.theme.fontFamily : "monospace"
+                font.family: root.theme ? root.theme.fontFamily : "Inter"
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -281,7 +281,7 @@ Item {
                     text: root.formatTime(root._pos)
                     color: "#9a9a9a"
                     font.pixelSize: 10
-                    font.family: root.theme ? root.theme.fontFamily : "monospace"
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
                 }
                 Item {
                     Layout.fillWidth: true
@@ -316,7 +316,7 @@ Item {
                     text: "-" + root.formatTime(Math.max(0, root.length - root._pos))
                     color: "#9a9a9a"
                     font.pixelSize: 10
-                    font.family: root.theme ? root.theme.fontFamily : "monospace"
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
                 }
             }
 

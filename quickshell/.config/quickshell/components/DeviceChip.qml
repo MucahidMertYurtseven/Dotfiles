@@ -27,7 +27,7 @@ Rectangle {
             ? (theme ? theme.activeText : "#272727")
             : (theme ? theme.text : "#c2c5c6")
         font.pixelSize: 9
-        font.family: theme ? theme.fontFamily : "monospace"
+        font.family: theme ? theme.fontFamily : "Inter"
         elide: Text.ElideRight
         horizontalAlignment: Text.AlignHCenter
     }

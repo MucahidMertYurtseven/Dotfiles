@@ -57,14 +57,14 @@ Item {
                         : (theme ? theme.text : "#c2c5c6")
                     font.pixelSize: 22
                     font.bold: true
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
 
                 Text {
                     text: root._timeText()
                     color: theme ? theme.textMuted : "#7fa8bc"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                     visible: text !== ""
                 }
 
@@ -73,7 +73,7 @@ Item {
                     text: "Pil sağlığı: %" + Math.round(PowerService.health)
                     color: theme ? theme.textMuted : "#7fa8bc"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
             }
 
@@ -82,7 +82,7 @@ Item {
                 text: root._statusText()
                 color: root._statusColor()
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -102,7 +102,7 @@ Item {
                 text: "Şarj Sınırı (%60)"
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
             Rectangle {
                 width: 40; height: 22; radius: 11
@@ -130,7 +130,7 @@ Item {
             text: "Güç Modu"
             color: theme ? theme.textMuted : "#7fa8bc"
             font.pixelSize: 10
-            font.family: theme ? theme.fontFamily : "monospace"
+            font.family: theme ? theme.fontFamily : "Inter"
         }
 
         // Mod ikonları
@@ -201,7 +201,7 @@ Item {
                             ? (theme ? theme.text : "#c2c5c6")
                             : (theme ? theme.textMuted : "#7fa8bc")
                         font.pixelSize: 9
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                         font.bold: modelData.key === root.mode
                     }
                 }
@@ -222,13 +222,13 @@ Item {
                 text: "Uyku Zamanlayıcısı"
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
             Text {
                 text: PowerService.sleepMinutes > 0 ? PowerService.sleepMinutes + " dk" : "Kapalı"
                 color: theme ? theme.textMuted : "#7fa8bc"
                 font.pixelSize: 9
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -251,7 +251,7 @@ Item {
                             ? (theme ? theme.activeText : "#272727")
                             : (theme ? theme.text : "#c2c5c6")
                         font.pixelSize: 8
-                        font.family: theme ? theme.fontFamily : "monospace"
+                        font.family: theme ? theme.fontFamily : "Inter"
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -272,7 +272,7 @@ Item {
                 text: "Şimdi Uyku"
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
             MouseArea {
                 anchors.fill: parent

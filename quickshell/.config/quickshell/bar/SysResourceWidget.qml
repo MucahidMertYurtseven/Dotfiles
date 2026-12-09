@@ -41,7 +41,7 @@ Rectangle {
                 text: Math.round(SystemService.cpuLoad) + "%"
                 color: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.text : "#c2c5c6")
                 font.pixelSize: 14; font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -58,7 +58,7 @@ Rectangle {
                 text: Math.round(SystemService.ramUsed * 100) + "%"
                 color: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.text : "#c2c5c6")
                 font.pixelSize: 14; font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
@@ -76,7 +76,7 @@ Rectangle {
                 text: SystemService.temp + "\u00B0"
                 color: SystemService.temp > 80 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.text : "#c2c5c6")
                 font.pixelSize: 14; font.bold: true
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
             }
         }
     }

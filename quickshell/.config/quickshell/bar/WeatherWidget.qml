@@ -39,7 +39,7 @@ Rectangle {
             text: WeatherService.temp + "\u00B0"
             color: theme ? theme.text : "#c2c5c6"
             font.pixelSize: 14; font.bold: true
-            font.family: theme ? theme.fontFamily : "monospace"
+            font.family: theme ? theme.fontFamily : "Inter"
         }
     }
 

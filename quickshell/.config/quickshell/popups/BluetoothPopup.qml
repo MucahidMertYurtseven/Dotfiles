@@ -84,7 +84,7 @@ Item {
                         : (theme ? theme.textMuted : "#7fbcb1")
                     font.pixelSize: 13
                     font.bold: true
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                     Layout.fillWidth: true
                 }
 
@@ -96,7 +96,7 @@ Item {
                     }
                     color: theme ? theme.textMuted : "#7fbcb1"
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -141,7 +141,7 @@ Item {
                 text: NetworkService.btEnabled ? "Cihazlar" : "Bluetooth kapalı"
                 color: theme ? theme.textMuted : "#7fbcb1"
                 font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "monospace"
+                font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
 
@@ -159,7 +159,7 @@ Item {
                         ? (theme ? theme.activeText : "#272727")
                         : (theme ? theme.textBright : "#f7f7f7")
                     font.pixelSize: 9
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -240,7 +240,7 @@ Item {
                                             ? (theme ? theme.textBright : "#f7f7f7")
                                             : (theme ? theme.text : "#c2c6c5")
                                         font.pixelSize: 12
-                                        font.family: theme ? theme.fontFamily : "monospace"
+                                        font.family: theme ? theme.fontFamily : "Inter"
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                     }
@@ -256,21 +256,21 @@ Item {
                                             }
                                             color: theme ? theme.textMuted : "#7fbcb1"
                                             font.pixelSize: 9
-                                            font.family: theme ? theme.fontFamily : "monospace"
+                                            font.family: theme ? theme.fontFamily : "Inter"
                                         }
                                         Text {
                                             visible: btDelegate._battery >= 0
                                             text: "· %" + btDelegate._battery
                                             color: btDelegate._battery <= 20 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.textMuted : "#7fbcb1")
                                             font.pixelSize: 9
-                                            font.family: theme ? theme.fontFamily : "monospace"
+                                            font.family: theme ? theme.fontFamily : "Inter"
                                         }
                                         Text {
                                             visible: btDelegate.dev.paired && !btDelegate.dev.connected
                                             text: "· Unut"
                                             color: theme ? theme.textMuted : "#7fbcb1"
                                             font.pixelSize: 9
-                                            font.family: theme ? theme.fontFamily : "monospace"
+                                            font.family: theme ? theme.fontFamily : "Inter"
                                             MouseArea {
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
@@ -298,7 +298,7 @@ Item {
                     text: NetworkService.btDiscovering ? "Cihazlar taranıyor…" : "Cihaz bulunamadı — Tara'ya bas"
                     color: theme ? theme.textMuted : "#7fbcb1"
                     font.pixelSize: 11
-                    font.family: theme ? theme.fontFamily : "monospace"
+                    font.family: theme ? theme.fontFamily : "Inter"
                     topPadding: 8
                 }
             }

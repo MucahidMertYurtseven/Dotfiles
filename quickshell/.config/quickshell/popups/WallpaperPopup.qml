@@ -12,7 +12,7 @@ Item {
     readonly property color bgColor:   palette ? palette.bgPopupBlur : "#90242424"
     readonly property color textColor: palette ? palette.text  : "#c2c3c6"
     readonly property color border:    palette ? palette.border : "#66374d75"
-    readonly property string fontFamily: palette ? palette.fontFamily : "JetBrainsMono Nerd Font"
+    readonly property string fontFamily: palette ? palette.fontFamily : "Inter"
 
     readonly property string srcDir: {
         var d = Quickshell.env("WALLPAPER_DIR")
