@@ -263,9 +263,9 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 300
-            case "notifications": return 300
-            case "wifi": return 340
-            case "bluetooth": return 340
+            case "notifications": return 260
+            case "wifi": return Math.min(420, 240 + Math.min(4, NetworkService.wifiNetworks.length) * 46)
+            case "bluetooth": return Math.min(420, 220 + Math.min(4, NetworkService.btDevices.length) * 46)
             case "volume": return 470
             case "brightness": return 300
             case "battery": return 390
@@ -418,6 +418,18 @@ ShellRoot {
 
             Item {
                 anchors.fill: parent
+
+                // Üstte ince ışık — tüm popup'lara ortak cam hissi
+                Rectangle {
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 1
+                    height: 1
+                    radius: 1
+                    color: Qt.rgba(1, 1, 1, 0.06)
+                    z: 300
+                }
 
                 // ESC tuşu ile popup kapatma
                 Keys.onPressed: (event) => {

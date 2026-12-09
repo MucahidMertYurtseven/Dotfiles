@@ -32,7 +32,7 @@ Item {
             Layout.minimumWidth: 230
             Layout.maximumWidth: 230
             Layout.fillHeight: true
-            spacing: 8
+            spacing: 10
 
             // Şehir + sıcaklık
             ColumnLayout {
@@ -83,63 +83,120 @@ Item {
                 }
             }
 
-            // Ay evresi
+            // Ay evresi — başlık üstte, altında büyük ay görseli
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 84
+                Layout.preferredHeight: 96
                 radius: 11
                 color: root._card
                 border.color: root._line
                 border.width: 1
 
-                RowLayout {
+                ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 10
+                    anchors.margins: 9
+                    spacing: 1
 
-                    Image {
-                        source: Quickshell.shellDir + "/bar/images/moon/" + WeatherService.moonPhaseImage
-                        sourceSize.width: 54
-                        sourceSize.height: 54
-                        fillMode: Image.PreserveAspectFit
-                        Layout.preferredWidth: 48
-                        Layout.preferredHeight: 48
+                    Text {
+                        text: "AY EVRESİ"
+                        color: root._muted
+                        font.pixelSize: 8
+                        font.bold: true
+                        font.letterSpacing: 0.8
+                        font.family: root.theme ? root.theme.fontFamily : "Inter"
                     }
 
-                    ColumnLayout {
-                        spacing: 0
+                    RowLayout {
                         Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        spacing: 10
 
+                        Item {
+                            Layout.preferredWidth: 58
+                            Layout.preferredHeight: 58
+                            Layout.alignment: Qt.AlignVCenter
+
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 56; height: 56; radius: 28
+                                color: Qt.rgba(1, 1, 1, 0.045)
+                            }
+                            Image {
+                                anchors.centerIn: parent
+                                source: Quickshell.shellDir + "/bar/images/moon/" + WeatherService.moonPhaseImage
+                                sourceSize.width: 96
+                                sourceSize.height: 96
+                                fillMode: Image.PreserveAspectFit
+                                width: 50; height: 50
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 1
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: WeatherService.moonPhaseTR
+                                color: root._text
+                                font.pixelSize: 12
+                                font.bold: true
+                                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "aydınlık %" + WeatherService.moonIllum
+                                color: root._muted
+                                font.pixelSize: 9
+                                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Güneş döngüsü — ay kartıyla aynı çerçeve/yükseklik
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 96
+                radius: 11
+                color: root._card
+                border.color: root._line
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 9
+                    spacing: 0
+
+                    RowLayout {
+                        spacing: 4
                         Text {
-                            text: "AY EVRESİ"
+                            text: "wb_twilight"
+                            font.family: "Material Symbols Outlined"
+                            color: root._muted
+                            font.pixelSize: 10
+                        }
+                        Text {
+                            text: "GÜNEŞ DÖNGÜSÜ"
                             color: root._muted
                             font.pixelSize: 8
                             font.bold: true
                             font.letterSpacing: 0.8
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                         }
-                        Text {
-                            text: WeatherService.moonPhaseTR
-                            color: root._text
-                            font.pixelSize: 12
-                            font.bold: true
-                            font.family: root.theme ? root.theme.fontFamily : "Inter"
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                        }
-                        Text {
-                            text: "aydınlık %" + WeatherService.moonIllum
-                            color: root._muted
-                            font.pixelSize: 9
-                            font.family: root.theme ? root.theme.fontFamily : "Inter"
-                        }
+                    }
+
+                    WeatherSunCycle {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        theme: root.theme
                     }
                 }
             }
 
-            WeatherSunCycle { theme: root.theme }
-
-            Item { Layout.fillHeight: true }
         }
 
         // ================= SAĞ: TAHMİN + DETAY =================

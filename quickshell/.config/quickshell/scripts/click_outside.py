@@ -48,7 +48,8 @@ def setup_env():
             )
 
 
-def screen_size():
+def screen_rect():
+    """Dokunmatik için dahili ekranın global dikdörtgeni (x, y, w, h)."""
     global _screen_size, _screen_ts
     if time.time() - _screen_ts < 5.0 and _screen_size[0] > 0:
         return _screen_size
@@ -58,8 +59,13 @@ def screen_size():
         )
         mons = json.loads(out)
         if mons:
-            m = next((m for m in mons if m.get("focused")), mons[0])
-            _screen_size = (int(m.get("width", 0)), int(m.get("height", 0)))
+            internal = next((m for m in mons
+                             if str(m.get("name", "")).startswith(("eDP", "DSI", "LVDS"))), None)
+            m = internal or next((m for m in mons if m.get("focused")), mons[0])
+            sc = float(m.get("scale", 1.0) or 1.0)
+            _screen_size = (int(m.get("x", 0)), int(m.get("y", 0)),
+                            int(round(int(m.get("width", 0)) / sc)),
+                            int(round(int(m.get("height", 0)) / sc)))
             _screen_ts = time.time()
     except Exception:
         pass
@@ -109,12 +115,12 @@ def touch_pos(fd):
         return None
     if not st["rx"] or not st["ry"]:
         return None
-    sw, sh = screen_size()
+    sx, sy, sw, sh = screen_rect()
     if sw <= 0 or sh <= 0:
         return None
     rx, ry = st["rx"], st["ry"]
-    x = (st["x"] - rx[0]) / max(1, rx[1] - rx[0]) * sw
-    y = (st["y"] - ry[0]) / max(1, ry[1] - ry[0]) * sh
+    x = sx + (st["x"] - rx[0]) / max(1, rx[1] - rx[0]) * sw
+    y = sy + (st["y"] - ry[0]) / max(1, ry[1] - ry[0]) * sh
     return int(round(x)), int(round(y))
 
 
@@ -138,11 +144,11 @@ def read_state():
     return rects, name, screen
 
 
-def outside_popup(rects, x, y):
+def outside_popup(rects, x, y, margin=0):
     if not rects:
         return False
     for rx, ry, rw, rh in rects:
-        if rx <= x <= rx + rw and ry <= y <= ry + rh:
+        if (rx - margin) <= x <= (rx + rw + margin) and (ry - margin) <= y <= (ry + rh + margin):
             return False
     return True
 
@@ -235,12 +241,16 @@ def main():
 
                 if code == 0x14A:
                     pos = touch_pos(fd)
+                    # Koordinat çözülemiyorsa dokunmayı yok say:
+                    # yanlışlıkla popup kapatmaktansa hiç kapatmamak daha iyi.
                     if pos is None:
-                        pos = cursor_pos()
+                        continue
+                    margin = 6
                 else:
                     pos = cursor_pos()
+                    margin = 0
 
-                if pos and outside_popup(rects, pos[0], pos[1]):
+                if pos and outside_popup(rects, pos[0], pos[1], margin):
                     close_popup(name, screen)
 
 

@@ -17,7 +17,7 @@ Item {
     property var notificationModel: null     // shell.qml'deki ListModel
     signal toggleDnd()
     signal dismissNotif(int id)
-    signal clearAll()                 // Tümünü temizle sinyali
+    signal clearAll()
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
 
@@ -91,6 +91,7 @@ Item {
             Layout.fillHeight: true
             Layout.fillWidth: true
             clip: true
+            visible: notificationModel ? notificationModel.count > 0 : false
             contentWidth: availableWidth
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
             ScrollBar.vertical.interactive: true
@@ -215,16 +216,44 @@ Item {
                     }
                 }
 
-                // Boş durum metni
+            }
+        }
+
+        // Boş durum — ortalanmış ikon + açıklama
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            visible: notificationModel ? notificationModel.count === 0 : true
+
+            Column {
+                anchors.centerIn: parent
+                spacing: 8
+
+                ColorizedIcon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    source: dnd ? root._icon + "notifications-disabled-symbolic.svg"
+                        : root._icon + "notifications-symbolic.svg"
+                    iconSize: 34
+                    iconColor: theme ? theme.textMuted : "#7fa8bc"
+                }
                 Text {
-                    width: parent.width
-                    horizontalAlignment: Text.AlignHCenter
-                    visible: notificationModel ? notificationModel.count === 0 : true
-                    text: dnd ? "Bildirimler susturuldu" : "Bildirim yok"
-                    color: theme ? theme.textMuted : "#7fa8bc"
-                    font.pixelSize: 11
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: dnd ? "Rahatsız Etmeyin açık" : "Bildirim yok"
+                    color: theme ? theme.text : "#c2c5c6"
+                    font.pixelSize: 12
+                    font.bold: true
                     font.family: theme ? theme.fontFamily : "Inter"
-                    topPadding: 8
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 190
+                    horizontalAlignment: Text.AlignHCenter
+                    text: dnd ? "Bildirimler sessize alındı."
+                        : "Yeni bildirimler burada görünecek."
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 9
+                    font.family: theme ? theme.fontFamily : "Inter"
+                    wrapMode: Text.WordWrap
                 }
             }
         }
