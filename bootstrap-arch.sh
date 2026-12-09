@@ -81,6 +81,23 @@ link_dir() {
 }
 link_dir "$DOTFILES/hyprland/.config/hypr" "$HOME/.config/hypr"
 link_dir "$DOTFILES/quickshell/.config/quickshell" "$HOME/.config/quickshell"
+link_file() {
+  local src="$1" dest="$2"
+  mkdir -p "$(dirname "$dest")"
+  if [ -e "$dest" ] && [ ! -L "$dest" ]; then
+    mv "$dest" "$dest.bak.$(date +%s)"
+  fi
+  ln -sfn "$src" "$dest"
+}
+
+echo "==> ~/.config ek ayarları (fish, gtk, qt6ct, kitty, xsettingsd, autostart, mimeapps)"
+if [ -d "$DOTFILES/home/.config" ]; then
+  while IFS= read -r -d '' src; do
+    rel="${src#"$DOTFILES/home/.config/"}"
+    link_file "$src" "$HOME/.config/$rel"
+  done < <(find "$DOTFILES/home/.config" -type f -print0)
+  echo "   $(find "$HOME"/.config -maxdepth 3 -type l -lname "$DOTFILES/home/*" 2>/dev/null | wc -l) dosya bağlandı"
+fi
 
 chmod +x "$DOTFILES/quickshell/.config/quickshell/scripts/"*.py 2>/dev/null || true
 chmod +x "$DOTFILES/quickshell/.config/quickshell/scripts/"*.sh 2>/dev/null || true
@@ -117,14 +134,6 @@ if [ -d "$DOTFILES/wallpapers" ]; then
 fi
 
 echo "==> OpenCode config"
-link_file() {
-  local src="$1" dest="$2"
-  mkdir -p "$(dirname "$dest")"
-  if [ -e "$dest" ] && [ ! -L "$dest" ]; then
-    mv "$dest" "$dest.bak.$(date +%s)"
-  fi
-  ln -sfn "$src" "$dest"
-}
 if command -v opencode >/dev/null 2>&1; then
   link_file "$DOTFILES/opencode/.config/opencode/opencode.jsonc" "$HOME/.config/opencode/opencode.jsonc"
   link_file "$DOTFILES/opencode/.config/opencode/cli.json"      "$HOME/.config/opencode/cli.json"

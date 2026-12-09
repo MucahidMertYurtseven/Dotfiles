@@ -111,11 +111,14 @@ opencode mcp list        # figma/github sunucuları yeniden yetkilendirilir
 aynı hesapla giriş yapılır. Oturum geçmişi de lazımsa servis kapalıyken
 `opencode.db` + `-wal`/`-shm` dosyalarını USB ile kopyala.
 
-## 4. Repo dışında kalanlar (elle taşınacak)
+## 4. Repo dışında kalanlar
 
-```bash
-cp -r fish gtk-3.0 gtk-4.0 qt6ct autostart user-dirs.dirs ~/.config/
-```
+`~/.config` altındaki kişisel ayarlar artık repoda: `home/.config/` (fish, gtk-3.0/4.0,
+qt6ct, xsettingsd, kitty, alacritty, btop, autostart, mimeapps.list). Bootstrap bunları
+`~/.config` altına **dosya dosya sembolik linkler** (mevcut dosyalar `.bak.<ts>` olarak yedeklenir).
+
+Bilinçli olarak repoda olmayanlar: `user-dirs.dirs` (dile/makineye özgü),
+`fish_variables`, uygulama geçmişleri, `~/.local/share` verileri.
 
 **Duvar kağıtları repoda**: `wallpapers/` (56 dosya, ~170 MB). `bootstrap-arch.sh` bunları
 `~/Resimler/Wallpapers` içine **kopyalar** (`cp -rn`, mevcut dosyaların üzerine yazmaz) ve

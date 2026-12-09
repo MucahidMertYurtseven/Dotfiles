@@ -1,0 +1,181 @@
+/* 1. Ana pencere arka planı */
+window.background.thunar,
+window.background.thunar.csd {
+    background-color: rgba(10, 10, 12, 0.74);
+    background-image: none;
+}
+
+/* 2. Dosya alanı, kenar çubuğu ve iç katmanları saydam yap */
+window.background.thunar .standard-view,
+window.background.thunar .sidebar,
+window.background.thunar scrolledwindow,
+window.background.thunar viewport,
+window.background.thunar paned,
+window.background.thunar .view,
+window.background.thunar iconview,
+window.background.thunar treeview.view {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+
+window.background.thunar paned separator {
+    background-color: rgba(255, 255, 255, 0.06);
+    background-image: none;
+}
+
+/* 3. Seçili dosya ve klasör vurgusu */
+window.background.thunar .view:selected,
+window.background.thunar iconview:selected,
+window.background.thunar treeview.view:selected {
+    background-color: rgba(255, 255, 255, 0.18);
+}
+
+/* 4. Sağ köşedeki açık gri kutuyu kaldıran yüksek öncelikli başlık seçicileri */
+window.background.thunar.csd .titlebar,
+window.background.thunar.csd .titlebar:backdrop,
+window.background.thunar.csd .titlebar:not(headerbar),
+window.background.thunar.csd .titlebar:not(headerbar):backdrop,
+window.background.thunar.csd headerbar.titlebar,
+window.background.thunar.csd headerbar.titlebar:backdrop,
+window.background.thunar headerbar,
+window.background.thunar headerbar:backdrop {
+    background-color: rgba(10, 10, 12, 0.76);
+    background-image: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    box-shadow: none;
+}
+
+/* 5. Üst bar içindeki alt kutuların ve toolbar katmanının çift gölge yapmasını önle */
+window.background.thunar.csd headerbar.titlebar toolbar,
+window.background.thunar.csd .titlebar toolbar,
+window.background.thunar.csd headerbar.titlebar box,
+window.background.thunar.csd headerbar.titlebar box.right,
+window.background.thunar.csd .titlebar box.right,
+window.background.thunar.csd headerbar widget {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+    border: none;
+}
+
+/* 6. Sol gezinme ve arama butonları */
+window.background.thunar.csd headerbar.titlebar button,
+window.background.thunar headerbar button,
+window.background.thunar toolbar button {
+    background-color: rgba(255, 255, 255, 0.07);
+    background-image: none;
+    color: rgba(255, 255, 255, 0.90);
+    border: none;
+    border-radius: 8px;
+    margin: 2px;
+    padding: 4px 8px;
+    box-shadow: none;
+}
+
+window.background.thunar.csd headerbar.titlebar button:hover,
+window.background.thunar headerbar button:hover,
+window.background.thunar toolbar button:hover {
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* 7. Sağ üstteki kapatma, büyütme ve küçültme butonları */
+window.background.thunar.csd .titlebar button.titlebutton,
+window.background.thunar.csd .titlebar button.titlebutton:backdrop,
+window.background.thunar.csd headerbar.titlebar button.titlebutton,
+window.background.thunar.csd headerbar.titlebar button.titlebutton:backdrop,
+window.background.thunar headerbar button.titlebutton.close,
+window.background.thunar headerbar button.titlebutton.maximize,
+window.background.thunar headerbar button.titlebutton.minimize {
+    background-color: rgba(255, 255, 255, 0.09);
+    background-image: none;
+    color: rgba(255, 255, 255, 0.92);
+    border: none;
+    border-radius: 50%;
+    min-width: 24px;
+    min-height: 24px;
+    padding: 0;
+    margin: 0 3px;
+    box-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+window.background.thunar.csd headerbar.titlebar button.titlebutton:hover,
+window.background.thunar headerbar button.titlebutton:hover {
+    background-color: rgba(255, 255, 255, 0.22);
+}
+
+window.background.thunar.csd headerbar.titlebar button.titlebutton.close:hover,
+window.background.thunar headerbar button.titlebutton.close:hover {
+    background-color: rgba(235, 87, 87, 0.65);
+}
+
+/* 8. Adres çubuğu */
+window.background.thunar.csd headerbar.titlebar entry,
+window.background.thunar headerbar entry,
+window.background.thunar toolbar entry {
+    background-color: rgba(255, 255, 255, 0.06);
+    background-image: none;
+    color: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    box-shadow: none;
+}
+
+/* 9. Sağ tık (bağlam) menüleri için koyu şeffaf cam teması */
+window.popup,
+window.background.popup,
+.csd.popup decoration {
+    background-color: transparent;
+    background-image: none;
+    box-shadow: none;
+}
+
+menu,
+.menu,
+.context-menu {
+    background-color: rgba(14, 14, 18, 0.96);
+    background-image: none;
+    color: rgba(255, 255, 255, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 10px;
+    padding: 5px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+menu menuitem,
+.menu menuitem,
+.context-menu menuitem {
+    background-color: transparent;
+    background-image: none;
+    color: rgba(255, 255, 255, 0.90);
+    border-radius: 6px;
+    padding: 5px 10px;
+    margin: 1px 0;
+}
+
+menu menuitem:hover,
+.menu menuitem:hover,
+.context-menu menuitem:hover {
+    background-color: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+}
+
+menu menuitem:disabled,
+.menu menuitem:disabled,
+.context-menu menuitem:disabled {
+    color: rgba(255, 255, 255, 0.35);
+}
+
+menu menuitem accelerator,
+.menu menuitem accelerator {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+menu separator,
+.menu separator,
+.context-menu separator {
+    background-color: rgba(255, 255, 255, 0.08);
+    min-height: 1px;
+    margin: 4px 8px;
+}
