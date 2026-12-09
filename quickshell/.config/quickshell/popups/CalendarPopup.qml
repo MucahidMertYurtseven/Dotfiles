@@ -175,7 +175,7 @@ Item {
     readonly property var weekStart: startOfWeek(selectedDate)
     readonly property int monthRows: Math.ceil(monthCells.length / 7)
     readonly property real monthDayW: 282 / 7
-    readonly property real monthRowH: 178 / monthRows
+    readonly property real monthRowH: 162 / monthRows
     readonly property real monthCircle: monthRows >= 6 ? 20 : 24
     readonly property var monthCells: {
         var y = monthView.getFullYear()
@@ -193,7 +193,7 @@ Item {
     // ---- zaman çizelgesi ölçüleri --------------------------------
     readonly property real allDayPad: viewMode === 0 ? (dayHasAllDay ? 20 : 0)
         : (viewMode === 1 ? (weekHasAllDay ? 20 : 0) : 0)
-    readonly property real rowH: (188 - allDayPad - 12) / 9
+    readonly property real rowH: (172 - allDayPad - 12) / 9
     readonly property real gridTop: 6
     readonly property real timeContentHeight: gridTop + 24 * rowH + 6
     readonly property real defaultScrollY: 9 * rowH
@@ -234,10 +234,10 @@ Item {
     }
 
     function syncTumblers() {
-        startHourTumbler.currentIndex = hourOf(draftTime)
-        startMinuteTumbler.currentIndex = minuteOf(draftTime)
-        endHourTumbler.currentIndex = hourOf(draftEnd)
-        endMinuteTumbler.currentIndex = minuteOf(draftEnd)
+        startHourTumbler.value = hourOf(draftTime)
+        startMinuteTumbler.value = minuteOf(draftTime)
+        endHourTumbler.value = hourOf(draftEnd)
+        endMinuteTumbler.value = minuteOf(draftEnd)
     }
 
     function openAdd() {
@@ -347,14 +347,14 @@ Item {
     readonly property real tabW: (440 - 6) / 3
 
     Rectangle {
-        x: 16; y: 8; width: 440; height: 32; radius: 16
+        x: 16; y: 16; width: 440; height: 32; radius: 16
         color: root.surface
         border.color: root.border; border.width: 1
     }
     Rectangle {
         id: segPill
         x: 19 + root.viewMode * root.tabW
-        y: 11; width: root.tabW; height: 26; radius: 13
+        y: 19; width: root.tabW; height: 26; radius: 13
         color: "#FFFFFF"
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
@@ -362,7 +362,7 @@ Item {
         model: ["Daily", "Week", "Month"]
         Item {
             x: 19 + index * root.tabW
-            y: 11
+            y: 19
             width: root.tabW
             height: 26
             Text {
@@ -385,7 +385,7 @@ Item {
     }
 
     Rectangle {
-        x: 476; y: 10; width: 28; height: 28; radius: 14
+        x: 476; y: 18; width: 28; height: 28; radius: 14
         color: addMouse.containsMouse ? root.raised2 : root.surface
         border.color: root.border; border.width: 1
         ColorizedIcon {
@@ -408,7 +408,7 @@ Item {
 
     // ---- gün şeridi (Daily / Week) -------------------------------
     Item {
-        x: 16; y: 48; width: 488; height: 50
+        x: 16; y: 56; width: 488; height: 50
         visible: root.viewMode < 2
         Repeater {
             model: 7
@@ -459,14 +459,14 @@ Item {
         }
     }
     Rectangle {
-        x: 16; y: 98; width: 488; height: 1
+        x: 16; y: 106; width: 488; height: 1
         color: root.borderSoft
         visible: root.viewMode < 2
     }
 
     // ---- günlük ızgara (24 saat, 09–18 arası açılır) ------------
     Item {
-        x: 0; y: 104; width: 520; height: 188
+        x: 0; y: 112; width: 520; height: 172
         visible: root.viewMode === 0
         clip: true
 
@@ -575,7 +575,7 @@ Item {
 
     // ---- haftalık ızgara (24 saat) -------------------------------
     Item {
-        x: 0; y: 104; width: 520; height: 188
+        x: 0; y: 112; width: 520; height: 172
         visible: root.viewMode === 1
         clip: true
 
@@ -736,16 +736,16 @@ Item {
 
     // ---- aylık görünüm -------------------------------------------
     Item {
-        x: 0; y: 48; width: 520; height: 244
+        x: 0; y: 56; width: 520; height: 228
         visible: root.viewMode === 2
 
         Rectangle {
-            x: 16; y: 0; width: 310; height: 244; radius: 14
+            x: 16; y: 0; width: 310; height: 228; radius: 14
             color: root.surface
             border.color: root.border; border.width: 1
         }
         Rectangle {
-            x: 336; y: 0; width: 168; height: 244; radius: 14
+            x: 336; y: 0; width: 168; height: 228; radius: 14
             color: root.surface
             border.color: root.border; border.width: 1
         }
@@ -819,7 +819,7 @@ Item {
         }
 
         Item {
-            x: 30; y: 58; width: 282; height: 178
+            x: 30; y: 58; width: 282; height: 162
             Repeater {
                 model: root.monthCells
                 Item {
@@ -882,7 +882,7 @@ Item {
         }
 
         Flickable {
-            x: 350; y: 34; width: 140; height: 202
+            x: 350; y: 34; width: 140; height: 186
             contentWidth: 140
             contentHeight: monthEventColumn.height
             clip: true
@@ -1158,6 +1158,83 @@ Item {
         }
     }
 
+
+    // ---- anında tepki veren saat/dakika tekerleği ----------------
+    component TimeWheel: Item {
+        id: wheel
+        property int value: 0
+        property int maximum: 59
+        property bool wrap: true
+        signal changed(int value)
+        implicitWidth: 38
+        implicitHeight: 52
+
+        function modv(v) {
+            var n = maximum + 1
+            return ((v % n) + n) % n
+        }
+        function labelFor(v) {
+            var x = wrap ? modv(v) : Math.max(0, Math.min(maximum, v))
+            return String(x).padStart(2, "0")
+        }
+        function step(delta) {
+            var nv = wrap ? modv(value + delta) : Math.max(0, Math.min(maximum, value + delta))
+            if (nv !== value) {
+                value = nv
+                changed(nv)
+            }
+        }
+
+        Text {
+            width: parent.width; height: 17; y: 0
+            text: wheel.labelFor(wheel.value - 1)
+            color: root.text2
+            opacity: 0.45
+            font.family: root.fontFamily
+            font.pixelSize: 13
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        Text {
+            width: parent.width; height: 18; y: 17
+            text: wheel.labelFor(wheel.value)
+            color: root.textMain
+            font.family: root.fontFamily
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        Text {
+            width: parent.width; height: 17; y: 35
+            text: wheel.labelFor(wheel.value + 1)
+            color: root.text2
+            opacity: 0.45
+            font.family: root.fontFamily
+            font.pixelSize: 13
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            property real lastY: 0
+            onPressed: (mouse) => { lastY = mouse.y }
+            onPositionChanged: (mouse) => {
+                if (!pressed) return
+                var dy = mouse.y - lastY
+                if (Math.abs(dy) >= 16) {
+                    wheel.step(dy > 0 ? -1 : 1)
+                    lastY += (dy > 0 ? 16 : -16)
+                }
+            }
+            onWheel: (event) => {
+                wheel.step(event.angleDelta.y > 0 ? -1 : 1)
+                event.accepted = true
+            }
+        }
+    }
+
     // ---- sağa açılan yeni etkinlik paneli ------------------------
     Item {
         id: addPanel
@@ -1265,26 +1342,14 @@ Item {
             opacity: root.draftAllDay ? 0.35 : 1
             clip: true
 
-            Tumbler {
+            TimeWheel {
                 id: startHourTumbler
                 x: 4; y: 0; width: 38; height: 52
-                model: 24
-                visibleItemCount: 3
-                wrap: true
+                maximum: 23
                 enabled: !root.draftAllDay
-                delegate: Text {
-                    required property int index
-                    required property int modelData
-                    text: String(modelData).padStart(2, "0")
-                    color: root.textMain
-                    opacity: 1.0 - Math.min(0.72, Math.abs(Tumbler.displacement) * 0.55)
-                    font.family: root.fontFamily
-                    font.pixelSize: 13
-                    font.weight: Math.abs(Tumbler.displacement) < 0.5 ? Font.DemiBold : Font.Regular
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                onChanged: (v) => {
+                    root.draftTime = root.pad(v) + ":" + root.pad(startMinuteTumbler.value)
                 }
-                onCurrentIndexChanged: root.draftTime = root.pad(currentIndex) + ":" + root.pad(startMinuteTumbler.currentIndex)
             }
             Text {
                 x: 42; y: 0; width: 6; height: 52
@@ -1295,37 +1360,13 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
-            Tumbler {
+            TimeWheel {
                 id: startMinuteTumbler
                 x: 48; y: 0; width: 38; height: 52
-                model: 60
-                visibleItemCount: 3
-                wrap: true
+                maximum: 59
                 enabled: !root.draftAllDay
-                delegate: Text {
-                    required property int index
-                    required property int modelData
-                    text: String(modelData).padStart(2, "0")
-                    color: root.textMain
-                    opacity: 1.0 - Math.min(0.72, Math.abs(Tumbler.displacement) * 0.55)
-                    font.family: root.fontFamily
-                    font.pixelSize: 13
-                    font.weight: Math.abs(Tumbler.displacement) < 0.5 ? Font.DemiBold : Font.Regular
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onCurrentIndexChanged: root.draftTime = root.pad(startHourTumbler.currentIndex) + ":" + root.pad(currentIndex)
-            }
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.NoButton
-                onWheel: (event) => {
-                    var step = event.angleDelta.y > 0 ? -1 : 1
-                    if (event.x < 52)
-                        startHourTumbler.currentIndex = (startHourTumbler.currentIndex + step + 24) % 24
-                    else
-                        startMinuteTumbler.currentIndex = (startMinuteTumbler.currentIndex + step + 60) % 60
-                    event.accepted = true
+                onChanged: (v) => {
+                    root.draftTime = root.pad(startHourTumbler.value) + ":" + root.pad(v)
                 }
             }
         }
@@ -1338,26 +1379,14 @@ Item {
             opacity: root.draftAllDay ? 0.35 : 1
             clip: true
 
-            Tumbler {
+            TimeWheel {
                 id: endHourTumbler
                 x: 4; y: 0; width: 38; height: 52
-                model: 24
-                visibleItemCount: 3
-                wrap: true
+                maximum: 23
                 enabled: !root.draftAllDay
-                delegate: Text {
-                    required property int index
-                    required property int modelData
-                    text: String(modelData).padStart(2, "0")
-                    color: root.textMain
-                    opacity: 1.0 - Math.min(0.72, Math.abs(Tumbler.displacement) * 0.55)
-                    font.family: root.fontFamily
-                    font.pixelSize: 13
-                    font.weight: Math.abs(Tumbler.displacement) < 0.5 ? Font.DemiBold : Font.Regular
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                onChanged: (v) => {
+                    root.draftEnd = root.pad(v) + ":" + root.pad(endMinuteTumbler.value)
                 }
-                onCurrentIndexChanged: root.draftEnd = root.pad(currentIndex) + ":" + root.pad(endMinuteTumbler.currentIndex)
             }
             Text {
                 x: 42; y: 0; width: 6; height: 52
@@ -1368,40 +1397,17 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
-            Tumbler {
+            TimeWheel {
                 id: endMinuteTumbler
                 x: 48; y: 0; width: 38; height: 52
-                model: 60
-                visibleItemCount: 3
-                wrap: true
+                maximum: 59
                 enabled: !root.draftAllDay
-                delegate: Text {
-                    required property int index
-                    required property int modelData
-                    text: String(modelData).padStart(2, "0")
-                    color: root.textMain
-                    opacity: 1.0 - Math.min(0.72, Math.abs(Tumbler.displacement) * 0.55)
-                    font.family: root.fontFamily
-                    font.pixelSize: 13
-                    font.weight: Math.abs(Tumbler.displacement) < 0.5 ? Font.DemiBold : Font.Regular
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                onCurrentIndexChanged: root.draftEnd = root.pad(endHourTumbler.currentIndex) + ":" + root.pad(currentIndex)
-            }
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.NoButton
-                onWheel: (event) => {
-                    var step = event.angleDelta.y > 0 ? -1 : 1
-                    if (event.x < 52)
-                        endHourTumbler.currentIndex = (endHourTumbler.currentIndex + step + 24) % 24
-                    else
-                        endMinuteTumbler.currentIndex = (endMinuteTumbler.currentIndex + step + 60) % 60
-                    event.accepted = true
+                onChanged: (v) => {
+                    root.draftEnd = root.pad(endHourTumbler.value) + ":" + root.pad(v)
                 }
             }
         }
+
 
         // tüm gün
         Rectangle {
