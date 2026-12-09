@@ -13,6 +13,9 @@ hl.on("hyprland.start", function ()
     -- DBus env'ini quickshell'den once guncelle ki MPRIS calissin
     hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS")
 
+    -- Polkit ajani: noctalia kaldirildiginda GUI yetki pencereleri (paket kurma vb.) icin sart
+    hl.exec_cmd("bash -c 'pgrep -f polkit-gnome-authentication-agent-1 >/dev/null || /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &'")
+
     -- Theme.qml.next varsa kopyala, quickshell'i baslat
     hl.exec_cmd("cp ~/.config/quickshell/bar/Theme.qml.next ~/.config/quickshell/bar/Theme.qml 2>/dev/null; QT_QPA_PLATFORMTHEME= quickshell")
 

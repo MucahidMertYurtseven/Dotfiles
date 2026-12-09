@@ -33,7 +33,7 @@ CORE=(
   pipewire pipewire-pulse pipewire-alsa wireplumber
   pam python curl
   xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
-  qt6-wayland qt5-wayland xdg-user-dirs polkit gnome-keyring libsecret
+  qt6-wayland qt5-wayland xdg-user-dirs polkit polkit-gnome gnome-keyring libsecret
   inter-font ttf-material-symbols-variable noto-fonts noto-fonts-emoji
   papirus-icon-theme qt6-5compat
 )
@@ -57,7 +57,7 @@ if command -v "$AUR_HELPER" >/dev/null 2>&1; then
 else
   echo "UYARI: $AUR_HELPER yok; zen-browser-bin atlandı. binds.lua'daki browser'ı değiştir."
 fi
-sudo pacman -S --needed --noconfirm hyprshutdown kdeconnect ddcutil gradia ffmpeg 2>/dev/null || true
+sudo pacman -S --needed --noconfirm kdeconnect ddcutil gradia ffmpeg 2>/dev/null || true
 
 # Ev dizinindeki ek araçlar (repo dışı config'ler için)
 sudo pacman -S --needed --noconfirm zsh neovim git nodejs npm jdk-openjdk alacritty \

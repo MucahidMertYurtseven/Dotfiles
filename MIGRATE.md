@@ -58,6 +58,28 @@ CachyOS'un `config/autostart.lua` dosyasında kalıyor.
 
 Tek ekran kuranlar için örnek: `docs/monitors-single-edp1.lua`
 
+### Hazır CachyOS yığınını kaldırma
+
+`cachyos-hypr-noctalia` paketi `~/.config/hypr` (skel) + `~/.config/noctalia` + uwsm env
+kuruyor; `noctalia` paketi ise hazır shell'in kendisi (bar, otomatik kilit/idle, güç menüsü,
+bildirim sunucusu, polkit ajanı, duvar kağıdı yönetimi). Bizim config bunların hepsini kendi
+Quickshell shell'iyle yapıyor, o yüzden ikisi birlikte çalışınca çift bar / çift kilit çıkar.
+
+```bash
+cd ~/dotfiles && ./cleanup-cachyos.sh      # -y ile onaysız
+```
+
+- Kaldırır: `noctalia`, `hyprshutdown`, `cachyos-hypr-noctalia` (meta, bağımlılıkları silmeden),
+  `~/.config/noctalia` (yedekleyerek), varsa noctalia autostart girdileri.
+- Korur: `greetd`, `noctalia-greeter` (login ekranı), `hyprland`, `uwsm`, `noctalia-qs`.
+- **`pacman -Rns cachyos-hypr-noctalia` kullanma**: `-s` hyprland/kitty/uwsm'i de silebilir.
+- Kaldırma sonrası polkit ajanı boş kalmasın diye `autostart.lua` `polkit-gnome` ajanını başlatır
+  (`polkit-gnome` bootstrap'ta kurulur).
+- `SUPER+M` artık CachyOS'un `hyprshutdown` penceresi yerine bizim güç menümüzü açar
+  (`qs ipc call shell popup power`).
+- Otomatik kilit istemiyorsan hiçbir şey yapma; istiyorsan `hypridle`'ı başlat
+  (`hypridle.conf` 300 sn'de `lock.sh` çağırır).
+
 ## 3. Fontlar
 Artık paket olarak geliyor (`inter-font`, `ttf-material-symbols-variable`), betik kuruyor.
 Eski makinedeki kullanıcıya özel kopyayı taşımak istersen:
