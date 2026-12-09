@@ -1,0 +1,32 @@
+# These values are used as fallbacks when /tmp/qs_theme.json is unavailable.
+# Dynamic theme overrides most of these at runtime.
+accent = "#ddaba6"
+accentText = "#272424"
+dimOpacity = 0.6
+borderRadius = 10
+outlineThickness = 2
+bottomMargin = 60
+animations = true
+annotationTool = "satty"
+
+[bar]
+background = "#c4350f0c"
+border = "#99753d37"
+text = "#DDc6c2c2"
+shadow = "#80000000"
+
+[toggle]
+shadow = "#80000000"
+edit = "#ddaba6"
+temp = "#78c293"
+
+[share]
+connected = "#ddaba6"
+pending = "#bc857f"
+errorIcon = "white"
+errorBackground = "#d09caa"
+
+[hooks]
+# Command to run after a screenshot is saved (leave empty to disable)
+# Placeholders: %f = full path, %n = filename, %d = directory, %t = timestamp
+postSaveHook = ""
