@@ -49,15 +49,16 @@ fi
 
 # Opsiyonel ama config'de referans verilen paketler
 if command -v "$AUR_HELPER" >/dev/null 2>&1; then
-  "$AUR_HELPER" -S --needed --noconfirm zen-browser-bin || true
+  "$AUR_HELPER" -S --needed --noconfirm zen-browser-bin google-java-format || true
 else
   echo "UYARI: $AUR_HELPER yok; zen-browser-bin atlandı. binds.lua'daki browser'ı değiştir."
 fi
 sudo pacman -S --needed --noconfirm hyprshutdown kdeconnect ddcutil gradia ffmpeg 2>/dev/null || true
 
 # Ev dizinindeki ek araçlar (repo dışı config'ler için)
-sudo pacman -S --needed --noconfirm zsh neovim git nodejs npm jdk-openjdk alacritty \
-  qt6ct qt5ct nwg-look kde-gtk-config materia-gtk-theme ttf-jetbrains-mono-nerd 2>/dev/null || true
+sudo pacman -S --needed --noconfirm zsh cachyos-zsh-config fish cachyos-fish-config neovim git nodejs npm jdk-openjdk alacritty \
+  qt6ct qt5ct nwg-look kde-gtk-config materia-gtk-theme ttf-jetbrains-mono-nerd \
+  lightdm lightdm-gtk-greeter 2>/dev/null || true
 
 echo "==> Font cache"
 fc-cache -f >/dev/null 2>&1 || true
