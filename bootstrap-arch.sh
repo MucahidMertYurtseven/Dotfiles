@@ -110,7 +110,7 @@ if [ -d "$HOME/Pictures" ] && { [ ! -e "$HOME/Resimler" ] || { [ ! -L "$HOME/Res
   [ -L "$HOME/Resimler" ] || rmdir "$HOME/Resimler" 2>/dev/null || true
   ln -sfn "$HOME/Pictures" "$HOME/Resimler"
 fi
-mkdir -p "$HOME/Resimler/Wallpapers"
+mkdir -p "$HOME/Resimler/Wallpapers" "$HOME/Resimler/Screenshots"
 if [ -d "$DOTFILES/wallpapers" ]; then
   cp -rn "$DOTFILES/wallpapers/." "$HOME/Resimler/Wallpapers/" 2>/dev/null || true
   echo "   $(find "$HOME/Resimler/Wallpapers" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) 2>/dev/null | wc -l) duvar kağıdı hazır"

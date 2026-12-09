@@ -29,6 +29,12 @@ hl.bind("CTRL + ALT + P", hl.dsp.exec_cmd("PATH=$HOME/.local/bin:$PATH quickshel
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("sh -c 'cliphist list | wofi --dmenu --show dmenu -p \"Pano: \" | cliphist decode | wl-copy'"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("/home/mert/.config/quickshell/lockscreen/lock.sh"))
 -- ==========================================
+-- EKRAN GÖRÜNTÜSÜ (grim + slurp + satty)
+-- ==========================================
+hl.bind("Print",               hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh region"))
+hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh full"))
+hl.bind("SHIFT + Print",       hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh window"))
+-- ==========================================
 -- PENCERE ODAĞI (FOCUS) DEĞİŞTİRME
 -- ==========================================
 
