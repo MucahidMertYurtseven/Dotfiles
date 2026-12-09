@@ -11,6 +11,8 @@ Rectangle {
     id: root
     property Item theme: null
 
+    signal clicked()
+
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
 
     height: 32
@@ -79,5 +81,11 @@ Rectangle {
                 font.family: theme ? theme.fontFamily : "Inter"
             }
         }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
     }
 }
