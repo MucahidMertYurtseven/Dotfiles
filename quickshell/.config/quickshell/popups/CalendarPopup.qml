@@ -1171,6 +1171,8 @@ Item {
             color: root.border
         }
         WheelHandler {
+            blocking: true
+            grabPermissions: PointerHandler.CanTakeOverFromAnything
             onWheel: (event) => {
                 var px = event.position.x
                 var py = event.position.y
