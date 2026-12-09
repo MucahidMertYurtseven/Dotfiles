@@ -1,3 +1,7 @@
+-- TEK EKRAN ÖRNEĞİ
+-- Kullanım: cp docs/monitors-single-edp1.lua ~/.config/hypr/modules/monitors_local.lua
+-- (bu dosya repoda tutulmaz; .gitignore'da)
+
 ------------------
 ---- MONITORS ----
 ------------------

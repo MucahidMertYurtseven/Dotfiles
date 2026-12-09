@@ -28,7 +28,7 @@ CORE=(
   hyprland hypridle hyprlock awww
   kitty thunar wofi cliphist wl-clipboard
   grim satty imagemagick libnotify qrencode
-  brightnessctl power-profiles-daemon upower
+  brightnessctl power-profiles-daemon upower gammastep
   networkmanager bluez bluez-utils
   pipewire pipewire-pulse pipewire-alsa wireplumber
   pam python curl
@@ -126,6 +126,35 @@ sudo systemctl enable --now NetworkManager bluetooth upower power-profiles-daemo
 echo "==> Bildirim çakışmasını kapat (Quickshell NotificationServer kullanılıyor)"
 systemctl --user mask xfce4-notifyd.service xfce4-notifyd.socket 2>/dev/null || true
 systemctl --user mask kded.service kwalletd5.service kwalletd6.service 2>/dev/null || true
+
+echo "==> Monitör düzeni"
+LOCAL_MON="$HOME/.config/hypr/modules/monitors_local.lua"
+if [ ! -e "$LOCAL_MON" ]; then
+  ext=0
+  for f in /sys/class/drm/*/status; do
+    [ -r "$f" ] || continue
+    grep -q '^connected' "$f" || continue
+    conn="$(basename "$(dirname "$f")")"
+    case "$conn" in
+      *eDP-*|*DSI-*|*LVDS*) ;;
+      *) ext=$((ext + 1)) ;;
+    esac
+  done
+  if [ "$ext" -eq 0 ]; then
+    cat > "$LOCAL_MON" <<'MONEOF'
+-- Bootstrap tarafından oluşturuldu: tek ekran, workspace 1-10 dahili ekranda.
+-- Bu dosya repoda tutulmaz (.gitignore). Silersen modules/monitors.lua varsayılanı geçerli olur.
+hl.monitor({ output = "eDP-1", mode = "preferred", position = "0x0", scale = "1.25" })
+hl.workspace_rule({ workspace = "1", monitor = "eDP-1", default = true, persistent = true })
+for i = 2, 10 do
+    hl.workspace_rule({ workspace = tostring(i), monitor = "eDP-1", persistent = true })
+end
+MONEOF
+    echo "   tek ekran algılandı -> modules/monitors_local.lua yazıldı (scale 1.25)"
+  else
+    echo "   harici ekran algılandı ($ext) -> varsayılan çift ekran düzeni"
+  fi
+fi
 
 echo "==> Duvar kağıtları"
 # Config ~/Resimler/Wallpapers bekliyor; İngilizce XDG'de ~/Pictures'a bağla

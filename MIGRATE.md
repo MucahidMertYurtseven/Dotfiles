@@ -139,8 +139,13 @@ Sonradan eklediğin duvar kağıtları makinede kalır; repoya girmesini isterse
 
 ## 5. Monitörler ve uygulama adları
 
-- `hyprland/.config/hypr/modules/monitors.lua`: sabit `HDMI-A-1` + `eDP-1`,
-  workspace 1-5 harici / 6-10 dahili. Yeni makinede `hyprctl monitors` ile karşılaştır.
+- `hyprland/.config/hypr/modules/monitors.lua`: varsayılan **çift ekran** düzeni
+  (`HDMI-A-1` + `eDP-1`, workspace 1-5 harici / 6-10 dahili). Bu dosyayı commit'leyip
+  makineye göre değiştirme.
+- Tek ekranlı makineler için: `modules/monitors_local.lua` (repoda **tutulmaz**, `.gitignore`'da)
+  `hyprland.lua` içinde `pcall(require, "modules.monitors_local")` ile yüklenir.
+  Bootstrap harici ekran algılamazsa bu dosyayı kendisi oluşturur; elle de kopyalanabilir:
+  `cp docs/monitors-single-edp1.lua ~/.config/hypr/modules/monitors_local.lua`
 - `modules/binds.lua`: tarayıcı `zen-browser`, terminal `kitty`, dosya yöneticisi `thunar`.
 - `hyprland.lua` + `modules/*.lua` için **Lua destekli Hyprland** şart.
 

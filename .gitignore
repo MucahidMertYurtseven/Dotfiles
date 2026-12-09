@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+# makineye özel (commit edilmez)
+hyprland/.config/hypr/modules/monitors_local.lua
