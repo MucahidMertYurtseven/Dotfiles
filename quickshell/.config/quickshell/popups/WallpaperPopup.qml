@@ -17,7 +17,7 @@ Item {
     readonly property string srcDir: {
         var d = Quickshell.env("WALLPAPER_DIR")
         if (d && d !== "") return d
-        return Quickshell.env("HOME") + "/Resimler/Wallpapers"
+        return Quickshell.env("HOME") + "/Pictures/Wallpapers"
     }
     readonly property string secondSrcDir: "/usr/share/wallpapers/hyprland_wallpapers"
     readonly property string thumbDir: Quickshell.env("HOME") + "/.cache/quickshell/wallpaper_picker/thumbs"

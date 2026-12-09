@@ -14,7 +14,7 @@ MODE="${1:-region}"
 
 BASE="$(xdg-user-dir PICTURES 2>/dev/null || true)"
 if [ -z "$BASE" ] || [ "$BASE" = "$HOME" ]; then
-  BASE="$HOME/Resimler"
+  BASE="$HOME/Pictures"
 fi
 DIR="$BASE/Screenshots"
 mkdir -p "$DIR"
