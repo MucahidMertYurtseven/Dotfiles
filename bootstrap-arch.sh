@@ -32,6 +32,8 @@ CORE=(
   networkmanager bluez bluez-utils
   pipewire pipewire-pulse pipewire-alsa wireplumber
   pam python curl
+  xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+  qt6-wayland qt5-wayland xdg-user-dirs polkit gnome-keyring libsecret
   inter-font ttf-material-symbols-variable noto-fonts noto-fonts-emoji
   papirus-icon-theme qt6-5compat
 )
@@ -89,6 +91,10 @@ fi
 
 echo "==> Servisler"
 sudo systemctl enable --now NetworkManager bluetooth upower power-profiles-daemon 2>/dev/null || true
+
+echo "==> Bildirim çakışmasını kapat (Quickshell NotificationServer kullanılıyor)"
+systemctl --user mask xfce4-notifyd.service xfce4-notifyd.socket 2>/dev/null || true
+systemctl --user mask kded.service kwalletd5.service kwalletd6.service 2>/dev/null || true
 
 echo "==> Duvar kağıdı dizini"
 mkdir -p "$HOME/Resimler/Wallpapers"
