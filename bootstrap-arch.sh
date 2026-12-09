@@ -41,6 +41,10 @@ sudo pacman -S --needed --noconfirm "${CORE[@]}"
 
 # noctalia-qs: bu config upstream quickshell değil, CachyOS'un noctalia-qs
 # fork'unu (Networking/Bluetooth/Pipewire/UPower/Pam/Mpris) bekler.
+if pacman -Q quickshell >/dev/null 2>&1; then
+  echo "==> upstream quickshell kaldırılıyor (noctalia-qs ile çakışıyor)"
+  sudo pacman -Rns --noconfirm quickshell
+fi
 if ! pacman -Q noctalia-qs >/dev/null 2>&1; then
   echo "==> noctalia-qs kuruluyor (CachyOS repo / AUR)"
   sudo pacman -S --needed --noconfirm noctalia-qs 2>/dev/null \
