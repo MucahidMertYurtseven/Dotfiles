@@ -288,7 +288,8 @@ Item {
 
     Row {
         y: 230
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.right: parent.right
+        anchors.rightMargin: 20
         spacing: 10
 
         IconControl {
