@@ -42,8 +42,23 @@ AUR helper yoksa: `sudo pacman -S --needed base-devel git && git clone https://a
 Kullanıcı adı `mert` değilse betik bittiğinde yazdırdığı `sed` komutunu çalıştır
 (6. adım).
 
-## 3. Fontlar
+## 2b. CachyOS "Noctalia" sürümü kuruluysa (greetd + noctalia + upstream quickshell)
 
+Bu config upstream `quickshell` ile değil, `noctalia-qs` fork'u ile çalışır.
+`noctalia-qs` paketi `quickshell` ile **çakışır** (`Provides/Conflicts: quickshell`),
+bu yüzden kurulum upstream `quickshell`'i kaldırır.
+
+Kontrol: `noctalia` ve `noctalia-greeter` paketleri `quickshell`'e **bağımlı değil**,
+o yüzden CachyOS shell'i ve login ekranı bozulmaz. `noctalia` paketini **kaldırma**
+(`cachyos-hypr-noctalia` metası ona bağlı); sadece artık autostart olmayacak, çünkü
+`~/.config/hypr` bizim repomuzla değişiyor ve `noctalia`'yı başlatan satır
+CachyOS'un `config/autostart.lua` dosyasında kalıyor.
+
+`/etc/greetd/config.toml` ve `~/.config/uwsm/env` dosyalarına dokunma.
+
+Tek ekran kuranlar için örnek: `docs/monitors-single-edp1.lua`
+
+## 3. Fontlar
 Artık paket olarak geliyor (`inter-font`, `ttf-material-symbols-variable`), betik kuruyor.
 Eski makinedeki kullanıcıya özel kopyayı taşımak istersen:
 
