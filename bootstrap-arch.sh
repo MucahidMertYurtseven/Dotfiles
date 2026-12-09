@@ -104,8 +104,17 @@ echo "==> Bildirim çakışmasını kapat (Quickshell NotificationServer kullan�
 systemctl --user mask xfce4-notifyd.service xfce4-notifyd.socket 2>/dev/null || true
 systemctl --user mask kded.service kwalletd5.service kwalletd6.service 2>/dev/null || true
 
-echo "==> Duvar kağıdı dizini"
+echo "==> Duvar kağıtları"
+# Config ~/Resimler/Wallpapers bekliyor; İngilizce XDG'de ~/Pictures'a bağla
+if [ -d "$HOME/Pictures" ] && { [ ! -e "$HOME/Resimler" ] || { [ ! -L "$HOME/Resimler" ] && [ -z "$(ls -A "$HOME/Resimler" 2>/dev/null)" ]; }; }; then
+  [ -L "$HOME/Resimler" ] || rmdir "$HOME/Resimler" 2>/dev/null || true
+  ln -sfn "$HOME/Pictures" "$HOME/Resimler"
+fi
 mkdir -p "$HOME/Resimler/Wallpapers"
+if [ -d "$DOTFILES/wallpapers" ]; then
+  cp -rn "$DOTFILES/wallpapers/." "$HOME/Resimler/Wallpapers/" 2>/dev/null || true
+  echo "   $(find "$HOME/Resimler/Wallpapers" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \) 2>/dev/null | wc -l) duvar kağıdı hazır"
+fi
 
 echo "==> OpenCode config"
 link_file() {

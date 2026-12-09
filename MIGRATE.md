@@ -90,22 +90,27 @@ aynı hesapla giriş yapılır. Oturum geçmişi de lazımsa servis kapalıyken
 `opencode.db` + `-wal`/`-shm` dosyalarını USB ile kopyala.
 
 ## 4. Repo dışında kalanlar (elle taşınacak)
+
 ```bash
 cp -r fish gtk-3.0 gtk-4.0 qt6ct autostart user-dirs.dirs ~/.config/
-cp -r Wallpapers ~/Resimler/Wallpapers      # İngilizce XDG varsa: ln -s ~/Pictures ~/Resimler
 ```
 
-`generate_theme.py`, `lock.sh` ve `WallpaperPopup.qml` **`~/Resimler/Wallpapers`** bekliyor,
-fallback dosyası `dark_skulls.png`.
+**Duvar kağıtları repoda**: `wallpapers/` (56 dosya, ~170 MB). `bootstrap-arch.sh` bunları
+`~/Resimler/Wallpapers` içine **kopyalar** (`cp -rn`, mevcut dosyaların üzerine yazmaz) ve
+İngilizce XDG dizinlerinde `~/Resimler -> ~/Pictures` linkini kurar.
 
-**Duvar kağıtları opsiyonel** — sonradan da eklenebilir:
+`generate_theme.py`, `lock.sh` ve `WallpaperPopup.qml` bu dizini bekliyor; `dark_skulls.png`
+fallback'i `2-blackfocusing/dark_skulls.png` olarak repodan gelir.
 
-- Dosya yokken hiçbir şey bozulmaz: `generate_theme.py` `get_default_palette()` ile
-  varsayılan paleti üretir, `/tmp/qs_theme.json` yine yazılır.
-- Kilit ekranı `/tmp/lock_blur.png` üretilmediği için düz koyu arka planla açılır.
-- Duvar kağıdı seçici "No wallpapers found" gösterir (boş dizin).
-- Ekledikten sonra: `awww img <dosya>` + `python3 ~/.config/quickshell/scripts/generate_theme.py --auto --live`
-  (veya yeniden oturum aç; boot'ta otomatik çalışır).
+Renkleri tazelemek için:
+
+```bash
+awww img ~/Resimler/Wallpapers/1-nature/<dosya>
+python3 ~/.config/quickshell/scripts/generate_theme.py --auto --live
+```
+
+Sonradan eklediğin duvar kağıtları makinede kalır; repoya girmesini istersen
+`~/dotfiles/wallpapers/` altına kopyalayıp commit'le.
 
 ## 5. Monitörler ve uygulama adları
 
