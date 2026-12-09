@@ -175,7 +175,7 @@ Item {
     readonly property var weekStart: startOfWeek(selectedDate)
     readonly property int monthRows: Math.ceil(monthCells.length / 7)
     readonly property real monthDayW: 282 / 7
-    readonly property real monthRowH: 174 / monthRows
+    readonly property real monthRowH: 178 / monthRows
     readonly property real monthCircle: monthRows >= 6 ? 20 : 24
     readonly property var monthCells: {
         var y = monthView.getFullYear()
@@ -347,14 +347,14 @@ Item {
     readonly property real tabW: (440 - 6) / 3
 
     Rectangle {
-        x: 16; y: 12; width: 440; height: 32; radius: 16
+        x: 16; y: 8; width: 440; height: 32; radius: 16
         color: root.surface
         border.color: root.border; border.width: 1
     }
     Rectangle {
         id: segPill
         x: 19 + root.viewMode * root.tabW
-        y: 15; width: root.tabW; height: 26; radius: 13
+        y: 11; width: root.tabW; height: 26; radius: 13
         color: "#FFFFFF"
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
@@ -362,7 +362,7 @@ Item {
         model: ["Daily", "Week", "Month"]
         Item {
             x: 19 + index * root.tabW
-            y: 15
+            y: 11
             width: root.tabW
             height: 26
             Text {
@@ -385,7 +385,7 @@ Item {
     }
 
     Rectangle {
-        x: 476; y: 14; width: 28; height: 28; radius: 14
+        x: 476; y: 10; width: 28; height: 28; radius: 14
         color: addMouse.containsMouse ? root.raised2 : root.surface
         border.color: root.border; border.width: 1
         ColorizedIcon {
@@ -408,7 +408,7 @@ Item {
 
     // ---- gün şeridi (Daily / Week) -------------------------------
     Item {
-        x: 16; y: 52; width: 488; height: 50
+        x: 16; y: 48; width: 488; height: 50
         visible: root.viewMode < 2
         Repeater {
             model: 7
@@ -459,14 +459,14 @@ Item {
         }
     }
     Rectangle {
-        x: 16; y: 102; width: 488; height: 1
+        x: 16; y: 98; width: 488; height: 1
         color: root.borderSoft
         visible: root.viewMode < 2
     }
 
     // ---- günlük ızgara (24 saat, 09–18 arası açılır) ------------
     Item {
-        x: 0; y: 108; width: 520; height: 188
+        x: 0; y: 104; width: 520; height: 188
         visible: root.viewMode === 0
         clip: true
 
@@ -575,7 +575,7 @@ Item {
 
     // ---- haftalık ızgara (24 saat) -------------------------------
     Item {
-        x: 0; y: 108; width: 520; height: 188
+        x: 0; y: 104; width: 520; height: 188
         visible: root.viewMode === 1
         clip: true
 
@@ -736,16 +736,16 @@ Item {
 
     // ---- aylık görünüm -------------------------------------------
     Item {
-        x: 0; y: 52; width: 520; height: 240
+        x: 0; y: 48; width: 520; height: 244
         visible: root.viewMode === 2
 
         Rectangle {
-            x: 16; y: 0; width: 310; height: 240; radius: 14
+            x: 16; y: 0; width: 310; height: 244; radius: 14
             color: root.surface
             border.color: root.border; border.width: 1
         }
         Rectangle {
-            x: 336; y: 0; width: 168; height: 240; radius: 14
+            x: 336; y: 0; width: 168; height: 244; radius: 14
             color: root.surface
             border.color: root.border; border.width: 1
         }
@@ -819,7 +819,7 @@ Item {
         }
 
         Item {
-            x: 30; y: 58; width: 282; height: 174
+            x: 30; y: 58; width: 282; height: 178
             Repeater {
                 model: root.monthCells
                 Item {
@@ -882,7 +882,7 @@ Item {
         }
 
         Flickable {
-            x: 350; y: 34; width: 140; height: 198
+            x: 350; y: 34; width: 140; height: 202
             contentWidth: 140
             contentHeight: monthEventColumn.height
             clip: true
@@ -1170,29 +1170,6 @@ Item {
             x: 0; y: 0; width: 1; height: 300
             color: root.border
         }
-        WheelHandler {
-            blocking: true
-            grabPermissions: PointerHandler.CanTakeOverFromAnything
-            onWheel: (event) => {
-                var px = event.position.x
-                var py = event.position.y
-                if (py < 112 || py > 164) return
-                var step = event.angleDelta.y > 0 ? -1 : 1
-                if (px >= 16 && px < 120) {
-                    if (px < 62)
-                        startHourTumbler.currentIndex = (startHourTumbler.currentIndex + step + 24) % 24
-                    else
-                        startMinuteTumbler.currentIndex = (startMinuteTumbler.currentIndex + step + 60) % 60
-                    event.accepted = true
-                } else if (px >= 124 && px < 228) {
-                    if (px < 170)
-                        endHourTumbler.currentIndex = (endHourTumbler.currentIndex + step + 24) % 24
-                    else
-                        endMinuteTumbler.currentIndex = (endMinuteTumbler.currentIndex + step + 60) % 60
-                    event.accepted = true
-                }
-            }
-        }
 
         Text {
             x: 16; y: 14; width: 220; height: 18
@@ -1339,6 +1316,18 @@ Item {
                 }
                 onCurrentIndexChanged: root.draftTime = root.pad(startHourTumbler.currentIndex) + ":" + root.pad(currentIndex)
             }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                onWheel: (event) => {
+                    var step = event.angleDelta.y > 0 ? -1 : 1
+                    if (event.x < 52)
+                        startHourTumbler.currentIndex = (startHourTumbler.currentIndex + step + 24) % 24
+                    else
+                        startMinuteTumbler.currentIndex = (startMinuteTumbler.currentIndex + step + 60) % 60
+                    event.accepted = true
+                }
+            }
         }
 
         Rectangle {
@@ -1399,6 +1388,18 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onCurrentIndexChanged: root.draftEnd = root.pad(endHourTumbler.currentIndex) + ":" + root.pad(currentIndex)
+            }
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.NoButton
+                onWheel: (event) => {
+                    var step = event.angleDelta.y > 0 ? -1 : 1
+                    if (event.x < 52)
+                        endHourTumbler.currentIndex = (endHourTumbler.currentIndex + step + 24) % 24
+                    else
+                        endMinuteTumbler.currentIndex = (endMinuteTumbler.currentIndex + step + 60) % 60
+                    event.accepted = true
+                }
             }
         }
 
