@@ -92,10 +92,16 @@ link_file() {
 
 echo "==> ~/.config ek ayarları (fish, gtk, qt6ct, kitty, xsettingsd, autostart, mimeapps)"
 if [ -d "$DOTFILES/home/.config" ]; then
+  # btop.conf kendini her çıkışta yeniden yazar -> link değil, tek seferlik kopya
   while IFS= read -r -d '' src; do
     rel="${src#"$DOTFILES/home/.config/"}"
     link_file "$src" "$HOME/.config/$rel"
-  done < <(find "$DOTFILES/home/.config" -type f -print0)
+  done < <(find "$DOTFILES/home/.config" -type f -not -path '*/btop/btop.conf' -print0)
+
+  mkdir -p "$HOME/.config/btop"
+  if [ -f "$DOTFILES/home/.config/btop/btop.conf" ] && [ ! -e "$HOME/.config/btop/btop.conf" ] && [ ! -L "$HOME/.config/btop/btop.conf" ]; then
+    cp "$DOTFILES/home/.config/btop/btop.conf" "$HOME/.config/btop/btop.conf"
+  fi
   echo "   $(find "$HOME"/.config -maxdepth 3 -type l -lname "$DOTFILES/home/*" 2>/dev/null | wc -l) dosya bağlandı"
 fi
 
