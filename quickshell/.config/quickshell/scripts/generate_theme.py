@@ -32,7 +32,11 @@ BASE = Path(__file__).resolve().parent.parent
 THEME_FILE = BASE / "bar" / "Theme.qml"
 THEME_NEXT_FILE = BASE / "bar" / "Theme.qml.next"
 LOCKSCREEN_THEME_FILE = BASE / "lockscreen" / "Theme.qml"
-FALLBACK_WALL = Path.home() / "Resimler" / "Wallpapers" / "dark_skulls.png"
+FALLBACK_WALLS = [
+    Path.home() / "Resimler" / "Wallpapers" / "dark_skulls.png",
+    Path.home() / "Resimler" / "Wallpapers" / "2-blackfocusing" / "dark_skulls.png",
+]
+FALLBACK_WALL = next((p for p in FALLBACK_WALLS if p.exists()), FALLBACK_WALLS[0])
 AWWW_CACHE = Path.home() / ".cache" / "awww"
 
 QML_FILES = list((BASE / "bar").glob("*.qml")) + list((BASE / "popups").glob("*.qml"))

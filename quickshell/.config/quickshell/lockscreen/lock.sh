@@ -1,6 +1,9 @@
 #!/bin/bash
 OUT=/tmp/lock_blur.png
-FALLBACK="/home/mert/Resimler/Wallpapers/dark_skulls.png"
+FALLBACK="$HOME/Resimler/Wallpapers/dark_skulls.png"
+if [[ ! -f "$FALLBACK" ]]; then
+  FALLBACK=$(find "$HOME/Resimler/Wallpapers" -maxdepth 2 -name 'dark_skulls.png' -print -quit 2>/dev/null)
+fi
 AWWW_CACHE="$HOME/.cache/awww"
 
 WALL=""
