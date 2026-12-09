@@ -52,8 +52,29 @@ mkdir -p ~/.local/share/fonts && cp -r Inter MaterialSymbolsOutlined.ttf ~/.loca
 fc-cache -fv && fc-list | grep -i inter
 ```
 
-## 4. Repo dışında kalanlar (elle taşınacak)
+## 3b. OpenCode
 
+`bootstrap-arch.sh` şu dosyaları repodan sembolik linkler:
+`~/.config/opencode/{opencode.jsonc,cli.json}` ve
+`~/.local/state/opencode/{model.json,kv.json}`. `~/AGENTS.md` yoksa kopyalanır
+(eski makinenin donanım notlarını içerir, güncelle).
+
+**Taşınmayanlar:** `~/.local/share/opencode/opencode.db` (oturum geçmişi + giriş
+bilgileri, ~325 MB), `service.json` (servis parolası), `node_modules/`.
+
+Giriş yeni makinede yapılır — üyelik dosya kopyalamayla taşınmaz:
+
+```bash
+opencode auth login      # aynı hesapla (OpenCode Personal)
+opencode auth list       # doğrula
+opencode mcp list        # figma/github sunucuları yeniden yetkilendirilir
+```
+
+İki ayrı hesabı tek hesapta "birleştirme" diye bir işlem yok; her iki makinede
+aynı hesapla giriş yapılır. Oturum geçmişi de lazımsa servis kapalıyken
+`opencode.db` + `-wal`/`-shm` dosyalarını USB ile kopyala.
+
+## 4. Repo dışında kalanlar (elle taşınacak)
 ```bash
 cp -r fish gtk-3.0 gtk-4.0 qt6ct autostart user-dirs.dirs ~/.config/
 cp -r Wallpapers ~/Resimler/Wallpapers      # İngilizce XDG varsa: ln -s ~/Pictures ~/Resimler

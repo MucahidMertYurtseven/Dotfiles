@@ -102,6 +102,29 @@ systemctl --user mask kded.service kwalletd5.service kwalletd6.service 2>/dev/nu
 echo "==> Duvar kağıdı dizini"
 mkdir -p "$HOME/Resimler/Wallpapers"
 
+echo "==> OpenCode config"
+link_file() {
+  local src="$1" dest="$2"
+  mkdir -p "$(dirname "$dest")"
+  if [ -e "$dest" ] && [ ! -L "$dest" ]; then
+    mv "$dest" "$dest.bak.$(date +%s)"
+  fi
+  ln -sfn "$src" "$dest"
+}
+if command -v opencode >/dev/null 2>&1; then
+  link_file "$DOTFILES/opencode/.config/opencode/opencode.jsonc" "$HOME/.config/opencode/opencode.jsonc"
+  link_file "$DOTFILES/opencode/.config/opencode/cli.json"      "$HOME/.config/opencode/cli.json"
+  link_file "$DOTFILES/opencode/.local/state/opencode/model.json" "$HOME/.local/state/opencode/model.json"
+  link_file "$DOTFILES/opencode/.local/state/opencode/kv.json"    "$HOME/.local/state/opencode/kv.json"
+  if [ ! -f "$HOME/AGENTS.md" ]; then
+    cp "$DOTFILES/opencode/AGENTS.md" "$HOME/AGENTS.md"
+    echo "   AGENTS.md kopyalandı (eski makinenin notları; yeni donanıma göre düzenle)."
+  fi
+  echo "   Giriş taşınmaz: aynı hesapla -> opencode auth login"
+else
+  echo "   opencode kurulu değil; config linklenmedi."
+fi
+
 cat <<EOF
 
 ============================================================
