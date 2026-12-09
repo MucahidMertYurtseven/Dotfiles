@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Popup dışına yapılan gerçek fare tıklamalarını dinler.
 Tıklamayı yakalamaz; yalnızca okur, bu yüzden alttaki uygulama tıklamayı normal alır.
-Sadece /tmp/qs_popup_rect varsa ve imleç dikdörtgenin dışındaysa popup'ı kapatır.
+/tmp/qs_popup_rect veya /tmp/qs_island_rect varsa ve imleç dikdörtgenlerin
+dışındaysa popup'ı kapatır. Giriş aygıtları periyodik olarak yeniden taranır;
+böylece kablosuz fare kopup geri bağlandığında da çalışmaya devam eder.
 """
 import glob
 import os
@@ -77,14 +79,31 @@ def close_popup():
 def main():
     setup_env()
     devices = open_devices()
-    if not devices:
-        return
     last = 0.0
+    last_scan = 0.0
     while True:
+        # Yeni/geri bağlanan fare ve klavyeleri periyodik olarak yakala.
+        if time.time() - last_scan > 5.0:
+            for fd in devices:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+            devices = open_devices()
+            last_scan = time.time()
+            if not devices:
+                time.sleep(1)
+                continue
         try:
             readable, _, _ = select.select(devices, [], [], 1.0)
         except (OSError, ValueError):
+            for fd in devices:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
             devices = open_devices()
+            last_scan = time.time()
             if not devices:
                 time.sleep(1)
             continue
@@ -92,6 +111,11 @@ def main():
             try:
                 data = os.read(fd, 24 * 64)
             except OSError:
+                try:
+                    devices.remove(fd)
+                    os.close(fd)
+                except (ValueError, OSError):
+                    pass
                 continue
             for off in range(0, len(data) - 23, 24):
                 _sec, _usec, typ, code, value = struct.unpack_from("llHHi", data, off)
@@ -101,7 +125,7 @@ def main():
                 if now - last < 0.12:
                     continue
                 last = now
-                if not os.path.exists(RECT):
+                if not any(os.path.exists(p) for p in RECT_FILES):
                     continue
                 pos = cursor_pos()
                 if pos and outside_popup(pos[0], pos[1]):

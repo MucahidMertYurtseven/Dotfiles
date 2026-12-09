@@ -175,7 +175,7 @@ Item {
     readonly property var weekStart: startOfWeek(selectedDate)
     readonly property int monthRows: Math.ceil(monthCells.length / 7)
     readonly property real monthDayW: 282 / 7
-    readonly property real monthRowH: 170 / monthRows
+    readonly property real monthRowH: 174 / monthRows
     readonly property real monthCircle: monthRows >= 6 ? 20 : 24
     readonly property var monthCells: {
         var y = monthView.getFullYear()
@@ -431,11 +431,11 @@ Item {
                 Rectangle {
                     visible: parent.selected
                     x: (parent.width - 26) / 2
-                    y: 9; width: 26; height: 26; radius: 13
+                    y: 13; width: 26; height: 26; radius: 13
                     color: "#FFFFFF"
                 }
                 Text {
-                    x: 0; y: 10; width: parent.width; height: 22
+                    x: 0; y: 14; width: parent.width; height: 22
                     text: parent.dayDate.getDate()
                     color: parent.selected ? "#000000" : root.textMain
                     font.family: root.fontFamily
@@ -447,7 +447,7 @@ Item {
                 Rectangle {
                     visible: parent.selected
                     x: (parent.width - 3) / 2
-                    y: 41; width: 3; height: 3; radius: 1.5
+                    y: 44; width: 3; height: 3; radius: 1.5
                     color: "#FFFFFF"
                 }
                 MouseArea {
@@ -736,7 +736,7 @@ Item {
 
     // ---- aylık görünüm -------------------------------------------
     Item {
-        x: 0; y: 56; width: 520; height: 240
+        x: 0; y: 52; width: 520; height: 240
         visible: root.viewMode === 2
 
         Rectangle {
@@ -819,7 +819,7 @@ Item {
         }
 
         Item {
-            x: 30; y: 58; width: 282; height: 170
+            x: 30; y: 58; width: 282; height: 174
             Repeater {
                 model: root.monthCells
                 Item {
@@ -882,7 +882,7 @@ Item {
         }
 
         Flickable {
-            x: 350; y: 34; width: 140; height: 194
+            x: 350; y: 34; width: 140; height: 198
             contentWidth: 140
             contentHeight: monthEventColumn.height
             clip: true
@@ -1170,6 +1170,27 @@ Item {
             x: 0; y: 0; width: 1; height: 300
             color: root.border
         }
+        WheelHandler {
+            onWheel: (event) => {
+                var px = event.position.x
+                var py = event.position.y
+                if (py < 112 || py > 164) return
+                var step = event.angleDelta.y > 0 ? -1 : 1
+                if (px >= 16 && px < 120) {
+                    if (px < 62)
+                        startHourTumbler.currentIndex = (startHourTumbler.currentIndex + step + 24) % 24
+                    else
+                        startMinuteTumbler.currentIndex = (startMinuteTumbler.currentIndex + step + 60) % 60
+                    event.accepted = true
+                } else if (px >= 124 && px < 228) {
+                    if (px < 170)
+                        endHourTumbler.currentIndex = (endHourTumbler.currentIndex + step + 24) % 24
+                    else
+                        endMinuteTumbler.currentIndex = (endMinuteTumbler.currentIndex + step + 60) % 60
+                    event.accepted = true
+                }
+            }
+        }
 
         Text {
             x: 16; y: 14; width: 220; height: 18
@@ -1285,13 +1306,6 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onCurrentIndexChanged: root.draftTime = root.pad(currentIndex) + ":" + root.pad(startMinuteTumbler.currentIndex)
-                WheelHandler {
-                    onWheel: (event) => {
-                        var step = event.angleDelta.y > 0 ? -1 : 1
-                        startHourTumbler.currentIndex = (startHourTumbler.currentIndex + step + 24) % 24
-                        event.accepted = true
-                    }
-                }
             }
             Text {
                 x: 42; y: 0; width: 6; height: 52
@@ -1322,13 +1336,6 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onCurrentIndexChanged: root.draftTime = root.pad(startHourTumbler.currentIndex) + ":" + root.pad(currentIndex)
-                WheelHandler {
-                    onWheel: (event) => {
-                        var step = event.angleDelta.y > 0 ? -1 : 1
-                        startMinuteTumbler.currentIndex = (startMinuteTumbler.currentIndex + step + 60) % 60
-                        event.accepted = true
-                    }
-                }
             }
         }
 
@@ -1360,13 +1367,6 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onCurrentIndexChanged: root.draftEnd = root.pad(currentIndex) + ":" + root.pad(endMinuteTumbler.currentIndex)
-                WheelHandler {
-                    onWheel: (event) => {
-                        var step = event.angleDelta.y > 0 ? -1 : 1
-                        endHourTumbler.currentIndex = (endHourTumbler.currentIndex + step + 24) % 24
-                        event.accepted = true
-                    }
-                }
             }
             Text {
                 x: 42; y: 0; width: 6; height: 52
@@ -1397,13 +1397,6 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                 }
                 onCurrentIndexChanged: root.draftEnd = root.pad(endHourTumbler.currentIndex) + ":" + root.pad(currentIndex)
-                WheelHandler {
-                    onWheel: (event) => {
-                        var step = event.angleDelta.y > 0 ? -1 : 1
-                        endMinuteTumbler.currentIndex = (endMinuteTumbler.currentIndex + step + 60) % 60
-                        event.accepted = true
-                    }
-                }
             }
         }
 
