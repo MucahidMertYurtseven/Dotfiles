@@ -116,7 +116,7 @@ Item {
         Rectangle {
             width: 44; height: 4; radius: 2
             anchors.top: parent.top
-            anchors.topMargin: 8
+            anchors.topMargin: 4
             anchors.horizontalCenter: parent.horizontalCenter
             color: "#3A3A3A"
         }
@@ -129,8 +129,8 @@ Item {
 
     // kapak
     Rectangle {
-        x: 20; y: 48; width: 160; height: 160
-        radius: 12
+        x: 12; y: 12; width: 276; height: 276
+        radius: 18
         color: "#111111"
         border.color: "#262626"
         border.width: 1
@@ -157,11 +157,11 @@ Item {
 
     // başlık
     Text {
-        x: 200; y: 38; width: 300; height: 52
+        x: 300; y: 36; width: 208; height: 46
         text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
         color: "#FFFFFF"
         font.family: root.theme ? root.theme.fontFamily : "Inter"
-        font.pixelSize: 20
+        font.pixelSize: 18
         font.weight: Font.DemiBold
         lineHeight: 1.15
         wrapMode: Text.Wrap
@@ -172,10 +172,10 @@ Item {
 
     // kaynak satırı
     Item {
-        x: 200; y: 96; width: 16; height: 16
+        x: 300; y: 90; width: 15; height: 15
         Image {
             anchors.centerIn: parent
-            width: 16; height: 16
+            width: 15; height: 15
             source: root.icons + "youtube-symbolic.svg"
             sourceSize.width: 32
             sourceSize.height: 32
@@ -190,28 +190,28 @@ Item {
         }
     }
     Text {
-        x: 222; y: 94; width: 278; height: 18
+        x: 320; y: 88; width: 188; height: 18
         text: root.hasPlayer
             ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
                 + "  •  " + root.identity
             : "Bir oynatıcı başlat"
         color: root.text2
         font.family: root.theme ? root.theme.fontFamily : "Inter"
-        font.pixelSize: 11
+        font.pixelSize: 10
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
     }
 
     // dalga formu
     Item {
-        x: 200; y: 126; width: 300; height: 32
+        x: 300; y: 120; width: 208; height: 32
         clip: true
 
         Repeater {
             model: root.bars
             Rectangle {
-                x: index * (300 / root.bars)
-                width: 2.4
+                x: index * (208 / root.bars)
+                width: 1.7
                 height: root.waveHeight(index)
                 anchors.verticalCenter: parent.verticalCenter
                 radius: 1.2
@@ -236,7 +236,7 @@ Item {
 
     // süreler
     Text {
-        x: 200; y: 164; width: 60; height: 16
+        x: 300; y: 158; width: 60; height: 16
         text: root.formatTime(root._pos)
         color: root.text2
         font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -244,7 +244,7 @@ Item {
         verticalAlignment: Text.AlignVCenter
     }
     Text {
-        x: 440; y: 164; width: 60; height: 16
+        x: 448; y: 158; width: 60; height: 16
         text: "-" + root.formatTime(Math.max(0, root.length - root._pos))
         color: root.text2
         font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -257,12 +257,12 @@ Item {
     component IconControl: Item {
         id: control
         property string iconFile: ""
-        property int iconSize: 18
+        property int iconSize: 16
         property bool active: false
         property color activeColor: root.amber
         signal clicked()
         signal wheeled(int delta)
-        width: 32; height: 46
+        width: 28; height: 42
 
         ColorizedIcon {
             anchors.centerIn: parent
@@ -287,10 +287,8 @@ Item {
     }
 
     Row {
-        y: 230
-        anchors.right: parent.right
-        anchors.rightMargin: 20
-        spacing: 10
+        x: 300; y: 246
+        spacing: 5
 
         IconControl {
             iconFile: "shuffle-symbolic.svg"
@@ -307,7 +305,7 @@ Item {
 
         Rectangle {
             id: playButton
-            width: 46; height: 46; radius: 23
+            width: 42; height: 42; radius: 21
             color: "#FFFFFF"
             opacity: root.hasPlayer ? 1 : 0.4
             layer.enabled: true
@@ -325,7 +323,7 @@ Item {
                 source: root.icons + (root.playing
                     ? "media-playback-pause-symbolic.svg"
                     : "media-playback-start-symbolic.svg")
-                iconSize: 20
+                iconSize: 18
                 iconColor: "#000000"
             }
             MouseArea {
@@ -362,7 +360,7 @@ Item {
             iconFile: AudioService.muted
                 ? "audio-volume-muted-symbolic.svg"
                 : "audio-volume-high-symbolic.svg"
-            iconSize: 20
+            iconSize: 18
             active: AudioService.muted
             activeColor: "#E08A8A"
             onClicked: AudioService.toggleMute()
