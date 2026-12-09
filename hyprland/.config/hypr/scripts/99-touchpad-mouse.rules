@@ -1,0 +1,5 @@
+# /etc/udev/rules.d/99-touchpad-mouse.rules
+# Mouse takilinca/cikinca touchpadi otomatik ac/kapa
+# (bu dosyayi /etc/udev/rules.d/ icine kopyala)
+
+ACTION=="bind|remove", SUBSYSTEM=="input", ENV{ID_INPUT_MOUSE}=="1", RUN+="/home/mert/.config/hypr/scripts/toggle-touchpad.sh"
