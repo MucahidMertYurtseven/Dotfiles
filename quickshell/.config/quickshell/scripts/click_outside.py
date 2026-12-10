@@ -34,7 +34,7 @@ ABS_Y = 1
 ABS_MT_X = 0x35
 ABS_MT_Y = 0x36
 EVIOCGABS = 0x80184540
-EVIOCGPROP = 0x80084520
+EVIOCGPROP = 0x80084509
 INPUT_PROP_DIRECT = 0x02
 INPUT_PROP_BUTTONPAD = 0x04
 
@@ -103,6 +103,8 @@ def abs_range(fd, code):
 
 def log(msg):
     try:
+        if os.path.getsize(LOG) > 1_000_000:
+            open(LOG, "w").close()
         with open(LOG, "a", encoding="utf-8") as f:
             f.write("%.3f %s\n" % (time.time(), msg))
     except Exception:
