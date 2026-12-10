@@ -26,6 +26,9 @@ RECT = "/tmp/qs_popup_rect"
 ISLAND_RECT = "/tmp/qs_island_rect"
 RECT_FILES = [RECT, ISLAND_RECT]
 LOG = "/tmp/clickwatch.log"
+# Touchpad tap-to-click ile popup kapatma (belirsiz/yanlış kapatma riski).
+# False: sadece fiziksel touchpad click'i kapatır. True: kısa dokunma da kapatır.
+TOUCHPAD_TAP_CLOSE = False
 BTN = {0x110, 0x111, 0x112, 0x14A}  # left, right, middle, BTN_TOUCH
 EV_KEY = 1
 EV_ABS = 3
@@ -328,6 +331,9 @@ def main():
                         if pos is None:
                             continue
                         margin = 6
+                    elif not TOUCHPAD_TAP_CLOSE:
+                        # Touchpad dokunması popup kapatmaz; sadece gerçek click.
+                        continue
                     else:
                         # Touchpad: tap-to-click ayrımı.
                         # 350 ms'den kısa ve <14 px hareket = tap (click gibi).
