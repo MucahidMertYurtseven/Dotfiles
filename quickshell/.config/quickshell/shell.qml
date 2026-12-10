@@ -179,6 +179,8 @@ ShellRoot {
 
     // Aktif popup'ı kapat (AppState üzerinden)
     function closeActivePopup() {
+        if (AppState.activePopup !== "")
+            console.log("POPUP_CLOSE", AppState.activePopup)
         if (AppState.activePopup !== "") {
             AppState.lastClosedPopup = AppState.activePopup
             AppState.lastClosedAt = Date.now()
@@ -206,6 +208,7 @@ ShellRoot {
             return
         }
         AppState.popupScreen = target
+        console.log("POPUP_OPEN", name)
         AppState.popupOpenedAt = Date.now()
         AppState.activePopup = name
     }

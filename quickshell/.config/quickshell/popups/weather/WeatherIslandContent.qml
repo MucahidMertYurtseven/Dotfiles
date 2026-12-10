@@ -12,6 +12,15 @@ Item {
     id: root
     property Item theme: null
 
+    function windAngle(dirStr) {
+        var map = {
+            "Kuzey": 0, "Kuzeydoğu": 45, "Doğu": 90, "Güneydoğu": 135,
+            "Güney": 180, "Güneybatı": 225, "Batı": 270, "Kuzeybatı": 315,
+            "N": 0, "NE": 45, "E": 90, "SE": 135, "S": 180, "SW": 225, "W": 270, "NW": 315
+        };
+        return map[dirStr] !== undefined ? map[dirStr] : 0;
+    }
+
     implicitWidth: 620
     implicitHeight: 360
 
@@ -171,24 +180,6 @@ Item {
                     anchors.margins: 9
                     spacing: 0
 
-                    RowLayout {
-                        spacing: 4
-                        Text {
-                            text: "wb_twilight"
-                            font.family: "Material Symbols Outlined"
-                            color: root._muted
-                            font.pixelSize: 11
-                        }
-                        Text {
-                            text: "GÜNEŞ DÖNGÜSÜ"
-                            color: root._muted
-                            font.pixelSize: 9
-                            font.bold: true
-                            font.letterSpacing: 0.8
-                            font.family: root.theme ? root.theme.fontFamily : "Inter"
-                        }
-                    }
-
                     WeatherSunCycle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
@@ -315,10 +306,15 @@ Item {
                     property string value: ""
                     property string unit: ""
                     property string desc: ""
+                    property real barProgress: -1
+                    property color barColor: root.theme ? root.theme.green : "#7ee2a8"
+                    property bool compass: false
+                    property real compassAngle: 0
+                    property string compassLabel: ""
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    implicitHeight: 78
+                    implicitHeight: 96
                     radius: 10
                     color: root._card
                     border.color: root._line
@@ -327,8 +323,9 @@ Item {
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 8
-                        spacing: 1
+                        spacing: 0
 
+                        // 1) başlık
                         RowLayout {
                             spacing: 4
                             Text {
@@ -344,10 +341,12 @@ Item {
                                 font.bold: true
                                 font.letterSpacing: 0.5
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
-                            Item { Layout.fillWidth: true }
                         }
 
+                        // 2) değer
                         RowLayout {
                             spacing: 3
                             Text {
@@ -369,6 +368,73 @@ Item {
                             Item { Layout.fillWidth: true }
                         }
 
+                        // 3) ortak görsel alan: bar veya pusula
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 22
+
+                            RowLayout {
+                                anchors.fill: parent
+                                visible: compass
+                                spacing: 5
+
+                                Item {
+                                    Layout.preferredWidth: 22
+                                    Layout.preferredHeight: 22
+
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 11
+                                        color: "transparent"
+                                        border.color: root._line
+                                        border.width: 1
+                                    }
+                                    Text {
+                                        text: "N"
+                                        anchors.top: parent.top
+                                        anchors.topMargin: 1
+                                        anchors.horizontalCenter: parent.horizontalCenter
+                                        color: root._muted
+                                        font.pixelSize: 5
+                                    }
+                                    Text {
+                                        text: "navigation"
+                                        anchors.centerIn: parent
+                                        font.family: "Material Symbols Outlined"
+                                        color: root.theme ? root.theme.active : "#ffffff"
+                                        font.pixelSize: 13
+                                        rotation: compassAngle + 180
+                                    }
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: compassLabel
+                                    color: root._muted
+                                    font.pixelSize: 9
+                                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            Rectangle {
+                                visible: barProgress >= 0
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width
+                                height: 4
+                                radius: 2
+                                color: Qt.rgba(1, 1, 1, 0.08)
+
+                                Rectangle {
+                                    width: parent.width * Math.max(0, Math.min(1, barProgress / 100))
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: barColor
+                                }
+                            }
+                        }
+
+                        // 4) açıklama (altta hizalı)
                         Text {
                             visible: desc !== ""
                             Layout.fillWidth: true
@@ -397,6 +463,10 @@ Item {
                     value: WeatherService.uvIndex
                     unit: WeatherService.uvLevel
                     desc: WeatherService.uvDesc
+                    barProgress: Math.min(100, (parseInt(WeatherService.uvIndex) || 0) / 11 * 100)
+                    barColor: (parseInt(WeatherService.uvIndex) || 0) > 5
+                        ? (root.theme ? root.theme.warn : "#ff9aa2")
+                        : (root.theme ? root.theme.green : "#7ee2a8")
                 }
                 Detail {
                     icon: "air"
@@ -404,12 +474,16 @@ Item {
                     value: WeatherService.windSpeed
                     unit: "km/s"
                     desc: WeatherService.windDir
+                    compass: true
+                    compassAngle: root.windAngle(WeatherService.windDir)
                 }
                 Detail {
                     icon: "water_drop"
                     label: "NEM"
                     value: "%" + WeatherService.humidity
                     desc: WeatherService.humidityDesc
+                    barProgress: parseInt(WeatherService.humidity) || 0
+                    barColor: root.theme ? root.theme.active : "#ffffff"
                 }
                 Detail {
                     icon: "visibility"
@@ -417,12 +491,16 @@ Item {
                     value: WeatherService.visibility
                     unit: "km"
                     desc: WeatherService.visibilityDesc
+                    barProgress: Math.min(100, (parseFloat(WeatherService.visibility) || 0) / 20 * 100)
+                    barColor: root.theme ? root.theme.active : "#ffffff"
                 }
                 Detail {
                     icon: "rainy"
                     label: "YAĞIŞ"
                     value: WeatherService.rainChanceFormatted
                     desc: WeatherService.rainDesc
+                    barProgress: parseInt(WeatherService.rainChance) || 0
+                    barColor: "#60a5fa"
                 }
             }
         }

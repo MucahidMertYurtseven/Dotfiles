@@ -25,6 +25,7 @@ import time
 RECT = "/tmp/qs_popup_rect"
 ISLAND_RECT = "/tmp/qs_island_rect"
 RECT_FILES = [RECT, ISLAND_RECT]
+LOG = "/tmp/clickwatch.log"
 BTN = {0x110, 0x111, 0x112, 0x14A}  # left, right, middle, BTN_TOUCH
 EV_KEY = 1
 EV_ABS = 3
@@ -100,6 +101,14 @@ def abs_range(fd, code):
     return None
 
 
+def log(msg):
+    try:
+        with open(LOG, "a", encoding="utf-8") as f:
+            f.write("%.3f %s\n" % (time.time(), msg))
+    except Exception:
+        pass
+
+
 def open_devices():
     devices = []
     dev_state.clear()
@@ -110,7 +119,12 @@ def open_devices():
             continue
         rx = abs_range(fd, ABS_X) or abs_range(fd, ABS_MT_X)
         ry = abs_range(fd, ABS_Y) or abs_range(fd, ABS_MT_Y)
-        dev_state[fd] = {"x": None, "y": None, "rx": rx, "ry": ry, "direct": is_direct(fd)}
+        try:
+            dev_name = open("/sys/class/input/%s/device/name" % os.path.basename(path)).read().strip()
+        except Exception:
+            dev_name = os.path.basename(path)
+        dev_state[fd] = {"x": None, "y": None, "rx": rx, "ry": ry,
+                         "direct": is_direct(fd), "name": dev_name}
         devices.append(fd)
     return devices
 
@@ -259,11 +273,14 @@ def main():
                 # ESC: popup açıksa kapat (tuşu tüketmeden; uygulamaya da gider)
                 if code == 1 and value == 1:
                     if rects:
+                        log("ESC close name=%s screen=%s rects=%s" % (name, screen, rects))
                         close_popup(name, screen)
                     continue
 
                 if code not in BTN or value != 1:
                     continue
+
+                st = dev_state.get(fd)
 
                 now = time.time()
                 if now - last < 0.12:
@@ -290,10 +307,15 @@ def main():
 
                 # Açılıştan sonra kısa koruma: touchpad teması/imleç oynatma
                 # yanlışlıkla popup kapatmasın.
-                if opened_at and (time.time() * 1000 - opened_at) < 600:
+                age = (time.time() * 1000 - opened_at) if opened_at else -1
+                if opened_at and age < 600:
+                    log("GRACE skip code=%s dev=%s pos=%s age=%.0f" %
+                        (hex(code), st.get("name", "?"), pos, age))
                     continue
 
                 if pos and outside_popup(rects, pos[0], pos[1], margin):
+                    log("OUTSIDE close name=%s screen=%s code=%s dev=%s pos=%s rects=%s age=%.0f" %
+                        (name, screen, hex(code), st.get("name", "?"), pos, rects, age))
                     close_popup(name, screen)
 
 
