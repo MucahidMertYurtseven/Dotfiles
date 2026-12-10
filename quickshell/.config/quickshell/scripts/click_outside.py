@@ -284,7 +284,7 @@ def main():
                                 sx, sy, sw, sh = screen_rect()
                                 dx = (st["x"] - st["touch_x"]) / max(1, st["rx"][1] - st["rx"][0]) * max(1, sw)
                                 dy = (st["y"] - st["touch_y"]) / max(1, st["ry"][1] - st["ry"][0]) * max(1, sh)
-                                if (dx * dx + dy * dy) ** 0.5 > 14:
+                                if (dx * dx + dy * dy) ** 0.5 > 25:
                                     st["touch_moved"] = True
                     continue
 
@@ -335,7 +335,7 @@ def main():
                             dur = time.time() - (st.get("touch_start") or 0)
                             moved = st.get("touch_moved", True)
                             st["touch_start"] = 0.0
-                            if dur <= 0 or dur > 0.35 or moved:
+                            if dur <= 0 or dur > 0.5 or moved:
                                 continue
                             pos = cursor_pos()
                             margin = 6
@@ -348,10 +348,6 @@ def main():
                 # Açılıştan sonra kısa koruma: touchpad teması/imleç oynatma
                 # yanlışlıkla popup kapatmasın.
                 age = (time.time() * 1000 - opened_at) if opened_at else -1
-                if opened_at and age < 120:
-                    log("GRACE skip code=%s dev=%s pos=%s age=%.0f" %
-                        (hex(code), st.get("name", "?"), pos, age))
-                    continue
 
                 if pos and outside_popup(rects, pos[0], pos[1], margin):
                     log("OUTSIDE close name=%s screen=%s code=%s dev=%s pos=%s rects=%s age=%.0f" %
