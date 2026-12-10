@@ -65,11 +65,7 @@ Rectangle {
                         ? (theme ? theme.active : "#a6cadd")
                         : isOccupied
                             ? (theme ? theme.textMuted : "#9a9a9a")
-                            : "transparent"
-
-                // Boş workspace: içi boş halka (dolu/aktif ile karışmaz)
-                border.width: (!isActive && !isOccupied) ? 1 : 0
-                border.color: theme ? Qt.rgba(1, 1, 1, 0.28) : "#5a5a5a"
+                            : Qt.rgba(1, 1, 1, 0.22)
 
                 Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: 200 } }
