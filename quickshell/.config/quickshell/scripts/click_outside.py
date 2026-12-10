@@ -133,7 +133,7 @@ def scan_devices():
         dev_state[fd] = {"x": None, "y": None, "rx": rx, "ry": ry,
                          "direct": is_direct(fd), "name": dev_name,
                          "touch_start": 0.0, "touch_x": None, "touch_y": None,
-                         "touch_moved": False}
+                         "touch_moved": False, "touch_handled": False}
         paths[path] = fd
         devices.append(fd)
 
@@ -215,6 +215,30 @@ def outside_popup(rects, x, y, margin=0):
     return True
 
 
+def check_touch_hold(rects, name, screen):
+    """Touchpad tap: parmak 80 ms hareketsizse kalkışı beklemeden kapat."""
+    if not rects:
+        return
+    now = time.time()
+    for fd, st in list(dev_state.items()):
+        if st.get("direct"):
+            continue
+        start = st.get("touch_start") or 0
+        if not start or st.get("touch_handled") or st.get("touch_moved"):
+            continue
+        elapsed = now - start
+        if elapsed < 0.08:
+            continue
+        if elapsed > 0.5:
+            continue
+        pos = cursor_pos()
+        if pos and outside_popup(rects, pos[0], pos[1], 6):
+            log("TOUCH-HOLD close name=%s screen=%s dev=%s pos=%s age=%.0f" %
+                (name, screen, st.get("name"), pos, elapsed * 1000))
+            close_popup(name, screen)
+            st["touch_handled"] = True
+
+
 def close_popup(name="", screen=""):
     # qs süreci başlatmak yerine dosyaya yaz: quickshell anında okur.
     try:
@@ -260,6 +284,8 @@ def main():
             if not devices:
                 time.sleep(1)
             continue
+
+        check_touch_hold(rects, name, screen)
 
         for fd in readable:
             try:
@@ -330,12 +356,15 @@ def main():
                             st["touch_x"] = st["x"]
                             st["touch_y"] = st["y"]
                             st["touch_moved"] = False
+                            st["touch_handled"] = False
                             continue
                         elif value == 0:
                             dur = time.time() - (st.get("touch_start") or 0)
                             moved = st.get("touch_moved", True)
+                            handled = st.get("touch_handled", False)
                             st["touch_start"] = 0.0
-                            if dur <= 0 or dur > 0.5 or moved:
+                            st["touch_handled"] = False
+                            if handled or dur <= 0 or dur > 0.5 or moved:
                                 continue
                             pos = cursor_pos()
                             margin = 6
