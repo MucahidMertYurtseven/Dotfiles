@@ -11,6 +11,9 @@ QtObject {
     property string popupScreen: ""          // popup hangi monitörde açık (screen.name)
     property bool dndEnabled: false          // rahatsız etmeyin
     property bool hasNotifs: false           // okunmamış bildirim var mı
+    property int notifCount: 0               // takip edilen bildirim sayısı
+    property string lastClosedPopup: ""      // dış tıklamayla kapanan popup
+    property double lastClosedAt: 0          // kapanma zamanı (ms)
     property bool citySearchOpen: false      // şehir arama menüsü açık mı
 
     // OSD durumu

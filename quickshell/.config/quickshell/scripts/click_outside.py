@@ -33,6 +33,9 @@ ABS_Y = 1
 ABS_MT_X = 0x35
 ABS_MT_Y = 0x36
 EVIOCGABS = 0x80184540
+EVIOCGPROP = 0x80084520
+INPUT_PROP_DIRECT = 0x02
+INPUT_PROP_BUTTONPAD = 0x04
 
 dev_state = {}          # fd -> {"x": raw, "y": raw, "rx": (min,max), "ry": (min,max)}
 _screen_size = (0, 0)
@@ -72,6 +75,18 @@ def screen_rect():
     return _screen_size
 
 
+def is_direct(fd):
+    """Touchscreen mi? (INPUT_PROP_DIRECT). Touchpad'lerde false."""
+    try:
+        buf = bytearray(8)
+        fcntl.ioctl(fd, EVIOCGPROP, buf, True)
+        bits = struct.unpack("<Q", buf)[0]
+        # DIRECT biti 0x02; BUTTONPAD (0x04) varsa bu bir touchpad'dir.
+        return bool(bits & INPUT_PROP_DIRECT) and not bool(bits & INPUT_PROP_BUTTONPAD)
+    except Exception:
+        return False
+
+
 def abs_range(fd, code):
     try:
         buf = bytearray(24)
@@ -95,7 +110,7 @@ def open_devices():
             continue
         rx = abs_range(fd, ABS_X) or abs_range(fd, ABS_MT_X)
         ry = abs_range(fd, ABS_Y) or abs_range(fd, ABS_MT_Y)
-        dev_state[fd] = {"x": None, "y": None, "rx": rx, "ry": ry}
+        dev_state[fd] = {"x": None, "y": None, "rx": rx, "ry": ry, "direct": is_direct(fd)}
         devices.append(fd)
     return devices
 
@@ -229,7 +244,16 @@ def main():
                             st["y"] = value
                     continue
 
-                if typ != EV_KEY or code not in BTN or value != 1:
+                if typ != EV_KEY:
+                    continue
+
+                # ESC: popup açıksa kapat (tuşu tüketmeden; uygulamaya da gider)
+                if code == 1 and value == 1:
+                    if rects:
+                        close_popup(name, screen)
+                    continue
+
+                if code not in BTN or value != 1:
                     continue
 
                 now = time.time()
@@ -240,6 +264,11 @@ def main():
                     continue
 
                 if code == 0x14A:
+                    # Touchpad de BTN_TOUCH üretir; mutlak koordinat yalnızca
+                    # gerçek dokunmatik ekran (INPUT_PROP_DIRECT) için geçerli.
+                    st = dev_state.get(fd)
+                    if not st or not st.get("direct"):
+                        continue
                     pos = touch_pos(fd)
                     # Koordinat çözülemiyorsa dokunmayı yok say:
                     # yanlışlıkla popup kapatmaktansa hiç kapatmamak daha iyi.

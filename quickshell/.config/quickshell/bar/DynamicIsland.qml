@@ -33,6 +33,8 @@ Item {
 
     // Kapalıyken hangi yüz gösterilsin: 0 saat, 1 medya, 2 hava durumu
     property int face: 0
+    property real _wheelAccum: 0
+    property double _wheelLast: 0
     readonly property bool mediaFace: face === 1
 
     readonly property bool hasMedia: PlayerService.hasPlayer
@@ -375,7 +377,17 @@ Item {
                 root.clockClicked()
         }
         onWheel: (wheel) => {
-            var up = wheel.angleDelta.y > 0
+            // Touchpad yüksek frekanslı küçük delta üretir; biriktirip
+            // eşik + cooldown ile tek adım döndür (hızlı dönmeyi engeller).
+            root._wheelAccum += wheel.angleDelta.y
+            if (Math.abs(root._wheelAccum) < 70)
+                return
+            var now = Date.now()
+            if (now - root._wheelLast < 300)
+                return
+            var up = root._wheelAccum > 0
+            root._wheelAccum = 0
+            root._wheelLast = now
             root.face = (root.face + (up ? 1 : 2)) % 3
         }
     }

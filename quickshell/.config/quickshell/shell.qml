@@ -179,6 +179,10 @@ ShellRoot {
 
     // Aktif popup'ı kapat (AppState üzerinden)
     function closeActivePopup() {
+        if (AppState.activePopup !== "") {
+            AppState.lastClosedPopup = AppState.activePopup
+            AppState.lastClosedAt = Date.now()
+        }
         AppState.activePopup = ""
         AppState.citySearchOpen = false
     }
@@ -193,6 +197,12 @@ ShellRoot {
             target = Quickshell.screens[0].name
         if (AppState.activePopup === name && AppState.popupScreen === target) {
             AppState.activePopup = ""
+            return
+        }
+        // Dış tıklamayla yeni kapandıysa, aynı tıklamanın bar üzerinde
+        // popup'ı yeniden açmasını engelle (kapat → anında açılma yarışı).
+        if (name === AppState.lastClosedPopup && (Date.now() - AppState.lastClosedAt) < 300) {
+            AppState.lastClosedPopup = ""
             return
         }
         AppState.popupScreen = target
