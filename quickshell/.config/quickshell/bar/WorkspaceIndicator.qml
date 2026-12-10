@@ -45,15 +45,25 @@ Rectangle {
                 id: wsDot
                 required property var modelData
                 property var ws: modelData
+                property bool isActive: ws ? ws.active : false
                 property bool isUrgent: ws ? ws.urgent : false
+                property bool isOccupied: {
+                    if (!ws) return false
+                    if (ws.lastIpcObject && ws.lastIpcObject.windows !== undefined)
+                        return ws.lastIpcObject.windows > 0
+                    if (ws.toplevels && ws.toplevels.values !== undefined)
+                        return ws.toplevels.values.length > 0
+                    return false
+                }
 
-                // Aktif/pasif ayrımı yok: tüm workspace'ler aynı görünür
-                width: 10
+                width: isActive ? 28 : 10
                 height: 10
                 radius: 5
                 color: isUrgent
                     ? (theme ? theme.warn : "#d09caa")
-                    : (theme ? theme.hover : "#5394b6")
+                    : isActive
+                        ? (theme ? theme.active : "#a6cadd")
+                        : (isOccupied ? (theme ? theme.hover : "#5394b6") : (theme ? theme.empty : "#336279"))
 
                 Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: 200 } }
