@@ -144,6 +144,7 @@ def read_state():
     rects = []
     name = ""
     screen = ""
+    opened_at = 0.0
     for path in RECT_FILES:
         try:
             with open(path, "r", encoding="utf-8") as f:
@@ -154,13 +155,21 @@ def read_state():
                 name = parts[4]
             if len(parts) >= 6:
                 screen = parts[5]
+            if len(parts) >= 7:
+                try:
+                    opened_at = float(parts[6])
+                except Exception:
+                    opened_at = 0.0
         except Exception:
             pass
-    return rects, name, screen
+    return rects, name, screen, opened_at
 
 
 def outside_popup(rects, x, y, margin=0):
     if not rects:
+        return False
+    # Üst bar bandı: buradaki tıklamalar bar kontrolleridir; popup kapatmaz.
+    if y < 60:
         return False
     for rx, ry, rw, rh in rects:
         if (rx - margin) <= x <= (rx + rw + margin) and (ry - margin) <= y <= (ry + rh + margin):
@@ -203,7 +212,7 @@ def main():
                 continue
 
         # Tıklamadan ÖNCEKİ durum: popup açıksa kimliğiyle birlikte sakla.
-        rects, name, screen = read_state()
+        rects, name, screen, opened_at = read_state()
 
         try:
             readable, _, _ = select.select(devices, [], [], 0.05)
@@ -278,6 +287,11 @@ def main():
                 else:
                     pos = cursor_pos()
                     margin = 0
+
+                # Açılıştan sonra kısa koruma: touchpad teması/imleç oynatma
+                # yanlışlıkla popup kapatmasın.
+                if opened_at and (time.time() * 1000 - opened_at) < 600:
+                    continue
 
                 if pos and outside_popup(rects, pos[0], pos[1], margin):
                     close_popup(name, screen)

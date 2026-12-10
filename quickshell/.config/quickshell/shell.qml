@@ -206,6 +206,7 @@ ShellRoot {
             return
         }
         AppState.popupScreen = target
+        AppState.popupOpenedAt = Date.now()
         AppState.activePopup = name
     }
 
@@ -582,7 +583,8 @@ ShellRoot {
                 Quickshell.execDetached(["sh", "-c",
                     "printf '%s %s %s %s %s %s\\n' " + Math.round(ax) + " " + Math.round(ay) + " "
                     + Math.round(island.width) + " " + Math.round(island.height) + " "
-                    + AppState.activePopup + " " + modelData.name
+                    + AppState.activePopup + " " + modelData.name + " "
+                    + AppState.popupOpenedAt
                     + " > /tmp/qs_island_rect"])
             }
 
@@ -650,7 +652,8 @@ ShellRoot {
                 Quickshell.execDetached(["sh", "-c",
                     "printf '%s %s %s %s %s %s\\n' " + Math.round(ax) + " " + Math.round(ay) + " "
                     + Math.round(_pw) + " " + Math.round(_ph)
-                    + " " + popupWindow._type + " " + modelData.name + " > /tmp/qs_popup_rect"])
+                    + " " + popupWindow._type + " " + modelData.name + " "
+                    + AppState.popupOpenedAt + " > /tmp/qs_popup_rect"])
             }
 
             function _clearRect() {
