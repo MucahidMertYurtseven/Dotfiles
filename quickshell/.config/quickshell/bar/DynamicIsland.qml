@@ -69,13 +69,13 @@ Item {
 
     // Tek morph animasyonu: genişlik / yükseklik / köşe yarıçapı
     Behavior on width {
-        NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+        NumberAnimation { duration: root.expanded ? 400 : 220; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
     }
     Behavior on height {
-        NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+        NumberAnimation { duration: root.expanded ? 400 : 220; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
     }
     Behavior on cornerRadius {
-        NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+        NumberAnimation { duration: root.expanded ? 400 : 220; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
     }
     Behavior on anchorShift {
         NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
@@ -302,7 +302,7 @@ Item {
                 id: expandedHost
                 anchors.fill: parent
                 opacity: root._contentVisible ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 200 } }
+                Behavior on opacity { NumberAnimation { duration: root.expanded ? 200 : 100 } }
                 visible: root.expanded || opacity > 0
 
                 Loader {
