@@ -284,8 +284,14 @@ def main():
                                 sx, sy, sw, sh = screen_rect()
                                 dx = (st["x"] - st["touch_x"]) / max(1, st["rx"][1] - st["rx"][0]) * max(1, sw)
                                 dy = (st["y"] - st["touch_y"]) / max(1, st["ry"][1] - st["ry"][0]) * max(1, sh)
-                                if (dx * dx + dy * dy) ** 0.5 > 25:
+                                if (dx * dx + dy * dy) ** 0.5 > 5:
                                     st["touch_moved"] = True
+                    continue
+
+                if typ == 2:  # EV_REL
+                    st = dev_state.get(fd)
+                    if st is not None and st.get("touch_start") and code in (6, 8):
+                        st["touch_moved"] = True
                     continue
 
                 if typ != EV_KEY:
@@ -335,7 +341,7 @@ def main():
                             dur = time.time() - (st.get("touch_start") or 0)
                             moved = st.get("touch_moved", True)
                             st["touch_start"] = 0.0
-                            if dur <= 0 or dur > 0.5 or moved:
+                            if dur <= 0 or dur > 0.3 or moved:
                                 continue
                             pos = cursor_pos()
                             margin = 6
