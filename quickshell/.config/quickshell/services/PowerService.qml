@@ -72,12 +72,15 @@ Item {
         on = !!on
         var bat = "/sys/class/power_supply/BAT0"
         var mark = "/var/lib/battery-charge-limit/off"
-        var end = on ? "80" : "100"
-        var start = on ? "75" : "95"
-        // Önce bitiş, sonra başlangıç eşiği (EC doğrulaması için)
-        var cmd = "echo " + end + " > " + bat + "/charge_control_end_threshold"
-                + " && echo " + start + " > " + bat + "/charge_control_start_threshold"
-                + (on ? " && rm -f " + mark : " && : > " + mark)
+        // EC kuralı: end < start olamaz.
+        // Açarken önce start'ı düşür, sonra end'i; kapatırken önce end'i yükselt.
+        var cmd = on
+            ? "echo 75 > " + bat + "/charge_control_start_threshold"
+              + " && echo 80 > " + bat + "/charge_control_end_threshold"
+              + " && rm -f " + mark
+            : "echo 100 > " + bat + "/charge_control_end_threshold"
+              + " && echo 95 > " + bat + "/charge_control_start_threshold"
+              + " && : > " + mark
         chargeLimitError = ""
         chargeLimitEnabled = on
         chargeSet.command = ["sh", "-c", cmd]

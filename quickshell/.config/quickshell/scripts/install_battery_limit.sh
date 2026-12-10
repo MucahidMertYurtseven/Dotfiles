@@ -34,7 +34,7 @@ install -d -m 0775 -g "$TARGET_GROUP" "$STATE_DIR"
 cat > "$RULE" <<EOF
 # Pil sağlığı koruması (opsiyonel).
 # /var/lib/battery-charge-limit/off varsa eşik uygulanmaz (tam şarj).
-ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT0", TEST!="$STATE_DIR/off", ATTR{charge_control_end_threshold}="80", ATTR{charge_control_start_threshold}="75"
+ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT0", TEST!="$STATE_DIR/off", ATTR{charge_control_start_threshold}="75", ATTR{charge_control_end_threshold}="80"
 
 # Kullanıcı root olmadan eşiği değiştirebilsin
 ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT0", RUN+="/bin/sh -c 'chgrp $TARGET_GROUP /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold; chmod 0664 /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold'"
@@ -51,11 +51,13 @@ busctl --system call org.freedesktop.UPower \
 
 # Mevcut tercihi uygula: marker yoksa koruma açık kabul edilir.
 if [ -e "$STATE_DIR/off" ]; then
+    # Kapat: önce end yükselt, sonra start
     echo 100 > "$BAT/charge_control_end_threshold"
     echo 95  > "$BAT/charge_control_start_threshold"
 else
-    echo 80 > "$BAT/charge_control_end_threshold"
+    # Aç: önce start düşür, sonra end
     echo 75 > "$BAT/charge_control_start_threshold"
+    echo 80 > "$BAT/charge_control_end_threshold"
 fi
 
 # Bu oturumda da yazılabilir olsun
