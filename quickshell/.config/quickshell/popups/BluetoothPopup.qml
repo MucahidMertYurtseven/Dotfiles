@@ -21,23 +21,14 @@ Item {
     function _startScan() {
         if (!NetworkService.btEnabled) return
         NetworkService.setBtScanning(true)
-        btScanStopTimer.restart()
     }
 
     onVisibleChanged: {
         if (visible) {
             _startScan()
         } else {
-            btScanStopTimer.stop()
             NetworkService.setBtScanning(false)
         }
-    }
-
-    Timer {
-        id: btScanStopTimer
-        interval: 15000
-        repeat: false
-        onTriggered: NetworkService.setBtScanning(false)
     }
 
     // Popup arkaplanı
@@ -167,7 +158,6 @@ Item {
                     onClicked: {
                         if (NetworkService.btDiscovering) {
                             NetworkService.setBtScanning(false)
-                            btScanStopTimer.stop()
                         } else {
                             root._startScan()
                         }
@@ -249,12 +239,17 @@ Item {
                                         spacing: 6
                                         Text {
                                             text: {
-                                                if (btDelegate.dev.pairing) return "Eşleşiyor…"
+                                                if (btDelegate.dev.pairing
+                                                    || (NetworkService.btPairState === "pairing"
+                                                        && NetworkService._pairingDevice === btDelegate.dev))
+                                                    return "Eşleşiyor…"
                                                 if (btDelegate.dev.connected) return "Bağlı"
                                                 if (btDelegate.dev.paired) return "Eşleşmiş"
-                                                return "Yeni cihaz"
+                                                return "Eşleştir"
                                             }
-                                            color: theme ? theme.textMuted : "#7fbcb1"
+                                            color: (!btDelegate.dev.paired && !btDelegate.dev.connected)
+                                                ? (theme ? theme.active : "#a6ddd3")
+                                                : (theme ? theme.textMuted : "#7fbcb1")
                                             font.pixelSize: 9
                                             font.family: theme ? theme.fontFamily : "Inter"
                                         }
@@ -302,6 +297,18 @@ Item {
                     topPadding: 8
                 }
             }
+        }
+
+        // Eşleştirme hatası geri bildirimi
+        Text {
+            Layout.fillWidth: true
+            visible: NetworkService.btPairState === "failed" && NetworkService.btPairError.length > 0
+            text: NetworkService.btPairError
+            color: theme ? theme.warn : "#d09caa"
+            font.pixelSize: 10
+            font.family: theme ? theme.fontFamily : "Inter"
+            wrapMode: Text.WordWrap
+            topPadding: 2
         }
     }
 }

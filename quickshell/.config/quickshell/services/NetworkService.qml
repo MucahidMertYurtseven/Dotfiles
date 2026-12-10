@@ -59,7 +59,12 @@ Item {
     readonly property bool btAvailable: btAdapter !== null
     readonly property bool btEnabled: btAdapter ? btAdapter.enabled : false
     readonly property bool btDiscovering: btAdapter ? btAdapter.discovering : false
+    readonly property bool btPairable: btAdapter ? btAdapter.pairable : false
     readonly property var btDevices: btAdapter ? btAdapter.devices.values : []
+
+    // Eşleştirme durumu (popup'ta geri bildirim için)
+    property string btPairState: ""      // "" | "pairing" | "failed"
+    property string btPairError: ""
 
     readonly property var btDevicesSorted: {
         var arr = btDevices.slice()
@@ -163,9 +168,17 @@ Item {
             btAdapter.enabled = !btAdapter.enabled
     }
 
+    // BlueZ'de adaptör "pairable" kapalıysa eşleştirme reddedilebiliyor.
+    // Tarama/eşleştirme öncesi açık olduğundan emin ol.
+    function ensureBtPairable() {
+        if (btAdapter && !btAdapter.pairable)
+            btAdapter.pairable = true
+    }
+
     function setBtScanning(on) {
         if (!btAdapter) return
         on = !!on
+        if (on) ensureBtPairable()
         if (btAdapter.discovering !== on)
             btAdapter.discovering = on
     }
@@ -181,8 +194,11 @@ Item {
             return
         }
         // Eşleşmemiş cihaz: önce pair; kısa süre sonra otomatik connect dene
+        ensureBtPairable()
         root._pairingDevice = dev
         root._pairAttempts = 0
+        root.btPairState = "pairing"
+        root.btPairError = ""
         dev.pair()
         pairTimer.restart()
     }
@@ -245,6 +261,11 @@ Item {
         running: false
         onTriggered: {
             if (!root._pairingDevice || root._pairAttempts >= 12) {
+                if (root._pairingDevice && !root._pairingDevice.paired) {
+                    root.btPairState = "failed"
+                    root.btPairError = "Eşleşme başarısız. Cihazı eşleştirme moduna alıp tekrar dene."
+                    pairErrorTimer.restart()
+                }
                 root._pairingDevice = null
                 stop()
                 return
@@ -254,7 +275,21 @@ Item {
                 if (!root._pairingDevice.connected)
                     root._pairingDevice.connect()
                 root._pairingDevice = null
+                root.btPairState = ""
+                root.btPairError = ""
                 stop()
+            }
+        }
+    }
+
+    Timer {
+        id: pairErrorTimer
+        interval: 8000
+        repeat: false
+        onTriggered: {
+            if (root.btPairState === "failed") {
+                root.btPairState = ""
+                root.btPairError = ""
             }
         }
     }
