@@ -63,9 +63,7 @@ Rectangle {
                     ? (theme ? theme.warn : "#d09caa")
                     : isActive
                         ? (theme ? theme.active : "#a6cadd")
-                        : isOccupied
-                            ? (theme ? theme.textMuted : "#9a9a9a")
-                            : Qt.rgba(1, 1, 1, 0.22)
+                        : (isOccupied ? (theme ? theme.hover : "#5394b6") : (theme ? theme.empty : "#336279"))
 
                 Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: 200 } }
