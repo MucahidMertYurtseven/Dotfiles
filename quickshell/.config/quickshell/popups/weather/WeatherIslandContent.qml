@@ -13,7 +13,7 @@ Item {
     property Item theme: null
 
     implicitWidth: 620
-    implicitHeight: 330
+    implicitHeight: 360
 
     readonly property color _card: Qt.rgba(1, 1, 1, 0.045)
     readonly property color _line: theme ? theme.border : "#2a2a2a"
@@ -42,7 +42,7 @@ Item {
                 Text {
                     text: WeatherService.city
                     color: root._bright
-                    font.pixelSize: 17
+                    font.pixelSize: 18
                     font.bold: true
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
                     elide: Text.ElideRight
@@ -55,7 +55,7 @@ Item {
                     Text {
                         text: WeatherService.temp + "\u00B0"
                         color: root._bright
-                        font.pixelSize: 42
+                        font.pixelSize: 44
                         font.bold: true
                         font.family: root.theme ? root.theme.fontFamily : "Inter"
                     }
@@ -67,7 +67,7 @@ Item {
                         Text {
                             text: WeatherService.desc
                             color: root._text
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: true
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                             elide: Text.ElideRight
@@ -76,7 +76,7 @@ Item {
                         Text {
                             text: WeatherService.forecastMinMax
                             color: root._muted
-                            font.pixelSize: 9
+                            font.pixelSize: 10
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                         }
                     }
@@ -86,7 +86,7 @@ Item {
             // Ay evresi — başlık üstte, altında büyük ay görseli
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 96
+                Layout.preferredHeight: 104
                 radius: 11
                 color: root._card
                 border.color: root._line
@@ -100,7 +100,7 @@ Item {
                     Text {
                         text: "AY EVRESİ"
                         color: root._muted
-                        font.pixelSize: 8
+                        font.pixelSize: 9
                         font.bold: true
                         font.letterSpacing: 0.8
                         font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -140,7 +140,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: WeatherService.moonPhaseTR
                                 color: root._text
-                                font.pixelSize: 12
+                                font.pixelSize: 13
                                 font.bold: true
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 elide: Text.ElideRight
@@ -149,7 +149,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: "aydınlık %" + WeatherService.moonIllum
                                 color: root._muted
-                                font.pixelSize: 9
+                                font.pixelSize: 11
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                             }
                         }
@@ -160,7 +160,7 @@ Item {
             // Güneş döngüsü — ay kartıyla aynı çerçeve/yükseklik
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 96
+                Layout.preferredHeight: 104
                 radius: 11
                 color: root._card
                 border.color: root._line
@@ -177,12 +177,12 @@ Item {
                             text: "wb_twilight"
                             font.family: "Material Symbols Outlined"
                             color: root._muted
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                         }
                         Text {
                             text: "GÜNEŞ DÖNGÜSÜ"
                             color: root._muted
-                            font.pixelSize: 8
+                            font.pixelSize: 9
                             font.bold: true
                             font.letterSpacing: 0.8
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -209,7 +209,7 @@ Item {
             // Alt alta 3 günlük tahmin
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 104
+                implicitHeight: 110
                 radius: 11
                 color: root._card
                 border.color: root._line
@@ -226,12 +226,12 @@ Item {
                             text: "calendar_month"
                             font.family: "Material Symbols Outlined"
                             color: root._muted
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                         }
                         Text {
                             text: "3 GÜNLÜK TAHMİN"
                             color: root._muted
-                            font.pixelSize: 8
+                            font.pixelSize: 9
                             font.bold: true
                             font.letterSpacing: 0.8
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -251,7 +251,7 @@ Item {
                                     : index === 1 ? "Yarın"
                                     : WeatherService.getDayName(modelData.date)
                                 color: root._text
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                             }
 
@@ -259,7 +259,7 @@ Item {
                                 text: modelData.materialIcon || "cloud"
                                 font.family: "Material Symbols Outlined"
                                 color: root.theme ? root.theme.active : "#ffffff"
-                                font.pixelSize: 14
+                                font.pixelSize: 16
                             }
 
                             Text {
@@ -267,7 +267,7 @@ Item {
                                 horizontalAlignment: Text.AlignRight
                                 text: modelData.min + "\u00B0"
                                 color: root._muted
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                             }
 
@@ -292,7 +292,7 @@ Item {
                                 horizontalAlignment: Text.AlignRight
                                 text: modelData.max + "\u00B0"
                                 color: root._bright
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.bold: true
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                             }
@@ -318,7 +318,7 @@ Item {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    implicitHeight: 74
+                    implicitHeight: 78
                     radius: 10
                     color: root._card
                     border.color: root._line
@@ -335,12 +335,12 @@ Item {
                                 text: icon
                                 font.family: "Material Symbols Outlined"
                                 color: root._muted
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                             }
                             Text {
                                 text: label
                                 color: root._muted
-                                font.pixelSize: 7
+                                font.pixelSize: 8
                                 font.bold: true
                                 font.letterSpacing: 0.5
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -353,7 +353,7 @@ Item {
                             Text {
                                 text: value
                                 color: root._bright
-                                font.pixelSize: 14
+                                font.pixelSize: 16
                                 font.bold: true
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                             }
@@ -361,7 +361,7 @@ Item {
                                 visible: unit !== ""
                                 text: unit
                                 color: root._muted
-                                font.pixelSize: 8
+                                font.pixelSize: 9
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 Layout.alignment: Qt.AlignBottom
                                 Layout.bottomMargin: 2
@@ -375,7 +375,7 @@ Item {
                             Layout.fillHeight: true
                             text: desc
                             color: root._muted
-                            font.pixelSize: 8
+                            font.pixelSize: 9
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2

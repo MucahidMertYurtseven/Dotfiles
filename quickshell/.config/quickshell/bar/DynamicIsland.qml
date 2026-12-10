@@ -58,7 +58,7 @@ Item {
         if (activeName === "calendar") return Math.min(maxHeight, 300)
         if (activeName === "island-media") return Math.min(maxHeight, 300)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
-        if (activeName === "island-weather") return Math.min(maxHeight, 330)
+        if (activeName === "island-weather") return Math.min(maxHeight, 360)
         return 32
     }
     property real cornerRadius: activeName === "calendar" ? 18 : (expanded ? 24 : 16)
@@ -389,22 +389,6 @@ Item {
             root._wheelAccum = 0
             root._wheelLast = now
             root.face = (root.face + (up ? 1 : 2)) % 3
-        }
-    }
-
-    // Açıkken üst orta / bar ortası: kapat
-    Rectangle {
-        visible: root.expanded && !(calendarLoader.item && calendarLoader.item.addPanelOpen)
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 12
-        color: "transparent"
-        z: 100
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.closeRequested()
         }
     }
 

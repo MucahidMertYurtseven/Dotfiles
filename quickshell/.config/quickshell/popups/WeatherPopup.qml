@@ -38,7 +38,7 @@ Item {
         id: popupItem
         width: 620
         implicitHeight: root.islandMode
-            ? 330
+            ? 360
             : Math.min(650, mainLayout.implicitHeight + 0)
         color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#b2102935")
         radius: root.islandMode ? 0 : (theme ? theme.popupRadius : 24)
