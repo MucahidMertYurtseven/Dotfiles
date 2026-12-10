@@ -776,7 +776,7 @@ ShellRoot {
                         property: "scale"
                         from: 1
                         to: 0.96
-                        duration: 90
+                        duration: 140
                         easing.type: Easing.InCubic
                     }
                     NumberAnimation {
@@ -784,7 +784,7 @@ ShellRoot {
                         property: "opacity"
                         from: 1
                         to: 0
-                        duration: 80
+                        duration: 120
                     }
                 }
 
