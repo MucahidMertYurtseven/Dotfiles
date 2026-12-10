@@ -133,8 +133,7 @@ def scan_devices():
         dev_state[fd] = {"x": None, "y": None, "rx": rx, "ry": ry,
                          "direct": is_direct(fd), "name": dev_name,
                          "touch_start": 0.0, "touch_x": None, "touch_y": None,
-                         "touch_moved": False, "touch_handled": False,
-                         "touch_cursor": None}
+                         "touch_moved": False, "touch_handled": False}
         paths[path] = fd
         devices.append(fd)
 
@@ -228,16 +227,11 @@ def check_touch_hold(rects, name, screen):
         if not start or st.get("touch_handled") or st.get("touch_moved"):
             continue
         elapsed = now - start
-        if elapsed < 0.16:
+        if elapsed < 0.08:
             continue
         if elapsed > 0.5:
             continue
         pos = cursor_pos()
-        if pos:
-            sc = st.get("touch_cursor")
-            if sc and ((pos[0] - sc[0]) ** 2 + (pos[1] - sc[1]) ** 2) ** 0.5 > 5:
-                st["touch_moved"] = True
-                continue
         if pos and outside_popup(rects, pos[0], pos[1], 6):
             log("TOUCH-HOLD close name=%s screen=%s dev=%s pos=%s age=%.0f" %
                 (name, screen, st.get("name"), pos, elapsed * 1000))
@@ -320,12 +314,6 @@ def main():
                                     st["touch_moved"] = True
                     continue
 
-                if typ == 2:  # EV_REL: imleç/scroll hareketi tap'i iptal eder
-                    st = dev_state.get(fd)
-                    if st is not None and st.get("touch_start"):
-                        st["touch_moved"] = True
-                    continue
-
                 if typ != EV_KEY:
                     continue
 
@@ -367,7 +355,6 @@ def main():
                             st["touch_start"] = time.time()
                             st["touch_x"] = st["x"]
                             st["touch_y"] = st["y"]
-                            st["touch_cursor"] = cursor_pos()
                             st["touch_moved"] = False
                             st["touch_handled"] = False
                             continue
