@@ -363,6 +363,29 @@ Item {
         }
     }
 
+    // Açıkken üstte kapatma tutamacı — sadece bakıp kapatmak için.
+    // Açılış tıklamasından sonra (içerik görünür olunca) aktifleşir.
+    Rectangle {
+        id: closeHandle
+        visible: root.expanded
+        width: 44
+        height: 4
+        radius: 2
+        color: Qt.rgba(1, 1, 1, 0.22)
+        anchors.top: parent.top
+        anchors.topMargin: 3
+        anchors.horizontalCenter: parent.horizontalCenter
+        z: 250
+
+        MouseArea {
+            anchors.fill: parent
+            anchors.margins: -5
+            enabled: root.expanded && root._contentVisible
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.closeRequested()
+        }
+    }
+
     // Kapalıyken: tıklama + tekerlek ile saat/medya geçişi
     MouseArea {
         anchors.fill: parent

@@ -345,7 +345,7 @@ def main():
                 # Açılıştan sonra kısa koruma: touchpad teması/imleç oynatma
                 # yanlışlıkla popup kapatmasın.
                 age = (time.time() * 1000 - opened_at) if opened_at else -1
-                if opened_at and age < 600:
+                if opened_at and age < 120:
                     log("GRACE skip code=%s dev=%s pos=%s age=%.0f" %
                         (hex(code), st.get("name", "?"), pos, age))
                     continue
