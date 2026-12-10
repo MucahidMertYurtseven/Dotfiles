@@ -23,14 +23,27 @@ Item {
 
     readonly property bool hasExternal: externalAvailable
 
-    // Algısal eğri: kaydırıcı %1 iken ham değer ~1/30720 olur (çok daha kısık)
-    readonly property real gamma: 1.8
+    // Alt %10'luk kısım sıkıştırılır (en dibe kadar iner),
+    // %10 ve üzeri ise ESKİSİ GİBİ lineerdir; normal parlaklık/canlılık değişmez.
+    readonly property real lowMax: 0.1
     property int maxRaw: 30720
+
+    function _toRawFraction(v) {
+        v = Math.max(0.01, Math.min(1, v))
+        if (v >= lowMax) return v
+        return Math.pow(v, 3) / (lowMax * lowMax)
+    }
+
+    function _fromRawFraction(f) {
+        f = Math.max(0, Math.min(1, f))
+        if (f >= lowMax) return f
+        return Math.pow(f * lowMax * lowMax, 1.0 / 3.0)
+    }
 
     function setValue(v) {
         value = Math.max(0.01, Math.min(1, v))
-        // Ham değere gamma ile çevir; 0 yerine en az 1 bırak (ekran kapanmasın)
-        var raw = Math.max(1, Math.round(Math.pow(value, gamma) * maxRaw))
+        // Ham değere çevir; 0 yerine en az 1 bırak (ekran kapanmasın)
+        var raw = Math.max(1, Math.round(_toRawFraction(value) * maxRaw))
         setProc.command = ["brightnessctl", "s", String(raw)]
         setProc.running = true
     }
@@ -89,7 +102,7 @@ Item {
                     if (max > 0) {
                         maxRaw = max
                         var frac = Math.max(0, Math.min(1, cur / max))
-                        value = Math.pow(frac, 1.0 / gamma)
+                        value = _fromRawFraction(frac)
                     }
                     if (parts[0]) deviceName = parts[0].replace(/_/g, " ")
                 }
