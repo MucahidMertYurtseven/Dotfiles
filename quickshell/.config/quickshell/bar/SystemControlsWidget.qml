@@ -125,7 +125,7 @@ Item {
                     onClicked: root.brightnessClicked()
                     onWheel: (wheel) => {
                         var step = 0.05
-                        var v = Math.max(0.05, Math.min(1, BrightnessService.value + (wheel.angleDelta.y > 0 ? step : -step)))
+                        var v = Math.max(0.01, Math.min(1, BrightnessService.value + (wheel.angleDelta.y > 0 ? step : -step)))
                         BrightnessService.setValue(v)
                         AppState.showOsd("brightness", v)
                     }

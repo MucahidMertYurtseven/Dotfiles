@@ -23,13 +23,15 @@ Item {
 
     readonly property bool hasExternal: externalAvailable
 
+    // Algısal eğri: kaydırıcı %1 iken ham değer ~1/30720 olur (çok daha kısık)
+    readonly property real gamma: 1.8
+    property int maxRaw: 30720
+
     function setValue(v) {
         value = Math.max(0.01, Math.min(1, v))
-        var pct = Math.round(value * 100)
-        var cmd = deviceName !== "Parlaklık" && devices.length > 1
-            ? ["brightnessctl", "s", pct + "%"]
-            : ["brightnessctl", "s", pct + "%"]
-        setProc.command = cmd
+        // Ham değere gamma ile çevir; 0 yerine en az 1 bırak (ekran kapanmasın)
+        var raw = Math.max(1, Math.round(Math.pow(value, gamma) * maxRaw))
+        setProc.command = ["brightnessctl", "s", String(raw)]
         setProc.running = true
     }
 
@@ -81,9 +83,14 @@ Item {
         stdout: SplitParser {
             onRead: function(line) {
                 var parts = line.split(",")
-                if (parts.length >= 4) {
-                    var pct = parseInt(parts[3]) || 0
-                    value = Math.min(pct / 100.0, 1.0)
+                if (parts.length >= 5) {
+                    var cur = parseInt(parts[2]) || 0
+                    var max = parseInt(parts[4]) || 0
+                    if (max > 0) {
+                        maxRaw = max
+                        var frac = Math.max(0, Math.min(1, cur / max))
+                        value = Math.pow(frac, 1.0 / gamma)
+                    }
                     if (parts[0]) deviceName = parts[0].replace(/_/g, " ")
                 }
             }
