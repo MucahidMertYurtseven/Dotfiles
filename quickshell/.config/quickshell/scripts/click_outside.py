@@ -26,9 +26,6 @@ RECT = "/tmp/qs_popup_rect"
 ISLAND_RECT = "/tmp/qs_island_rect"
 RECT_FILES = [RECT, ISLAND_RECT]
 LOG = "/tmp/clickwatch.log"
-# Touchpad tap-to-click ile popup kapatma (belirsiz/yanlış kapatma riski).
-# False: sadece fiziksel touchpad click'i kapatır. True: kısa dokunma da kapatır.
-TOUCHPAD_TAP_CLOSE = False
 BTN = {0x110, 0x111, 0x112, 0x14A}  # left, right, middle, BTN_TOUCH
 EV_KEY = 1
 EV_ABS = 3
@@ -287,14 +284,8 @@ def main():
                                 sx, sy, sw, sh = screen_rect()
                                 dx = (st["x"] - st["touch_x"]) / max(1, st["rx"][1] - st["rx"][0]) * max(1, sw)
                                 dy = (st["y"] - st["touch_y"]) / max(1, st["ry"][1] - st["ry"][0]) * max(1, sh)
-                                if (dx * dx + dy * dy) ** 0.5 > 5:
+                                if (dx * dx + dy * dy) ** 0.5 > 25:
                                     st["touch_moved"] = True
-                    continue
-
-                if typ == 2:  # EV_REL
-                    st = dev_state.get(fd)
-                    if st is not None and st.get("touch_start") and code in (6, 8):
-                        st["touch_moved"] = True
                     continue
 
                 if typ != EV_KEY:
@@ -331,9 +322,6 @@ def main():
                         if pos is None:
                             continue
                         margin = 6
-                    elif not TOUCHPAD_TAP_CLOSE:
-                        # Touchpad dokunması popup kapatmaz; sadece gerçek click.
-                        continue
                     else:
                         # Touchpad: tap-to-click ayrımı.
                         # 350 ms'den kısa ve <14 px hareket = tap (click gibi).
@@ -347,7 +335,7 @@ def main():
                             dur = time.time() - (st.get("touch_start") or 0)
                             moved = st.get("touch_moved", True)
                             st["touch_start"] = 0.0
-                            if dur <= 0 or dur > 0.3 or moved:
+                            if dur <= 0 or dur > 0.5 or moved:
                                 continue
                             pos = cursor_pos()
                             margin = 6
