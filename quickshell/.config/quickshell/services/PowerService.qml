@@ -28,6 +28,7 @@ Item {
     property bool chargeLimitSupported: true
     property int chargeThreshold: 80
     property bool chargeThresholdKnown: false
+    property string chargeLimitError: ""
 
     // Pil, eşiğe ulaşıp şarj kesildi mi? (ikon ve UI bunu kullanır)
     readonly property bool chargeLimitReached: {
@@ -65,14 +66,21 @@ Item {
         Quickshell.execDetached(["systemctl", "suspend"])
     }
 
+    // Şarj sınırını aç/kapat. sysfs'e doğrudan yazar; dosyalar udev ile
+    // kullanıcı grubuna yazılabilir yapılır (install_battery_limit.sh).
     function setChargeLimit(on) {
-        chargeLimitEnabled = !!on
-        chargeSet.command = [
-            "busctl", "--system", "call",
-            "org.freedesktop.UPower", root._batteryPath(),
-            "org.freedesktop.UPower.Device",
-            "EnableChargeThreshold", "b", on ? "true" : "false"
-        ]
+        on = !!on
+        var bat = "/sys/class/power_supply/BAT0"
+        var mark = "/var/lib/battery-charge-limit/off"
+        var end = on ? "80" : "100"
+        var start = on ? "75" : "95"
+        // Önce bitiş, sonra başlangıç eşiği (EC doğrulaması için)
+        var cmd = "echo " + end + " > " + bat + "/charge_control_end_threshold"
+                + " && echo " + start + " > " + bat + "/charge_control_start_threshold"
+                + (on ? " && rm -f " + mark : " && : > " + mark)
+        chargeLimitError = ""
+        chargeLimitEnabled = on
+        chargeSet.command = ["sh", "-c", cmd]
         chargeSet.running = true
     }
 
@@ -119,29 +127,6 @@ Item {
         onExited: root.setSleepMinutes(root.sleepMinutes)
     }
 
-    // Şarj sınırı durumunu oku
-    Process {
-        id: chargeCheck
-        command: [
-            "busctl", "--system", "get-property",
-            "org.freedesktop.UPower", root._batteryPath(),
-            "org.freedesktop.UPower.Device", "ChargeThresholdEnabled"
-        ]
-        running: true
-        stdout: SplitParser {
-            onRead: function(line) {
-                var t = String(line)
-                if (t.indexOf("true") >= 0) {
-                    root.chargeLimitEnabled = true
-                    root.chargeLimitSupported = true
-                } else if (t.indexOf("false") >= 0) {
-                    root.chargeLimitEnabled = false
-                    root.chargeLimitSupported = true
-                }
-            }
-        }
-    }
-
     // Şarj kesme eşiğini sysfs'ten oku (ThinkPad: BAT0)
     Process {
         id: thresholdRead
@@ -153,6 +138,7 @@ Item {
                 if (!isNaN(n) && n > 0 && n <= 100) {
                     root.chargeThreshold = n
                     root.chargeThresholdKnown = true
+                    root.chargeLimitEnabled = n < 100
                 }
             }
         }
@@ -194,6 +180,18 @@ Item {
         id: chargeSet
         command: []
         running: false
-        onExited: { chargeCheck.running = true }
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode !== 0) {
+                root.chargeLimitError = "Şarj sınırı değiştirilemedi. Kurulum: scripts/install_battery_limit.sh (sudo ile)"
+            }
+            thresholdRead.running = true
+        }
+    }
+
+    Timer {
+        interval: 6000
+        running: root.chargeLimitError.length > 0
+        repeat: false
+        onTriggered: root.chargeLimitError = ""
     }
 }

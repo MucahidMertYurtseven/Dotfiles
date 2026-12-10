@@ -93,7 +93,7 @@ Item {
             opacity: 0.6
         }
 
-        // Şarj sınırı / konservasyon
+        // Şarj sınırı / konservasyon (aç/kapat)
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
@@ -103,17 +103,23 @@ Item {
                 iconSize: 14
                 iconColor: PowerService.chargeLimitReached
                     ? (theme ? theme.green : "#78c293")
-                    : (theme ? theme.textMuted : "#7fa8bc")
+                    : (PowerService.chargeLimitEnabled
+                        ? (theme ? theme.active : "#a6cadd")
+                        : (theme ? theme.textMuted : "#7fa8bc"))
             }
             Text {
                 Layout.fillWidth: true
-                text: "Şarj sınırı (%" + PowerService.chargeThreshold + ")"
+                text: PowerService.chargeLimitEnabled
+                    ? "Şarj sınırı (%" + PowerService.chargeThreshold + ")"
+                    : "Şarj sınırı kapalı"
                 color: theme ? theme.text : "#c2c5c6"
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "Inter"
             }
             Text {
-                text: PowerService.chargeLimitReached ? "kesildi" : "aktif"
+                text: !PowerService.chargeLimitEnabled
+                    ? "kapalı"
+                    : (PowerService.chargeLimitReached ? "kesildi" : "açık")
                 color: PowerService.chargeLimitReached
                     ? (theme ? theme.green : "#78c293")
                     : (theme ? theme.textMuted : "#7fa8bc")
@@ -121,18 +127,44 @@ Item {
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "Inter"
             }
+
+            // Aç/kapa anahtarı
+            Rectangle {
+                width: 38; height: 22; radius: 11
+                color: PowerService.chargeLimitEnabled
+                    ? (theme ? theme.active : "#a6cadd")
+                    : (theme ? theme.empty : "#336279")
+                Behavior on color { ColorAnimation { duration: 120 } }
+                Rectangle {
+                    x: PowerService.chargeLimitEnabled ? parent.width - width - 2 : 2
+                    y: 2
+                    width: 18; height: 18; radius: 9
+                    color: "#ffffff"
+                    Behavior on x { NumberAnimation { duration: 120 } }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: PowerService.toggleChargeLimit()
+                }
+            }
         }
 
-        // Pil koruması açıklaması (bilimsel: yüksek SoC yaşlanmayı hızlandırır)
+        // Açıklama / hata (yüksek SoC yaşlanmayı hızlandırır)
         Text {
             Layout.fillWidth: true
-            text: "Pil ömrü için şarj %" + PowerService.chargeThreshold
-                + "'te kesiliyor (yüksek doluluk yaşlanmayı hızlandırır)."
-            color: theme ? theme.textMuted : "#7fa8bc"
+            text: PowerService.chargeLimitError.length > 0
+                ? PowerService.chargeLimitError
+                : ("Pil ömrü için şarj %" + PowerService.chargeThreshold
+                    + "'te kesiliyor (yüksek doluluk yaşlanmayı hızlandırır).")
+            color: PowerService.chargeLimitError.length > 0
+                ? (theme ? theme.warn : "#d09caa")
+                : (theme ? theme.textMuted : "#7fa8bc")
             font.pixelSize: 8
             font.family: theme ? theme.fontFamily : "Inter"
             wrapMode: Text.WordWrap
-            visible: PowerService.chargeThreshold < 100
+            visible: PowerService.chargeLimitError.length > 0
+                || (PowerService.chargeLimitEnabled && PowerService.chargeThreshold < 100)
         }
 
         // Güç modu seçici başlık
