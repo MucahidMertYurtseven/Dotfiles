@@ -30,6 +30,21 @@ Item {
     readonly property color _bright: theme ? theme.textBright : "#ffffff"
     readonly property color _muted: theme ? theme.textMuted : "#9a9a9a"
 
+    readonly property real forecastMin: {
+        var f = WeatherService.forecast || []
+        if (f.length === 0) return 0
+        var m = 999
+        for (var i = 0; i < f.length; i++) m = Math.min(m, Number(f[i].min))
+        return m
+    }
+    readonly property real forecastMax: {
+        var f = WeatherService.forecast || []
+        if (f.length === 0) return 1
+        var m = -999
+        for (var i = 0; i < f.length; i++) m = Math.max(m, Number(f[i].max))
+        return m
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.margins: 16
@@ -263,17 +278,23 @@ Item {
                             }
 
                             Rectangle {
+                                id: rangeTrack
                                 Layout.fillWidth: true
-                                height: 3
-                                radius: 1.5
-                                color: Qt.rgba(1, 1, 1, 0.08)
+                                height: 4
+                                radius: 2
+                                color: Qt.rgba(1, 1, 1, 0.10)
 
+                                // Günün min–max aralığı; tüm 3 güne göre ölçekli.
                                 Rectangle {
-                                    anchors.left: parent.left
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: parent.width * 0.6
-                                    height: 3
-                                    radius: 1.5
+                                    readonly property real span: Math.max(1, root.forecastMax - root.forecastMin)
+                                    readonly property real lo: (Number(modelData.min) - root.forecastMin) / span
+                                    readonly property real hi: (Number(modelData.max) - root.forecastMin) / span
+
+                                    x: Math.max(0, Math.min(rangeTrack.width, rangeTrack.width * lo))
+                                    width: Math.max(4, Math.min(rangeTrack.width - x,
+                                        rangeTrack.width * Math.max(0.04, hi - lo)))
+                                    height: parent.height
+                                    radius: parent.radius
                                     color: root.theme ? root.theme.active : "#ffffff"
                                 }
                             }

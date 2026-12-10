@@ -216,16 +216,19 @@ def outside_popup(rects, x, y, margin=0):
 
 
 def close_popup(name="", screen=""):
+    # qs süreci başlatmak yerine dosyaya yaz: quickshell anında okur.
+    try:
+        with open("/tmp/qs_close_request", "w", encoding="utf-8") as f:
+            f.write("%s %s %d\n" % (name or "", screen or "", time.time_ns()))
+        return
+    except Exception:
+        pass
     try:
         if name:
             cmd = ["qs", "ipc", "call", "shell", "closeIf", name, screen]
         else:
             cmd = ["qs", "ipc", "call", "shell", "close"]
-        subprocess.Popen(
-            cmd,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+        subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 

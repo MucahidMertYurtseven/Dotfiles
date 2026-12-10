@@ -93,6 +93,22 @@ ShellRoot {
         property int revision: 0
     }
 
+    // click_outside.py hızlı kapatma isteği yazar (qs süreci başlatmadan)
+    property string _lastCloseNonce: ""
+    FileView {
+        path: "/tmp/qs_close_request"
+        preload: false
+        watchChanges: true
+        onFileChanged: reload()
+        onTextChanged: {
+            var parts = String(text() || "").trim().split(/\s+/)
+            if (parts.length < 3) return
+            if (parts[2] === root._lastCloseNonce) return
+            root._lastCloseNonce = parts[2]
+            root.closeIfPopup(parts[0], parts[1])
+        }
+    }
+
     // Tema JSON dosyasını izle — generate_theme.py --live bu dosyayı yazar
     // inotifywait ile event-driven izleme: dosya değişince anında (≤10ms) tetiklenir,
     // polling yok, CPU yükü sıfır.
@@ -178,6 +194,12 @@ ShellRoot {
     }
 
     // Aktif popup'ı kapat (AppState üzerinden)
+    function closeIfPopup(name, screen) {
+        if (AppState.activePopup === name
+            && (!screen || AppState.popupScreen === screen))
+            root.closeActivePopup()
+    }
+
     function closeActivePopup() {
         if (AppState.activePopup !== "")
             console.log("POPUP_CLOSE", AppState.activePopup)
@@ -220,9 +242,7 @@ ShellRoot {
         function toggleWallpaper(): void { root.openPopup("wallpaper") }
         function close(): void { root.closeActivePopup() }
         function closeIf(name: string, screen: string): void {
-            if (AppState.activePopup === name
-                && (screen === "" || AppState.popupScreen === screen))
-                root.closeActivePopup()
+            root.closeIfPopup(name, screen)
         }
         function popup(name: string): void { root.openPopup(name) }
         function popupOn(name: string, screen: string): void { root.openPopup(name, screen) }
