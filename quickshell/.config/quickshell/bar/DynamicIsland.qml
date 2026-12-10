@@ -377,18 +377,17 @@ Item {
                 root.clockClicked()
         }
         onWheel: (wheel) => {
-            // Touchpad yüksek frekanslı küçük delta üretir; biriktirip
-            // eşik + cooldown ile tek adım döndür (hızlı dönmeyi engeller).
-            root._wheelAccum += wheel.angleDelta.y
-            if (Math.abs(root._wheelAccum) < 70)
+            var dy = wheel.angleDelta.y
+            if (dy === 0)
                 return
             var now = Date.now()
-            if (now - root._wheelLast < 300)
+            // Touchpad yüksek frekanslı küçük deltalar gönderir; 320 ms
+            // cooldown ile tek adım. Yön her olayda korunur: yukarı +1,
+            // aşağı -1 (saat yönü / tersi farklı sıra).
+            if (now - root._wheelLast < 320)
                 return
-            var up = root._wheelAccum > 0
-            root._wheelAccum = 0
             root._wheelLast = now
-            root.face = (root.face + (up ? 1 : 2)) % 3
+            root.face = (root.face + (dy > 0 ? 1 : -1) + 3) % 3
         }
     }
 

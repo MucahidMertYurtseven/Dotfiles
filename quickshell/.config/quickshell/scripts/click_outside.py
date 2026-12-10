@@ -103,7 +103,7 @@ def abs_range(fd, code):
 
 def log(msg):
     try:
-        if os.path.getsize(LOG) > 1_000_000:
+        if os.path.exists(LOG) and os.path.getsize(LOG) > 1_000_000:
             open(LOG, "w").close()
         with open(LOG, "a", encoding="utf-8") as f:
             f.write("%.3f %s\n" % (time.time(), msg))
@@ -111,10 +111,15 @@ def log(msg):
         pass
 
 
-def open_devices():
-    devices = []
-    dev_state.clear()
+devices = []
+paths = {}
+
+
+def scan_devices():
+    """Var olan fd'leri kapatmadan yalnızca yeni cihazları ekle."""
     for path in glob.glob("/dev/input/event*"):
+        if path in paths:
+            continue
         try:
             fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
         except (PermissionError, FileNotFoundError):
@@ -126,9 +131,26 @@ def open_devices():
         except Exception:
             dev_name = os.path.basename(path)
         dev_state[fd] = {"x": None, "y": None, "rx": rx, "ry": ry,
-                         "direct": is_direct(fd), "name": dev_name}
+                         "direct": is_direct(fd), "name": dev_name,
+                         "touch_start": 0.0, "touch_x": None, "touch_y": None,
+                         "touch_moved": False}
+        paths[path] = fd
         devices.append(fd)
-    return devices
+
+
+def drop_device(fd):
+    try:
+        devices.remove(fd)
+    except ValueError:
+        pass
+    for path, f in list(paths.items()):
+        if f == fd:
+            del paths[path]
+    dev_state.pop(fd, None)
+    try:
+        os.close(fd)
+    except OSError:
+        pass
 
 
 def cursor_pos():
@@ -210,18 +232,13 @@ def close_popup(name="", screen=""):
 
 def main():
     setup_env()
-    devices = open_devices()
+    scan_devices()
     last = 0.0
     last_scan = 0.0
     while True:
-        # Yeni/geri bağlanan fare, klavye ve dokunmatikleri periyodik yakala.
+        # Yeni cihazları periyodik ekle; mevcut fd'leri kapatma (event kaybı olmasın).
         if time.time() - last_scan > 1.0:
-            for fd in devices:
-                try:
-                    os.close(fd)
-                except OSError:
-                    pass
-            devices = open_devices()
+            scan_devices()
             last_scan = time.time()
             if not devices:
                 time.sleep(1)
@@ -233,12 +250,9 @@ def main():
         try:
             readable, _, _ = select.select(devices, [], [], 0.05)
         except (OSError, ValueError):
-            for fd in devices:
-                try:
-                    os.close(fd)
-                except OSError:
-                    pass
-            devices = open_devices()
+            for fd in list(devices):
+                drop_device(fd)
+            scan_devices()
             last_scan = time.time()
             if not devices:
                 time.sleep(1)
@@ -248,12 +262,7 @@ def main():
             try:
                 data = os.read(fd, 24 * 64)
             except OSError:
-                try:
-                    devices.remove(fd)
-                    os.close(fd)
-                    dev_state.pop(fd, None)
-                except (ValueError, OSError):
-                    pass
+                drop_device(fd)
                 continue
 
             for off in range(0, len(data) - 23, 24):
@@ -267,6 +276,13 @@ def main():
                             st["x"] = value
                         elif code in (ABS_Y, ABS_MT_Y):
                             st["y"] = value
+                        if st.get("touch_start") and st["x"] is not None and st["y"] is not None:
+                            if st["touch_x"] is not None and st["rx"] and st["ry"]:
+                                sx, sy, sw, sh = screen_rect()
+                                dx = (st["x"] - st["touch_x"]) / max(1, st["rx"][1] - st["rx"][0]) * max(1, sw)
+                                dy = (st["y"] - st["touch_y"]) / max(1, st["ry"][1] - st["ry"][0]) * max(1, sh)
+                                if (dx * dx + dy * dy) ** 0.5 > 14:
+                                    st["touch_moved"] = True
                     continue
 
                 if typ != EV_KEY:
@@ -279,30 +295,49 @@ def main():
                         close_popup(name, screen)
                     continue
 
-                if code not in BTN or value != 1:
+                if code not in BTN:
+                    continue
+                # BTN_TOUCH release (0) de gerekli; diğer butonlarda sadece basış.
+                if value != 1 and not (code == 0x14A and value == 0):
                     continue
 
                 st = dev_state.get(fd)
 
-                now = time.time()
-                if now - last < 0.12:
-                    continue
-                last = now
                 if not rects:
                     continue
 
                 if code == 0x14A:
-                    # Touchpad de BTN_TOUCH üretir; mutlak koordinat yalnızca
-                    # gerçek dokunmatik ekran (INPUT_PROP_DIRECT) için geçerli.
                     st = dev_state.get(fd)
-                    if not st or not st.get("direct"):
+                    if not st:
                         continue
-                    pos = touch_pos(fd)
-                    # Koordinat çözülemiyorsa dokunmayı yok say:
-                    # yanlışlıkla popup kapatmaktansa hiç kapatmamak daha iyi.
-                    if pos is None:
-                        continue
-                    margin = 6
+
+                    if st.get("direct"):
+                        # Gerçek dokunmatik ekran: basış anında mutlak koordinat
+                        if value != 1:
+                            continue
+                        pos = touch_pos(fd)
+                        if pos is None:
+                            continue
+                        margin = 6
+                    else:
+                        # Touchpad: tap-to-click ayrımı.
+                        # 350 ms'den kısa ve <14 px hareket = tap (click gibi).
+                        if value == 1:
+                            st["touch_start"] = time.time()
+                            st["touch_x"] = st["x"]
+                            st["touch_y"] = st["y"]
+                            st["touch_moved"] = False
+                            continue
+                        elif value == 0:
+                            dur = time.time() - (st.get("touch_start") or 0)
+                            moved = st.get("touch_moved", True)
+                            st["touch_start"] = 0.0
+                            if dur <= 0 or dur > 0.35 or moved:
+                                continue
+                            pos = cursor_pos()
+                            margin = 6
+                        else:
+                            continue
                 else:
                     pos = cursor_pos()
                     margin = 0
