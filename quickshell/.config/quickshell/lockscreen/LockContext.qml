@@ -15,10 +15,15 @@ Scope {
 	onCurrentTextChanged: showFailure = false
 
 	function tryUnlock() {
-		if (currentText === "") return
-
+		// Aynı anda iki PAM oturumu (şifre + parmak izi) başlatma.
+		if (root.unlockInProgress) return
 		root.unlockInProgress = true
-		pam.start()
+		if (currentText === "") {
+			root.showFailure = false
+			fpPam.start()
+		} else {
+			pam.start()
+		}
 	}
 
 	PamContext {
@@ -49,6 +54,32 @@ Scope {
 		onError: (error, message) => {
 			root.currentText = ""
 			root.failMessage = message || "PAM hatası: " + error
+			root.showFailure = true
+			root.unlockInProgress = false
+			root.failed()
+		}
+	}
+
+	PamContext {
+		id: fpPam
+		configDirectory: "pam"
+		config: "fingerprint.conf"
+
+		onCompleted: result => {
+			if (result == PamResult.Success) {
+				root.unlocked()
+			} else {
+				root.currentText = ""
+				root.failMessage = "Parmak izi tanınmadı"
+				root.showFailure = true
+				root.failed()
+			}
+			root.unlockInProgress = false
+		}
+
+		onError: (error, message) => {
+			root.currentText = ""
+			root.failMessage = message || "Parmak izi hatası: " + error
 			root.showFailure = true
 			root.unlockInProgress = false
 			root.failed()
