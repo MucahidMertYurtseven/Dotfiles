@@ -1,0 +1,14 @@
+[Unit]
+Description=qs-core background service (Hyprland/Quickshell)
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/qs-core
+Restart=on-failure
+RestartSec=1
+Environment=RUST_LOG=info
+
+[Install]
+WantedBy=graphical-session.target

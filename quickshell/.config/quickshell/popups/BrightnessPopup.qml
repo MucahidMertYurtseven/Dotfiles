@@ -17,6 +17,8 @@ Item {
 
     anchors.fill: parent
 
+    onVisibleChanged: if (visible) BrightnessService.detectExternal()
+
     Rectangle {
         anchors.fill: parent
         color: theme ? theme.bgPopupBlur : "#b2102935"

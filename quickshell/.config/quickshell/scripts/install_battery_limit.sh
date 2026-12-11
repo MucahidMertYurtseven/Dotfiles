@@ -60,6 +60,25 @@ else
     echo 80 > "$BAT/charge_control_end_threshold"
 fi
 
+
+# udev RUN bazen sysfs chmod'u uygulayamıyor; boot'ta root ile garanti et.
+PERMS_UNIT="/etc/systemd/system/battery-charge-perms.service"
+cat > "$PERMS_UNIT" <<EOF
+[Unit]
+Description=Battery charge threshold permissions
+After=systemd-udevd.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'chgrp $TARGET_GROUP /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold; chmod 0664 /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold'
+
+[Install]
+WantedBy=multi-user.target
+EOF
+chmod 0644 "$PERMS_UNIT"
+systemctl daemon-reload
+systemctl enable --now battery-charge-perms.service >/dev/null 2>&1 || true
+
 # Bu oturumda da yazılabilir olsun
 chgrp "$TARGET_GROUP" "$BAT/charge_control_end_threshold" "$BAT/charge_control_start_threshold"
 chmod 0664 "$BAT/charge_control_end_threshold" "$BAT/charge_control_start_threshold"

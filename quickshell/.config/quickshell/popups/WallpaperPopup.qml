@@ -3,6 +3,7 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.components
 import Qt5Compat.GraphicalEffects
 
 Item {
@@ -287,17 +288,16 @@ Item {
     function applyWallpaper(path, thumbPath) {
         if (!path) return;
         AppState.activePopup = "";
-        var thumb = (thumbPath && thumbPath !== "") ? thumbPath : path;
-        var safeThumb = thumb.replace(/'/g, "'\\''");
-        var safePath  = path.replace(/'/g, "'\\''");
+        var safePath = path.replace(/'/g, "'\\''");
+        core.send("theme_generate", { image: path, auto: true, live: true });
         Quickshell.execDetached(["bash", "-c",
-            "python3 '" + Quickshell.shellDir + "/scripts/generate_theme.py'" +
-            " --image '" + safePath + "' --auto --live 2>/dev/null & " +
             "awww img --transition-type fade --transition-duration 1.5 '" + safePath + "' >/dev/null 2>&1 & " +
             "cp '" + safePath + "' /tmp/qs_current_wallpaper.png 2>/dev/null & " +
             "wait"
         ]);
     }
+
+    CoreClient { id: core }
 
     onVisibleChanged: {
         if (visible) grid.forceActiveFocus();

@@ -1,17 +1,14 @@
 // ============================================================
-// TAKVİM SERVİSİ (Singleton) — yerel etkinlikler ve hatırlatıcılar
-// Veri: ~/.local/share/quickshell/events.json
+// TAKVİM SERVİSİ (Singleton) — qs-core calendar
+// Etkinlik store'u Rust'ta; UI aynı eventsFor/add/remove API'sini kullanır.
 // ============================================================
 pragma Singleton
 import QtQuick
-import Quickshell
-import Quickshell.Io
+import qs.components
 
 Item {
     id: root
     visible: false
-
-    readonly property string _path: (Quickshell.env("HOME") || "/home/mert") + "/.local/share/quickshell/events.json"
 
     property var events: []
 
@@ -44,7 +41,6 @@ Item {
         return String((h + 1) % 24).padStart(2, "0") + ":" + (m ? m[2] : "00")
     }
 
-    // Etkinlik seçilen güne denk geliyor mu? (tekrar kuralları dahil)
     function _occursOn(ev, d) {
         var base = _dateOfKey(ev.date)
         if (!base) return false
@@ -119,75 +115,16 @@ Item {
         _save()
     }
 
-    function _parse(raw) {
-        try {
-            var data = JSON.parse(String(raw || "[]"))
-            root.events = Array.isArray(data) ? data : []
-        } catch (e) {
-            root.events = []
-        }
-    }
-
     function _save() {
-        Quickshell.execDetached([
-            "python3",
-            Quickshell.shellDir + "/scripts/events_save.py",
-            JSON.stringify(root.events, null, 2)
-        ])
+        core.send("calendar_set", { events: root.events })
     }
 
-    FileView {
-        id: eventFile
-        path: root._path
-        preload: true
-        watchChanges: true
-        onFileChanged: reload()
-        onTextChanged: root._parse(text())
-        onLoadFailed: root.events = []
-    }
-
-    Timer {
-        interval: 30000
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            var now = new Date()
-            var nowMs = now.getTime()
-            var todayKey = _key(now)
-            var changed = false
-            var list = events.slice()
-            for (var i = 0; i < list.length; i++) {
-                var ev = list[i]
-                if (ev.alarm === false) continue
-                var rep = String(ev.repeat || "none")
-                if (rep === "none") {
-                    if (ev.reminded) continue
-                } else if (ev.lastReminded === todayKey) {
-                    continue
-                }
-                if (!_occursOn(ev, now)) continue
-                var tp = String(ev.allDay ? "09:00" : ev.time).split(":")
-                if (tp.length !== 2) continue
-                var d = new Date(now.getFullYear(), now.getMonth(), now.getDate(),
-                                parseInt(tp[0]) || 0, parseInt(tp[1]) || 0)
-                var lead = parseInt(ev.remindBefore) || 0
-                var notifyAt = d.getTime() - lead * 60000
-                if (nowMs >= notifyAt && nowMs - notifyAt < 3600000) {
-                    var body = (ev.allDay ? "Tüm gün" : ev.time)
-                        + (lead > 0 ? " · " + lead + " dk önce" : " · şimdi")
-                    Quickshell.execDetached(["notify-send", "-a", "Takvim", "-u", "normal", ev.title, body])
-                    list[i] = Object.assign({}, ev, {
-                        reminded: true,
-                        lastReminded: todayKey
-                    })
-                    changed = true
-                }
-            }
-            if (changed) {
-                events = list
-                _save()
-            }
+    CoreClient {
+        id: core
+        onMessage: function(topic, data) {
+            if (topic !== "calendar" || !data) return
+            if (data.events !== undefined)
+                root.events = data.events
         }
     }
 }

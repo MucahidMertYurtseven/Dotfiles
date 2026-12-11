@@ -109,7 +109,7 @@ ShellRoot {
         }
     }
 
-    // Tema JSON dosyasını izle — generate_theme.py --live bu dosyayı yazar
+    // Tema JSON dosyasını izle — qs-core theme modülü bu dosyayı yazar
     // inotifywait ile event-driven izleme: dosya değişince anında (≤10ms) tetiklenir,
     // polling yok, CPU yükü sıfır.
     property string _lastThemeJson: ""
@@ -120,7 +120,7 @@ ShellRoot {
         onTriggered: root._preloadedWallpaper = true
     }
 
-    // Tema JSON dosyasını izle — generate_theme.py --live bu dosyayı yazar.
+    // Tema JSON dosyasını izle — qs-core theme modülü bu dosyayı yazar.
     // FileView inotify'ı kendi içinde kullanır; ayrı bir süreç/process yok.
     FileView {
         id: themeFile

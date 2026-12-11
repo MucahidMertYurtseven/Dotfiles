@@ -3,13 +3,12 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import qs.services
+import qs.components
 
 Item {
     id: root
     property Item theme: null
     property bool open: false
-
-    readonly property string _script: Quickshell.shellDir + "/scripts/list_apps.py"
 
     property var _allApps: []
     property var _favorites: []
@@ -37,35 +36,21 @@ Item {
     Component.onCompleted: _loadApps()
 
     function _loadApps() {
-        listProc.running = true
-    }
-
-    Process {
-        id: listProc
-        command: ["python3", root._script]
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                try {
-                    var data = JSON.parse(line)
-                    root._allApps = data.apps || []
-                    root._favorites = data.favorites || []
-                    root._filter()
-                } catch(e) {}
-            }
-        }
-    }
-
-    Process {
-        id: favProc
-        command: []
-        running: false
-        onExited: { _loadApps() }
+        core.send("apps_refresh", {})
     }
 
     function _toggleFav(file) {
-        favProc.command = ["python3", root._script, "favorite", file]
-        favProc.running = true
+        core.send("apps_toggle_favorite", { file: file })
+    }
+
+    CoreClient {
+        id: core
+        onMessage: function(topic, data) {
+            if (topic !== "apps" || !data) return
+            root._allApps = data.apps || []
+            root._favorites = data.favorites || []
+            root._filter()
+        }
     }
 
     function _filter() {

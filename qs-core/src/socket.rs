@@ -1,0 +1,113 @@
+use crate::modules::apps;
+use crate::modules::calendar;
+use crate::modules::power;
+use crate::Core;
+use serde_json::Value;
+use std::path::PathBuf;
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{UnixListener, UnixStream};
+
+pub async fn serve(core: Core) -> Result<(), String> {
+    let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/1000".into());
+    let path = PathBuf::from(runtime).join("qs-core.sock");
+    let _ = std::fs::remove_file(&path);
+    let listener = UnixListener::bind(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    use std::os::unix::fs::PermissionsExt;
+    let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
+    eprintln!("qs-core listening on {}", path.display());
+
+    loop {
+        match listener.accept().await {
+            Ok((stream, _)) => {
+                let core = core.clone();
+                tokio::spawn(async move {
+                    if let Err(e) = handle_client(stream, core).await {
+                        eprintln!("client: {e}");
+                    }
+                });
+            }
+            Err(e) => eprintln!("accept: {e}"),
+        }
+    }
+}
+
+async fn handle_client(stream: UnixStream, core: Core) -> Result<(), String> {
+    let _guard = core.hub.connect_client();
+    let (rd, mut wr) = stream.into_split();
+
+    for msg in core.hub.snapshot().await {
+        wr.write_all(msg.as_bytes())
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+
+    let mut rx = core.hub.subscribe();
+    let mut lines = BufReader::new(rd).lines();
+
+    loop {
+        tokio::select! {
+            line = lines.next_line() => {
+                match line {
+                    Ok(Some(line)) => {
+                        let line = line.trim();
+                        if line.is_empty() { continue; }
+                        match serde_json::from_str::<Value>(line) {
+                            Ok(v) => handle_command(&core, &v).await,
+                            Err(e) => eprintln!("ipc parse: {e}"),
+                        }
+                    }
+                    Ok(None) => break,
+                    Err(e) => { eprintln!("ipc read: {e}"); break; }
+                }
+            }
+            msg = rx.recv() => {
+                match msg {
+                    Ok(msg) => {
+                        if wr.write_all(msg.as_bytes()).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn handle_command(core: &Core, msg: &Value) {
+    let cmd = msg.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
+    let args = msg.get("args").cloned().unwrap_or_else(|| serde_json::json!({}));
+
+    match cmd {
+        "brightness_set" => {
+            let value = args.get("value").and_then(|v| v.as_f64()).unwrap_or(0.5);
+            let external = args
+                .get("external")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            if external {
+                core.brightness.external_set(value).await;
+            }
+            let _ = core.brightness.set_value(value).await;
+        }
+        "brightness_step" => {
+            let delta = args.get("delta").and_then(|v| v.as_f64()).unwrap_or(0.0);
+            let _ = core.brightness.step(delta).await;
+        }
+        "brightness_refresh" => core.brightness.refresh().await,
+        "brightness_external_detect" => core.brightness.external_detect().await,
+        "power_profile_set" => power::handle(&core.power, cmd, &args).await,
+        "charge_limit_set" => power::handle(&core.power, cmd, &args).await,
+        "idle_set" => power::handle(&core.power, cmd, &args).await,
+        "suspend" => power::handle(&core.power, cmd, &args).await,
+        "power_refresh" => power::handle(&core.power, cmd, &args).await,
+        "apps_refresh" => apps::handle(&core.apps, cmd, &args).await,
+        "apps_toggle_favorite" => apps::handle(&core.apps, cmd, &args).await,
+        "calendar_set" => calendar::handle(&core.calendar, cmd, &args).await,
+        "calendar_refresh" => calendar::handle(&core.calendar, cmd, &args).await,
+        "theme_generate" => core.theme.generate(&args).await,
+        _ => eprintln!("unknown command: {cmd}"),
+    }
+}
