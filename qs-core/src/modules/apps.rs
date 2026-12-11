@@ -31,6 +31,7 @@ pub struct Apps {
     pub favorites_path: PathBuf,
     pub index: Arc<RwLock<AppIndex>>,
     pub watched_dirs: Arc<RwLock<Vec<PathBuf>>>,
+    icons: Arc<std::sync::RwLock<HashMap<String, String>>>,
     reloading: Arc<std::sync::atomic::AtomicBool>,
 }
 
@@ -42,6 +43,7 @@ impl Apps {
             home,
             index: Arc::new(RwLock::new(AppIndex::default())),
             watched_dirs: Arc::new(RwLock::new(Vec::new())),
+            icons: Arc::new(std::sync::RwLock::new(HashMap::new())),
             reloading: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }
     }
@@ -58,7 +60,21 @@ impl Apps {
         }
         let home = self.home.clone();
         let fav_path = self.favorites_path.clone();
-        let index = tokio::task::spawn_blocking(move || scan(&home, &fav_path))
+        // İkon indeksi pahalı; yalnızca ilk taramada üret, sonra RAM'den kullan.
+        let icons = {
+            let cached = self.icons.read().unwrap().clone();
+            if !cached.is_empty() {
+                cached
+            } else {
+                let h = home.clone();
+                let built = tokio::task::spawn_blocking(move || build_icon_index(&h))
+                    .await
+                    .unwrap_or_default();
+                *self.icons.write().unwrap() = built.clone();
+                built
+            }
+        };
+        let index = tokio::task::spawn_blocking(move || scan(&home, &fav_path, &icons))
             .await
             .unwrap_or_default();
         *self.index.write().await = index.clone();
@@ -132,7 +148,7 @@ impl Apps {
         let me = self.clone();
         tokio::spawn(async move {
             while rx.recv().await.is_some() {
-                tokio::time::sleep(Duration::from_millis(1000)).await;
+                tokio::time::sleep(Duration::from_millis(1500)).await;
                 while rx.try_recv().is_ok() {}
                 me.reload().await;
             }
@@ -156,7 +172,7 @@ fn application_dirs(home: &Path) -> Vec<PathBuf> {
     out
 }
 
-fn scan(home: &Path, favorites_path: &Path) -> AppIndex {
+fn scan(home: &Path, favorites_path: &Path, icons: &HashMap<String, String>) -> AppIndex {
     let mut files: HashMap<String, PathBuf> = HashMap::new();
     for dir in application_dirs(home) {
         let Ok(entries) = fs::read_dir(&dir) else {
@@ -172,10 +188,9 @@ fn scan(home: &Path, favorites_path: &Path) -> AppIndex {
         }
     }
 
-    let icons = build_icon_index(home);
     let mut apps = Vec::new();
     for (file, path) in files {
-        match parse_desktop(&path, &file, &icons) {
+        match parse_desktop(&path, &file, icons) {
             Some(app) => apps.push(app),
             None => {}
         }

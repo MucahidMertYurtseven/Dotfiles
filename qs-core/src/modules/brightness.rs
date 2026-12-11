@@ -3,9 +3,10 @@ use notify::Watcher;
 use serde_json::json;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::RwLock;
+use tokio::sync::{Mutex, RwLock};
 
 #[derive(Clone)]
 pub struct Brightness {
@@ -16,6 +17,10 @@ pub struct Brightness {
     pub raw: Arc<RwLock<u32>>,
     pub external_available: Arc<RwLock<bool>>,
     pub external_value: Arc<RwLock<f64>>,
+    pub external_tool: bool,
+    external_target: Arc<RwLock<Option<f64>>>,
+    external_running: Arc<AtomicBool>,
+    ddc_lock: Arc<Mutex<()>>,
 }
 
 impl Brightness {
@@ -47,6 +52,16 @@ impl Brightness {
             raw: Arc::new(RwLock::new(raw)),
             external_available: Arc::new(RwLock::new(false)),
             external_value: Arc::new(RwLock::new(0.0)),
+            external_tool: std::process::Command::new("ddcutil")
+                .arg("--version")
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false),
+            external_target: Arc::new(RwLock::new(None)),
+            external_running: Arc::new(AtomicBool::new(false)),
+            ddc_lock: Arc::new(Mutex::new(())),
         }
     }
 
@@ -73,6 +88,7 @@ impl Brightness {
             "max": self.max,
             "device": self.device,
             "externalAvailable": ext,
+            "externalToolAvailable": self.external_tool,
             "externalValue": ext_v,
             "externalName": "Harici Monitör",
             "supported": self.max > 0
@@ -140,25 +156,51 @@ impl Brightness {
     }
 
     pub async fn external_detect(&self) {
-        let detect = tokio::process::Command::new("ddcutil")
-            .args(["detect", "--brief"])
-            .output()
-            .await;
-        let available = detect.map(|o| o.status.success()).unwrap_or(false);
-        *self.external_available.write().await = available;
+        // I2C meşgulken ddcutil geçici hata verebilir; iki kısa deneme yap
+        // ve başarısız deneme yüzünden "ddcutil gerekli" durumuna düşme.
+        let _guard = self.ddc_lock.lock().await;
+        let mut available = false;
+        for _ in 0..2 {
+            let out = tokio::process::Command::new("ddcutil")
+                .args(["detect", "--brief"])
+                .output()
+                .await;
+            if let Ok(out) = out {
+                if out.status.success()
+                    && String::from_utf8_lossy(&out.stdout).contains("Display")
+                {
+                    available = true;
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(90)).await;
+        }
+        let mut current = self.external_available.write().await;
         if available {
-            if let Ok(out) = tokio::process::Command::new("sh")
-                .args(["-c", "ddcutil getvcp 10 --brief 2>/dev/null | tail -1"])
+            *current = true;
+        } else if self.external_tool {
+            // Araç var ama monitör görünmüyor: önceki true durumu koru.
+            // (Yeni bağlanan monitör bir sonraki detect'te bulunur.)
+        }
+        let still_available = *current;
+        drop(current);
+
+        if still_available {
+            if let Ok(out) = tokio::process::Command::new("ddcutil")
+                .args(["getvcp", "10", "--brief"])
                 .output()
                 .await
             {
-                let text = String::from_utf8_lossy(&out.stdout);
-                let nums: Vec<&str> = text.split_whitespace().collect();
-                if nums.len() >= 2 {
-                    let cur = nums[nums.len() - 2].parse::<f64>().unwrap_or(0.0);
-                    let max = nums[nums.len() - 1].parse::<f64>().unwrap_or(100.0);
-                    if max > 0.0 {
-                        *self.external_value.write().await = (cur / max).clamp(0.0, 1.0);
+                if out.status.success() {
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    let nums: Vec<&str> = text.split_whitespace().collect();
+                    if nums.len() >= 2 {
+                        let cur = nums[nums.len() - 2].parse::<f64>().unwrap_or(0.0);
+                        let max = nums[nums.len() - 1].parse::<f64>().unwrap_or(100.0);
+                        if max > 0.0 {
+                            *self.external_value.write().await =
+                                (cur / max).clamp(0.0, 1.0);
+                        }
                     }
                 }
             }
@@ -166,20 +208,64 @@ impl Brightness {
         self.publish().await;
     }
 
-    pub async fn external_set(&self, value: f64) {
+    pub async fn external_set(self: &Arc<Self>, value: f64) {
         let v = value.clamp(0.01, 1.0);
-        let pct = (v * 100.0).round() as u32;
-        let ok = tokio::process::Command::new("ddcutil")
-            .args(["setvcp", "10", &pct.to_string()])
-            .status()
-            .await
-            .map(|s| s.success())
-            .unwrap_or(false);
-        if ok {
-            *self.external_available.write().await = true;
-            *self.external_value.write().await = v;
-        }
+        *self.external_value.write().await = v;
+        *self.external_target.write().await = Some(v);
         self.publish().await;
+        self.start_external_worker();
+    }
+
+    fn start_external_worker(self: &Arc<Self>) {
+        if self.external_running.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let me = self.clone();
+        tokio::spawn(async move {
+            let mut attempts = 0u8;
+            loop {
+                let target = me.external_target.write().await.take();
+                let Some(mut v) = target else { break };
+                // Slider'dan gelen ardışık değerleri birleştir: kısa bekleme
+                // sırasında yeni değer gelirse yalnızca son değer uygulanır.
+                tokio::time::sleep(Duration::from_millis(60)).await;
+                if let Some(newer) = me.external_target.write().await.take() {
+                    v = newer;
+                }
+                let pct = (v * 100.0).round() as u32;
+                let _guard = me.ddc_lock.lock().await;
+                let ok = tokio::process::Command::new("ddcutil")
+                    .args(["setvcp", "10", &pct.to_string()])
+                    .status()
+                    .await
+                    .map(|s| s.success())
+                    .unwrap_or(false);
+                drop(_guard);
+                if ok {
+                    *me.external_available.write().await = true;
+                    *me.external_value.write().await = v;
+                    attempts = 0;
+                    me.publish().await;
+                    continue;
+                }
+
+                // Aynı anda gelen yeni hedef varsa onu uygula; yoksa kısa
+                // bir retry yap. Hata kullanıcıya "yok" olarak yansımaz.
+                attempts = attempts.saturating_add(1);
+                if attempts <= 2 {
+                    tokio::time::sleep(Duration::from_millis(80)).await;
+                    if me.external_target.read().await.is_none() {
+                        *me.external_target.write().await = Some(v);
+                    }
+                } else {
+                    attempts = 0;
+                }
+            }
+            me.external_running.store(false, Ordering::SeqCst);
+            if me.external_target.read().await.is_some() {
+                me.start_external_worker();
+            }
+        });
     }
 
     fn spawn_watcher(self: &Arc<Self>) {

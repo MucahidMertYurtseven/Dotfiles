@@ -164,7 +164,9 @@ Item {
         Text {
             Layout.fillWidth: true
             visible: !BrightnessService.externalAvailable
-            text: "Harici monitör için ddcutil gerekli"
+            text: BrightnessService.externalToolAvailable
+                ? "Harici monitör algılanamadı"
+                : "Harici monitör için ddcutil gerekli"
             color: theme ? theme.warn : "#d09caa"
             font.pixelSize: 9
             font.family: theme ? theme.fontFamily : "Inter"

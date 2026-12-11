@@ -16,6 +16,7 @@ Item {
 
     property real externalValue: 0
     property bool externalAvailable: false
+    property bool externalToolAvailable: true
     property string externalName: "Harici Monitör"
 
     readonly property bool hasExternal: externalAvailable
@@ -31,14 +32,14 @@ Item {
     function setExternal(v) {
         var n = _clamp(v)
         externalValue = n
-        core.send("brightness_set", { value: n, external: true })
+        core.send("brightness_external_set", { value: n })
     }
 
     function setBoth(v) {
         var n = _clamp(v)
         value = n
         externalValue = n
-        core.send("brightness_set", { value: n, external: externalAvailable })
+        core.send("brightness_set", { value: n, external: externalAvailable, both: true })
     }
 
     function step(delta) {
@@ -64,6 +65,7 @@ Item {
             if (data.devices !== undefined) root.devices = data.devices
             if (data.externalValue !== undefined) root.externalValue = data.externalValue
             if (data.externalAvailable !== undefined) root.externalAvailable = data.externalAvailable
+            if (data.externalToolAvailable !== undefined) root.externalToolAvailable = data.externalToolAvailable
             if (data.externalName !== undefined) root.externalName = data.externalName
         }
     }

@@ -94,10 +94,17 @@ async fn handle_command(core: &Core, msg: &Value) {
                 .get("external")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+            let both = args.get("both").and_then(|v| v.as_bool()).unwrap_or(false);
             if external {
                 core.brightness.external_set(value).await;
             }
-            let _ = core.brightness.set_value(value).await;
+            if !external || both {
+                let _ = core.brightness.set_value(value).await;
+            }
+        }
+        "brightness_external_set" => {
+            let value = args.get("value").and_then(|v| v.as_f64()).unwrap_or(0.5);
+            core.brightness.external_set(value).await;
         }
         "brightness_step" => {
             let delta = args.get("delta").and_then(|v| v.as_f64()).unwrap_or(0.0);
