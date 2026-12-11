@@ -30,6 +30,7 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("wl-paste --type image --watch cliphist store &")
 
     -- Mouse aktifken touchpadi devre disi birak (dongle takili ama mouse kapaliyken touchpad calissin)
+    -- Sürekli 2 sn döngüsü kaldırıldı; udev kuralı (99-touchpad-mouse.rules)
+    -- fare takılınca/çıkınca tetikler. Başlangıçta bir kez senkronize et.
     hl.exec_cmd("bash -c '~/.config/hypr/scripts/toggle-touchpad.sh'")
-    hl.exec_cmd("bash -c 'while sleep 2; do ~/.config/hypr/scripts/toggle-touchpad.sh; done &'")
 end)

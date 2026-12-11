@@ -113,6 +113,8 @@ Item {
     Process {
         id: setProc
         command: []
+        // Yazma biter bitmez gerçek değeri oku (polling'i bekleme)
+        onExited: getProc.running = true
     }
 
     // Harici monitör var mı?
@@ -165,9 +167,9 @@ Item {
         onTriggered: if (root.externalAvailable) externalGet.running = true
     }
 
-    // 500ms'de bir laptop değerini güncelle
+    // 2 sn'de bir laptop değerini güncelle (yazma sonrası anında okunur)
     Timer {
-        interval: 500
+        interval: 2000
         running: true
         repeat: true
         onTriggered: refresh()

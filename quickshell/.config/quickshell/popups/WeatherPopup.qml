@@ -14,25 +14,7 @@ Item {
     property bool islandMode: false
 
     implicitWidth: popupItem.width
-    implicitHeight: popupItem.height
-
-    function updateSize() {
-        if (popupItem) {
-            root.implicitWidth = popupItem.width
-            root.implicitHeight = popupItem.height
-        }
-    }
-
-    Timer {
-        interval: 100
-        running: true
-        repeat: true
-        onTriggered: {
-            if (popupItem.width !== root.implicitWidth || popupItem.height !== root.implicitHeight) {
-                root.updateSize()
-            }
-        }
-    }
+    implicitHeight: popupItem.implicitHeight
 
     Rectangle {
         id: popupItem

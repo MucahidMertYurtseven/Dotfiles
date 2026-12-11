@@ -239,7 +239,7 @@ Item {
     }
 
     // ---------------- Eski API uyumluluğu ----------------
-    // control-center gibi eski bileşenler kırılmasın diye
+    // Eski API uyumluluğu
     readonly property var networks: wifiNetworks
     function scan() { rescanWifi() }
     function toggle() { toggleWifi() }

@@ -36,4 +36,4 @@ if [[ -f "$WALL" && ("$WALL" != "$LAST_WALL" || ! -f "$OUT") ]]; then
   fi
   echo "$WALL" > "/tmp/lock_current_bg"
 fi
-exec quickshell -p /home/mert/.config/quickshell/lockscreen/shell.qml
+exec quickshell -p "$HOME/.config/quickshell/lockscreen/shell.qml"

@@ -284,9 +284,7 @@ ShellRoot {
             case "brightness": return 320
             case "battery": return 320
             case "power": return 320
-            case "media": return 620
             case "island-media": return 520
-            case "weather": return 620
             case "launcher": return 420
             case "wallpaper": return (scr ? scr.width : Screen.width) * 0.60
             default: return 1
@@ -304,9 +302,7 @@ ShellRoot {
             case "brightness": return 300
             case "battery": return 390
             case "power": return 225
-            case "media": return 340
             case "island-media": return 300
-            case "weather": return 650
             case "launcher": return 460
             case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
             default: return 1
@@ -643,13 +639,11 @@ ShellRoot {
             property string _type: AppState.activePopup
             property real _pw: root.popupWidth(_type, modelData) || 1
             property real _ph: root.popupHeight(_type, modelData) || 1
-            property real _extraW: (_type === "weather" && AppState.citySearchOpen) ? 335 : 0
             readonly property bool _inIsland: _type === "calendar"
                 || _type === "island-media" || _type === "launcher"
                 || _type === "island-weather"
             property real _left: {
-                if (_type === "weather") return 15
-                if (_type === "" || _type === "calendar" || _type === "media" || _type === "launcher" || _type === "wallpaper")
+                if (_type === "" || _type === "calendar" || _type === "launcher" || _type === "wallpaper")
                     return Math.max(0, Math.floor((modelData.width - _pw) / 2))
                 return Math.max(0, modelData.width - _pw - 15)
             }
@@ -663,7 +657,7 @@ ShellRoot {
                 return null
             }
             readonly property int _barReserved: (_hyprMon && _hyprMon.activeWorkspace && _hyprMon.activeWorkspace.hasFullscreen) ? 0 : 46
-            visible: !_inIsland && (AppState.activePopup !== "" || AppState.citySearchOpen) && _isPopupScreen
+            visible: !_inIsland && AppState.activePopup !== "" && _isPopupScreen
 
             function _publishRect() {
                 var ax = popupWindow._backingWindow ? popupWindow._backingWindow.x : 0
@@ -696,7 +690,7 @@ ShellRoot {
             }
             anchors.top: true; anchors.left: true
             margins.top: _top; margins.left: _left
-            implicitWidth: _pw + _extraW
+            implicitWidth: _pw
             implicitHeight: _ph
             exclusiveZone: 0
             color: "transparent"
@@ -863,25 +857,6 @@ ShellRoot {
                     }
                 }
                 Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: MediaPopup {
-                        visible: AppState.activePopup === "media" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    id: weatherLoader
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: WeatherPopup {
-                        visible: AppState.activePopup === "weather" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
-                        open: true
-                    }
-                }
-                Loader {
                     id: wallpaperLoader
                     anchors.fill: parent
                     active: root._preloadedWallpaper || AppState.activePopup === "wallpaper"
@@ -896,37 +871,13 @@ ShellRoot {
                 // ESC tuşu ile popup kapat
                 Keys.onPressed: (event) => {
                     if (event.key === Qt.Key_Escape) {
-                        if (AppState.citySearchOpen) AppState.citySearchOpen = false
-                        else root.closeActivePopup()
+                        root.closeActivePopup()
                         event.accepted = true
                     }
                 }
                 Keys.priority: Keys.BeforeItem
             }
 
-            Item {
-                id: citySearchContainer
-                visible: AppState.citySearchOpen && AppState.popupScreen === modelData.name
-                width: 320
-                height: (AppState.activePopup === "weather" && weatherLoader.item) ? weatherLoader.item.implicitHeight : popupItem.height
-                anchors.top: parent.top
-                x: popupItem.width + 15
-                opacity: visible ? 1 : 0
-                scale: visible ? 1 : 0.88
-                transformOrigin: Item.Top
-                Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
-                Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutQuart } }
-
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: CitySearchPopup {
-                        visible: AppState.citySearchOpen && AppState.popupScreen === modelData.name
-                        theme: solidTheme
-                        open: AppState.citySearchOpen
-                    }
-                }
-            }
         }
     }
 

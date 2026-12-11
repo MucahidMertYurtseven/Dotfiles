@@ -25,6 +25,8 @@ Item {
     }
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _lockCmd: (Quickshell.env("HOME") || "/home/mert")
+        + "/.config/quickshell/lockscreen/lock.sh"
 
     ColumnLayout {
         anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; margins: theme?.popupPad ?? 12 }
@@ -61,7 +63,7 @@ Item {
         // Güç eylemleri
         Repeater {
             model: [
-                { icon: "system-lock-screen-symbolic.svg", label: "Kilit", cmd: "/home/mert/.config/quickshell/lockscreen/lock.sh" },
+                { icon: "system-lock-screen-symbolic.svg", label: "Kilit", cmd: root._lockCmd },
                 { icon: "system-suspend-symbolic.svg", label: "Uyku", cmd: "systemctl suspend" },
                 { icon: "system-reboot-symbolic.svg", label: "Yeniden Başlat", cmd: "systemctl reboot" },
                 { icon: "system-shutdown-symbolic.svg", label: "Kapat", cmd: "systemctl poweroff" }

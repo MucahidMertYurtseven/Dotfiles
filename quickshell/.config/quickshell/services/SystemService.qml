@@ -46,12 +46,6 @@ Item {
         }
     }
 
-    // 2sn'de bir CPU güncelle
-    Timer {
-        interval: 2000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: _cpuProc.running = true
-    }
-
     property var _ramBuf: ""
 
     // RAM kullanımı (/proc/meminfo)
@@ -76,10 +70,14 @@ Item {
         }
     }
 
-    // 2sn'de bir RAM güncelle
+    // 2 sn'de bir CPU + RAM birlikte güncelle (tek timer)
     Timer {
+        id: sysStatsTimer
         interval: 2000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: _ramProc.running = true
+        onTriggered: {
+            _cpuProc.running = true
+            _ramProc.running = true
+        }
     }
 
     // Sıcaklık (/sys/class/thermal)
