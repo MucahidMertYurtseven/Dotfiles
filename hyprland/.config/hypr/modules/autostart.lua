@@ -17,9 +17,6 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("systemctl --user start qs-core")
     hl.exec_cmd("bash -c 'for i in $(seq 1 40); do [ -S \"$XDG_RUNTIME_DIR/qs-core.sock\" ] && break; sleep 0.1; done; cp ~/.config/quickshell/bar/Theme.qml.next ~/.config/quickshell/bar/Theme.qml 2>/dev/null; QT_QPA_PLATFORMTHEME= quickshell'")
 
-    -- Popup dışına tıklamayı dinleyen küçük yardımcı (gerçek tıklamayı yutmaz)
-    hl.exec_cmd("systemctl --user stop quickshell-clickwatch 2>/dev/null; systemd-run --user --unit=quickshell-clickwatch --collect --service-type=simple --property=Restart=on-failure /usr/bin/python3 \"$HOME/.config/quickshell/scripts/click_outside.py\" >/dev/null 2>&1")
-
     -- USB bellekleri otomatik bagla (udiskie kuruluysa)
     hl.exec_cmd("bash -c 'command -v udiskie >/dev/null && (pgrep -x udiskie >/dev/null || udiskie --automount --notify >/dev/null 2>&1 &)'")
 
@@ -27,8 +24,4 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("wl-paste --type text --watch cliphist store &")
     hl.exec_cmd("wl-paste --type image --watch cliphist store &")
 
-    -- Mouse aktifken touchpadi devre disi birak (dongle takili ama mouse kapaliyken touchpad calissin)
-    -- Sürekli 2 sn döngüsü kaldırıldı; udev kuralı (99-touchpad-mouse.rules)
-    -- fare takılınca/çıkınca tetikler. Başlangıçta bir kez senkronize et.
-    hl.exec_cmd("bash -c '~/.config/hypr/scripts/toggle-touchpad.sh'")
 end)

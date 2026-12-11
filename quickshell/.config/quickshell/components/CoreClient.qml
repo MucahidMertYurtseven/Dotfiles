@@ -43,12 +43,14 @@ Item {
 
         onConnectionStateChanged: {
             root.ready = connected
-            if (!connected)
-                retryTimer.restart()
         }
 
         onError: function(error) {
             root.ready = false
+            // Bazı QLocalSocket hatalarında connected bayrağı true kalıyor;
+            // temiz bir yeniden bağlanma için sıfırla.
+            if (sock.connected)
+                sock.connected = false
             retryTimer.restart()
         }
     }
@@ -56,7 +58,8 @@ Item {
     Timer {
         id: retryTimer
         interval: 1000
-        repeat: false
+        repeat: true
+        running: !sock.connected
         onTriggered: {
             if (!sock.connected)
                 sock.connected = true

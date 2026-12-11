@@ -103,7 +103,9 @@ impl Apps {
             let mut watcher = match notify::recommended_watcher(
                 move |res: Result<notify::Event, _>| {
                     if res.is_ok() {
-                        let _ = etx.send(());
+                        if res.is_ok() {
+                    let _ = etx.send(());
+                }
                     }
                 },
             ) {
@@ -281,6 +283,13 @@ fn build_icon_index(home: &Path) -> HashMap<String, String> {
         if let Ok(themes) = fs::read_dir(&root) {
             for theme in themes.flatten() {
                 if !theme.path().is_dir() {
+                    continue;
+                }
+                let tname = theme
+                    .file_name()
+                    .to_string_lossy()
+                    .to_lowercase();
+                if !(tname.contains("papirus") || tname == "hicolor") {
                     continue;
                 }
                 for sub in subdirs {

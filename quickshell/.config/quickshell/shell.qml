@@ -93,19 +93,12 @@ ShellRoot {
         property int revision: 0
     }
 
-    // click_outside.py hızlı kapatma isteği yazar (qs süreci başlatmadan)
-    property string _lastCloseNonce: ""
-    FileView {
-        path: "/tmp/qs_close_request"
-        preload: false
-        watchChanges: true
-        onFileChanged: reload()
-        onTextChanged: {
-            var parts = String(text() || "").trim().split(/\s+/)
-            if (parts.length < 3) return
-            if (parts[2] === root._lastCloseNonce) return
-            root._lastCloseNonce = parts[2]
-            root.closeIfPopup(parts[0], parts[1])
+    // qs-core input modülünden gelen dış tıklama/ESC kapatma olayı
+    CoreClient {
+        id: coreClient
+        onMessage: function(topic, data) {
+            if (topic !== "popup" || !data || data.action !== "close") return
+            root.closeIfPopup(String(data.type || ""), String(data.screen || ""))
         }
     }
 
@@ -594,17 +587,21 @@ ShellRoot {
             function _publishIslandRect() {
                 if (AppState.popupScreen !== modelData.name) return
                 if (!island.expanded) {
-                    Quickshell.execDetached(["sh", "-c", "rm -f /tmp/qs_island_rect"])
+                    coreClient.send("rect_clear", { kind: "island" })
                     return
                 }
                 var ax = (modelData.x || 0) + margins.left + island.x
                 var ay = (modelData.y || 0) + 46 + margins.top + island.y
-                Quickshell.execDetached(["sh", "-c",
-                    "printf '%s %s %s %s %s %s\\n' " + Math.round(ax) + " " + Math.round(ay) + " "
-                    + Math.round(island.width) + " " + Math.round(island.height) + " "
-                    + AppState.activePopup + " " + modelData.name + " "
-                    + AppState.popupOpenedAt
-                    + " > /tmp/qs_island_rect"])
+                coreClient.send("rect_update", {
+                    kind: "island",
+                    type: AppState.activePopup,
+                    screen: modelData.name,
+                    x: Math.round(ax),
+                    y: Math.round(ay),
+                    w: Math.round(island.width),
+                    h: Math.round(island.height),
+                    opened_at: AppState.popupOpenedAt
+                })
             }
 
             Connections {
@@ -666,15 +663,20 @@ ShellRoot {
                     ax = (modelData.x || 0) + _left
                     ay = (modelData.y || 0) + _top + _barReserved
                 }
-                Quickshell.execDetached(["sh", "-c",
-                    "printf '%s %s %s %s %s %s\\n' " + Math.round(ax) + " " + Math.round(ay) + " "
-                    + Math.round(_pw) + " " + Math.round(_ph)
-                    + " " + popupWindow._type + " " + modelData.name + " "
-                    + AppState.popupOpenedAt + " > /tmp/qs_popup_rect"])
+                coreClient.send("rect_update", {
+                    kind: "popup",
+                    type: popupWindow._type,
+                    screen: modelData.name,
+                    x: Math.round(ax),
+                    y: Math.round(ay),
+                    w: Math.round(_pw),
+                    h: Math.round(_ph),
+                    opened_at: AppState.popupOpenedAt
+                })
             }
 
             function _clearRect() {
-                Quickshell.execDetached(["sh", "-c", "rm -f /tmp/qs_popup_rect"])
+                coreClient.send("rect_clear", { kind: "popup" })
             }
 
             onVisibleChanged: {

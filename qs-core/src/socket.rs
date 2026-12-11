@@ -1,5 +1,6 @@
 use crate::modules::apps;
 use crate::modules::calendar;
+use crate::modules::geometry;
 use crate::modules::power;
 use crate::Core;
 use serde_json::Value;
@@ -107,6 +108,7 @@ async fn handle_command(core: &Core, msg: &Value) {
         "apps_toggle_favorite" => apps::handle(&core.apps, cmd, &args).await,
         "calendar_set" => calendar::handle(&core.calendar, cmd, &args).await,
         "calendar_refresh" => calendar::handle(&core.calendar, cmd, &args).await,
+        "rect_update" | "rect_clear" => geometry::handle(&core.geometry, cmd, &args).await,
         "theme_generate" => core.theme.generate(&args).await,
         _ => eprintln!("unknown command: {cmd}"),
     }
