@@ -81,10 +81,4 @@ Item {
         }
     }
 
-    MouseArea {
-        anchors.fill: parent
-        enabled: root.cityChangeEnabled
-        cursorShape: root.cityChangeEnabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: WeatherService.changeCity()
-    }
 }

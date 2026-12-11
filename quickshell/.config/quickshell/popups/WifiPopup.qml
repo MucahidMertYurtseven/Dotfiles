@@ -33,13 +33,7 @@ Item {
         if (!NetworkService.connectedSsid) return
         _qrError = ""
         _qrOpen = true
-        qrProc.command = [
-            "/bin/sh",
-            Quickshell.shellDir + "/scripts/wifi_qr.sh",
-            NetworkService.connectedSsid,
-            "/tmp/qs_wifi_qr.png"
-        ]
-        qrProc.running = true
+        core.send("wifi_qr", { ssid: NetworkService.connectedSsid })
     }
 
     function _closeQr() {
@@ -100,11 +94,16 @@ Item {
         onTriggered: NetworkService.setWifiScanning(false)
     }
 
-    Process {
-        id: qrProc
-        command: []
-        running: false
-        onExited: root._qrNonce++
+    CoreClient {
+        id: core
+        onMessage: function(topic, data) {
+            if (topic !== "wifi_qr" || !data) return
+            if (data.ok) {
+                root._qrNonce++
+            } else {
+                root._qrError = String(data.error || "QR üretilemedi")
+            }
+        }
     }
 
     // Popup arkaplanı

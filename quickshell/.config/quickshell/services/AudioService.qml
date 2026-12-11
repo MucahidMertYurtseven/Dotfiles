@@ -5,6 +5,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell.Services.Pipewire
+import qs.components
 
 Item {
     id: root
@@ -26,6 +27,10 @@ Item {
     property bool micMuted: defaultInput?.audio?.muted ?? false
     property string micName: defaultInput?.description
         ?? defaultInput?.name ?? "Mikrofon"
+
+    // ThinkPad F1 LED'i ALSA Master mute'unu izler; PipeWire değişimini
+    // ALSA'ya yansıt (qs-core üzerinden, shell/process yok).
+    onMutedChanged: if (coreAudio.ready) coreAudio.send("alsa_mute_sync", { muted: root.muted })
 
     function _label(n) {
         if (!n) return ""
@@ -146,4 +151,6 @@ Item {
     PwObjectTracker { objects: root.outputDevices }
     PwObjectTracker { objects: root.inputDevices }
     PwObjectTracker { objects: root.appStreams }
+
+    CoreClient { id: coreAudio }
 }

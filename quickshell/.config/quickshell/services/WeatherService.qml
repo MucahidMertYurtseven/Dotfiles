@@ -159,10 +159,6 @@ Item {
         onExited: root.fetchWeather()
     }
 
-    function changeCity() {
-        AppState.citySearchOpen = !AppState.citySearchOpen
-    }
-
     Process {
         id: saveCityProc
         running: false

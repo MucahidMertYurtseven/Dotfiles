@@ -1,16 +1,22 @@
 use crate::modules::apps;
+use crate::modules::audio;
 use crate::modules::calendar;
 use crate::modules::geometry;
 use crate::modules::power;
+use crate::modules::wifi;
 use crate::Core;
 use serde_json::Value;
 use std::path::PathBuf;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 
-pub async fn serve(core: Core) -> Result<(), String> {
+pub fn socket_path() -> PathBuf {
     let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/1000".into());
-    let path = PathBuf::from(runtime).join("qs-core.sock");
+    PathBuf::from(runtime).join("qs-core.sock")
+}
+
+pub async fn serve(core: Core) -> Result<(), String> {
+    let path = socket_path();
     let _ = std::fs::remove_file(&path);
     let listener = UnixListener::bind(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     use std::os::unix::fs::PermissionsExt;
@@ -110,6 +116,9 @@ async fn handle_command(core: &Core, msg: &Value) {
         "calendar_refresh" => calendar::handle(&core.calendar, cmd, &args).await,
         "rect_update" | "rect_clear" => geometry::handle(&core.geometry, cmd, &args).await,
         "theme_generate" => core.theme.generate(&args).await,
+        "wifi_qr" => wifi::handle(&core.hub, &args).await,
+        "audio_mute_toggle" => audio::toggle_mute(&core.hub).await,
+        "alsa_mute_sync" => audio::sync_from_args(&args, &core.hub).await,
         _ => eprintln!("unknown command: {cmd}"),
     }
 }

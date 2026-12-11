@@ -26,8 +26,56 @@ pub struct Core {
     pub geometry: geometry::Geometry,
 }
 
+async fn run_ctl(args: &[String]) -> Result<(), String> {
+    use tokio::io::AsyncWriteExt;
+    let cmd = args.first().ok_or("ctl komutu gerekli")?;
+    let mut json_args = serde_json::json!({});
+    match cmd.as_str() {
+        "brightness_step" => {
+            let raw = args
+                .get(1)
+                .and_then(|s| s.parse::<f64>().ok())
+                .unwrap_or(5.0);
+            let delta = if raw.abs() > 1.0 { raw / 100.0 } else { raw };
+            json_args = serde_json::json!({"delta": delta});
+        }
+        "brightness_set" => {
+            let raw = args
+                .get(1)
+                .and_then(|s| s.parse::<f64>().ok())
+                .ok_or("brightness_set değeri gerekli")?;
+            let value = if raw.abs() > 1.0 { raw / 100.0 } else { raw };
+            json_args = serde_json::json!({"value": value});
+        }
+        "brightness_external_detect" | "audio_mute_toggle" | "power_refresh" => {}
+        _ => return Err(format!("bilinmeyen ctl komutu: {cmd}")),
+    }
+    let line = serde_json::json!({"cmd": cmd, "args": json_args}).to_string() + "\n";
+    let mut stream = tokio::net::UnixStream::connect(socket::socket_path())
+        .await
+        .map_err(|e| e.to_string())?;
+    stream
+        .write_all(line.as_bytes())
+        .await
+        .map_err(|e| e.to_string())?;
+    let _ = stream.flush().await;
+    // Sunucu bağlantıda önce snapshot gönderiyor; komutun okunması için
+    // kısa bir pencere bırak (yine milisaniyeler mertebesinde).
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    Ok(())
+}
+
 #[tokio::main]
 async fn main() {
+    let argv: Vec<String> = std::env::args().collect();
+    if argv.get(1).map(|s| s == "ctl").unwrap_or(false) {
+        if let Err(e) = run_ctl(&argv[2..]).await {
+            eprintln!("qs-core ctl: {e}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| "/home/mert".into()));
     let hub = Hub::new();
 
@@ -54,6 +102,7 @@ async fn main() {
     };
 
     tokio::spawn(modules::sysmon::run(hub.clone()));
+    tokio::spawn(async move { modules::audio::init(&hub).await });
     tokio::spawn(async move { brightness.start().await });
     tokio::spawn(async move { power.start().await });
     tokio::spawn(async move { apps.start().await });

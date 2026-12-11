@@ -15,7 +15,6 @@ QtObject {
     property string lastClosedPopup: ""      // dış tıklamayla kapanan popup
     property double lastClosedAt: 0          // kapanma zamanı (ms)
     property double popupOpenedAt: 0         // açılma zamanı (ms)
-    property bool citySearchOpen: false      // şehir arama menüsü açık mı
 
     // OSD durumu
     property string osdType: ""      // "volume" | "brightness" | "layout"

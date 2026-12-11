@@ -6,3 +6,5 @@ pub mod sysmon;
 pub mod theme;
 pub mod geometry;
 pub mod input;
+pub mod audio;
+pub mod wifi;

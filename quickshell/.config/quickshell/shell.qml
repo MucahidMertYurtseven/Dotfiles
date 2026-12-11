@@ -201,7 +201,6 @@ ShellRoot {
             AppState.lastClosedAt = Date.now()
         }
         AppState.activePopup = ""
-        AppState.citySearchOpen = false
     }
 
     // Popup aç/kapat — aynı isme tekrar tıklanırsa kapat.
