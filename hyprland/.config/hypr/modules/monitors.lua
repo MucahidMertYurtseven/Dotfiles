@@ -2,18 +2,19 @@
 ---- MONITORS ----
 ------------------
 ---
+-- ThinkPad E14 Gen 7: 14" 1920x1200 16:10 panel
 hl.monitor({
     output   = "HDMI-A-1",
-    mode     = "1920x1080@100",
-    position = "0x0",
+    mode     = "preferred",
+    position = "1920x0",
     scale    = "1.0",
 })
 
 hl.monitor({
     output   = "eDP-1",
-    mode     = "1920x1080",
-    position = "1920x0",
-    scale    = "1.0",
+    mode     = "1920x1200@60",
+    position = "0x0",
+    scale    = "1.25",
 })
 
 

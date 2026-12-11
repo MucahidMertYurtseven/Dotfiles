@@ -7,8 +7,8 @@ hl.on("hyprland.start", function ()
 
 
 
-    -- DBus env'ini quickshell'den once guncelle ki MPRIS calissin
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS")
+    -- DBus/portal ve uygulamalar aynı Wayland/VA-API ortamını görsün
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS ELECTRON_OZONE_PLATFORM_HINT QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME GDK_BACKEND LIBVA_DRIVER_NAME MOZ_ENABLE_WAYLAND")
 
     -- Polkit ajani: noctalia kaldirildiginda GUI yetki pencereleri (paket kurma vb.) icin sart
     hl.exec_cmd("bash -c 'pgrep -f polkit-gnome-authentication-agent-1 >/dev/null || /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &'")

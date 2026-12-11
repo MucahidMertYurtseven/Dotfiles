@@ -2,10 +2,23 @@
 ----  MISC  ----
 ----------------
 
+-- Uygulamalar Wayland'i ve Intel Arc VA-API'yi mümkün olduğunca yerel kullansın.
+-- (UWSM env dosyasına dokunmadan, Hyprland'in başlattığı süreçlere uygulanır.)
+hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
+hl.env("GDK_BACKEND", "wayland,x11")
+hl.env("LIBVA_DRIVER_NAME", "iHD")
+hl.env("MOZ_ENABLE_WAYLAND", "1")
+
 hl.config({
     misc = {
         force_default_wallpaper = 0,    -- Set to 0 or 1 to disable the anime mascot wallpapers
         disable_hyprland_logo   =  true, -- If true disables the random hyprland logo / anime girl background. :(
         animate_manual_resizes = false, -- true: resize sırasında her frame GPU yükü, kapatıldı
+    },
+    -- Hyprland 0.57.2'de VFR anahtarı debug.vfr (varsayılan zaten true).
+    debug = {
+        vfr = true,
     },
 })
