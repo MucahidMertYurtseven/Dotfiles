@@ -24,6 +24,8 @@ Item {
     property int chargeThreshold: 80
     property bool chargeThresholdKnown: false
     property string chargeLimitError: ""
+    property bool onBatteryPower: false
+    property bool autoBatterySaver: true
 
     readonly property bool chargeLimitReached: {
         if (!battery || !battery.ready) return false
@@ -61,6 +63,11 @@ Item {
         core.send("power_refresh", {})
     }
 
+    function setAutoBatterySaver(on) {
+        autoBatterySaver = !!on
+        core.send("auto_battery_set", { enabled: !!on })
+    }
+
     CoreClient {
         id: core
         onMessage: function(topic, data) {
@@ -78,6 +85,8 @@ Item {
                 root.chargeThresholdKnown = data.chargeThresholdKnown
             if (data.sleepMinutes !== undefined)
                 root.sleepMinutes = data.sleepMinutes
+            if (data.onBattery !== undefined) root.onBatteryPower = data.onBattery
+            if (data.autoBatterySaver !== undefined) root.autoBatterySaver = data.autoBatterySaver
             root.chargeLimitError = data.error !== undefined ? String(data.error) : ""
         }
     }

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use zbus::Connection;
@@ -25,7 +26,6 @@ pub struct Power {
     pub charge_end: PathBuf,
     pub charge_start: PathBuf,
     pub marker: PathBuf,
-    pub idle_conf: PathBuf,
     pub idle_minutes: PathBuf,
     pub battery: Arc<RwLock<Battery>>,
     pub mode: Arc<RwLock<String>>,
@@ -33,6 +33,9 @@ pub struct Power {
     pub threshold: Arc<RwLock<u32>>,
     pub sleep_minutes: Arc<RwLock<u32>>,
     pub last_error: Arc<RwLock<String>>,
+    pub on_battery: Arc<AtomicBool>,
+    pub auto_battery: Arc<AtomicBool>,
+    ac_profile: Arc<RwLock<String>>,
 }
 
 impl Power {
@@ -41,6 +44,10 @@ impl Power {
             .ok()
             .and_then(|s| s.trim().parse::<u32>().ok())
             .unwrap_or(10);
+        let auto_battery = fs::read_to_string(home.join(".cache/quickshell/auto_battery"))
+            .ok()
+            .map(|s| s.trim() != "0")
+            .unwrap_or(true);
         Self {
             hub,
             home: home.clone(),
@@ -52,7 +59,6 @@ impl Power {
                 "/sys/class/power_supply/BAT0/charge_control_start_threshold",
             ),
             marker: PathBuf::from("/var/lib/battery-charge-limit/off"),
-            idle_conf: home.join(".cache/quickshell/hypridle.conf"),
             idle_minutes: home.join(".cache/quickshell/idle_minutes"),
             battery: Arc::new(RwLock::new(Battery::default())),
             mode: Arc::new(RwLock::new("Balanced".into())),
@@ -60,6 +66,9 @@ impl Power {
             threshold: Arc::new(RwLock::new(80)),
             sleep_minutes: Arc::new(RwLock::new(sleep_minutes)),
             last_error: Arc::new(RwLock::new(String::new())),
+            on_battery: Arc::new(AtomicBool::new(false)),
+            auto_battery: Arc::new(AtomicBool::new(auto_battery)),
+            ac_profile: Arc::new(RwLock::new("Balanced".into())),
         }
     }
 
@@ -78,6 +87,11 @@ impl Power {
         let me = self.clone();
         tokio::spawn(async move {
             me.listen_ppd().await;
+        });
+
+        let me = self.clone();
+        tokio::spawn(async move {
+            me.listen_power_source().await;
         });
     }
 
@@ -109,6 +123,8 @@ impl Power {
                     "chargeLimitReached": reached,
                     "chargeThresholdKnown": threshold > 0,
                     "sleepMinutes": sleep,
+                    "onBattery": self.on_battery.load(Ordering::SeqCst),
+                    "autoBatterySaver": self.auto_battery.load(Ordering::SeqCst),
                     "error": error
                 }),
             )
@@ -139,6 +155,22 @@ impl Power {
             .get_property::<f64>("Percentage")
             .await
             .unwrap_or(0.0);
+        let root = zbus::Proxy::new(
+            &conn,
+            "org.freedesktop.UPower",
+            "/org/freedesktop/UPower",
+            "org.freedesktop.UPower",
+        )
+        .await
+        .ok();
+        if let Some(root) = root {
+            if let Ok(on) = root.get_property::<bool>("OnBattery").await {
+                let changed = self.on_battery.swap(on, Ordering::SeqCst) != on;
+                if changed {
+                    self.apply_power_source(on).await;
+                }
+            }
+        }
         let state = proxy.get_property::<u32>("State").await.unwrap_or(0);
         let health = proxy.get_property::<f64>("Capacity").await.unwrap_or(0.0);
         let time_to_empty = proxy.get_property::<i64>("TimeToEmpty").await.unwrap_or(0);
@@ -216,6 +248,77 @@ impl Power {
         }
     }
 
+    async fn listen_power_source(self: Arc<Self>) {
+        let Ok(conn) = Connection::system().await else { return };
+        let Ok(root) = zbus::Proxy::new(
+            &conn,
+            "org.freedesktop.UPower",
+            "/org/freedesktop/UPower",
+            "org.freedesktop.UPower",
+        )
+        .await
+        else { return };
+        let Ok(props) = zbus::Proxy::new(
+            &conn,
+            "org.freedesktop.UPower",
+            "/org/freedesktop/UPower",
+            "org.freedesktop.DBus.Properties",
+        )
+        .await
+        else { return };
+        let Ok(mut stream) = props.receive_signal("PropertiesChanged").await else { return };
+        if let Ok(on) = root.get_property::<bool>("OnBattery").await {
+            let changed = self.on_battery.swap(on, Ordering::SeqCst) != on;
+            if changed { self.apply_power_source(on).await; }
+        }
+        while let Some(_msg) = stream.next().await {
+            if let Ok(on) = root.get_property::<bool>("OnBattery").await {
+                let changed = self.on_battery.swap(on, Ordering::SeqCst) != on;
+                if changed { self.apply_power_source(on).await; }
+            }
+        }
+    }
+
+    async fn apply_power_source(&self, on_battery: bool) {
+        if !self.auto_battery.load(Ordering::SeqCst) {
+            self.publish().await;
+            return;
+        }
+        if on_battery {
+            let current = self.mode.read().await.clone();
+            if current != "Power Saver" {
+                *self.ac_profile.write().await = current;
+                let _ = self.set_profile("Power Saver").await;
+            }
+            write_epp("power");
+        } else {
+            let restore = self.ac_profile.read().await.clone();
+            let target = if restore == "Power Saver" { "Balanced" } else { restore.as_str() };
+            let _ = self.set_profile(target).await;
+            write_epp("balance_performance");
+        }
+        self.publish().await;
+    }
+
+    pub async fn set_auto_battery(&self, enabled: bool) {
+        self.auto_battery.store(enabled, Ordering::SeqCst);
+        let path = self.home.join(".cache/quickshell/auto_battery");
+        if let Some(d) = path.parent() { let _ = fs::create_dir_all(d); }
+        let _ = fs::write(path, if enabled { "1\n" } else { "0\n" });
+        if enabled {
+            self.apply_power_source(self.on_battery.load(Ordering::SeqCst)).await;
+        }
+        self.publish().await;
+    }
+
+    pub async fn sleep_minutes(&self) -> u32 {
+        *self.sleep_minutes.read().await
+    }
+
+    pub fn on_battery_flag(&self) -> Arc<AtomicBool> {
+        self.on_battery.clone()
+    }
+
     pub async fn set_profile(&self, m: &str) -> Result<(), String> {
         let arg = m.to_lowercase().replace(' ', "-");
         let conn = Connection::system().await.map_err(|e| e.to_string())?;
@@ -260,47 +363,9 @@ impl Power {
 
     pub async fn idle_set(&self, minutes: u32) -> Result<(), String> {
         let minutes = minutes.min(240);
-        let cache = self
-            .idle_conf
-            .parent()
-            .ok_or_else(|| "cache dizini yok".to_string())?;
+        let cache = self.idle_minutes.parent().ok_or("cache dizini yok")?;
         fs::create_dir_all(cache).map_err(|e| e.to_string())?;
-        let _ = fs::write(&self.idle_minutes, format!("{minutes}\n"));
-
-        let _ = tokio::process::Command::new("systemctl")
-            .args(["--user", "stop", "quickshell-idle"])
-            .status()
-            .await;
-
-        if minutes == 0 {
-            let _ = fs::remove_file(&self.idle_conf);
-        } else {
-            let lock = self.home.join(".config/quickshell/lockscreen/lock.sh");
-            let conf = format!(
-                "general {{\n    lock_cmd = pgrep -f \"lockscreen/shell.qml\" > /dev/null 2>&1 || {}\n    before_sleep_cmd = loginctl lock-session\n    after_sleep_cmd = true\n}}\n\nlistener {{\n    timeout = 300\n    on-timeout = loginctl lock-session\n}}\n\nlistener {{\n    timeout = {}\n    on-timeout = systemctl suspend\n}}\n",
-                lock.display(),
-                minutes * 60
-            );
-            fs::write(&self.idle_conf, conf).map_err(|e| e.to_string())?;
-            let runtime = std::env::var("XDG_RUNTIME_DIR").unwrap_or_else(|_| "/run/user/1000".into());
-            let sig = hypr_signature(&runtime).unwrap_or_default();
-            let wl = std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-1".into());
-            let _ = tokio::process::Command::new("systemd-run")
-                .args([
-                    "--user",
-                    "--unit=quickshell-idle",
-                    "--collect",
-                    "--service-type=simple",
-                    &format!("--setenv=HYPRLAND_INSTANCE_SIGNATURE={sig}"),
-                    &format!("--setenv=WAYLAND_DISPLAY={wl}"),
-                    &format!("--setenv=XDG_RUNTIME_DIR={runtime}"),
-                    "/usr/bin/hypridle",
-                    "-c",
-                    self.idle_conf.to_string_lossy().as_ref(),
-                ])
-                .status()
-                .await;
-        }
+        fs::write(&self.idle_minutes, format!("{minutes}\n")).map_err(|e| e.to_string())?;
         *self.sleep_minutes.write().await = minutes;
         self.publish().await;
         Ok(())
@@ -320,6 +385,18 @@ impl Power {
     }
 }
 
+fn write_epp(preference: &str) {
+    let Ok(cpus) = fs::read_dir("/sys/devices/system/cpu") else { return };
+    for cpu in cpus.flatten() {
+        let name = cpu.file_name().to_string_lossy().to_string();
+        if !name.starts_with("cpu") || name == "cpuidle" { continue; }
+        let path = cpu.path().join("cpufreq/energy_performance_preference");
+        if path.exists() {
+            let _ = fs::write(path, format!("{preference}\n"));
+        }
+    }
+}
+
 fn write_num(path: &Path, value: u32) -> Result<(), String> {
     fs::write(path, format!("{value}\n")).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -330,25 +407,6 @@ fn pretty_profile(p: &str) -> String {
         "power-saver" => "Power Saver".into(),
         _ => "Balanced".into(),
     }
-}
-
-fn hypr_signature(runtime: &str) -> Option<String> {
-    if let Ok(sig) = std::env::var("HYPRLAND_INSTANCE_SIGNATURE") {
-        if !sig.is_empty() {
-            return Some(sig);
-        }
-    }
-    let dir = Path::new(runtime).join("hypr");
-    let mut best: Option<(std::time::SystemTime, String)> = None;
-    for e in fs::read_dir(dir).ok()?.flatten() {
-        let Ok(meta) = e.metadata() else { continue };
-        let Ok(modified) = meta.modified() else { continue };
-        let name = e.file_name().to_string_lossy().to_string();
-        if best.as_ref().map(|(t, _)| modified > *t).unwrap_or(true) {
-            best = Some((modified, name));
-        }
-    }
-    best.map(|(_, n)| n)
 }
 
 pub async fn handle(p: &Arc<Power>, cmd: &str, args: &Value) {
@@ -382,6 +440,10 @@ pub async fn handle(p: &Arc<Power>, cmd: &str, args: &Value) {
         }
         "suspend" => p.suspend().await,
         "power_refresh" => p.refresh().await,
+        "auto_battery_set" => {
+            let on = args.get("enabled").and_then(|v| v.as_bool()).unwrap_or(true);
+            p.set_auto_battery(on).await;
+        }
         _ => {}
     }
 }

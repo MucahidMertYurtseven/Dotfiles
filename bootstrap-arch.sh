@@ -124,6 +124,13 @@ if [ -f "$HOME/.config/hypr/scripts/99-touchpad-mouse.rules" ]; then
   sudo udevadm trigger 2>/dev/null || true
 fi
 
+echo "==> Input uaccess udev kuralı"
+if [ -f "$HOME/.config/hypr/scripts/70-input-uaccess.rules" ]; then
+  sudo install -Dm644 "$HOME/.config/hypr/scripts/70-input-uaccess.rules" /etc/udev/rules.d/70-input-uaccess.rules
+  sudo udevadm control --reload-rules 2>/dev/null || true
+  sudo udevadm trigger --subsystem-match=input --action=change 2>/dev/null || true
+fi
+
 echo "==> Servisler"
 sudo systemctl enable --now NetworkManager bluetooth upower power-profiles-daemon 2>/dev/null || true
 

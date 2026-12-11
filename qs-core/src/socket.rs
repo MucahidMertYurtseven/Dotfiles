@@ -117,11 +117,17 @@ async fn handle_command(core: &Core, msg: &Value) {
         "idle_set" => power::handle(&core.power, cmd, &args).await,
         "suspend" => power::handle(&core.power, cmd, &args).await,
         "power_refresh" => power::handle(&core.power, cmd, &args).await,
+        "auto_battery_set" => power::handle(&core.power, cmd, &args).await,
+        "touchpad_auto" | "touchpad_auto_set" => {
+            let enabled = args.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+            core.input.set_auto_touchpad(enabled);
+        }
         "apps_refresh" => apps::handle(&core.apps, cmd, &args).await,
         "apps_toggle_favorite" => apps::handle(&core.apps, cmd, &args).await,
         "calendar_set" => calendar::handle(&core.calendar, cmd, &args).await,
         "calendar_refresh" => calendar::handle(&core.calendar, cmd, &args).await,
         "rect_update" | "rect_clear" => geometry::handle(&core.geometry, cmd, &args).await,
+        "wallpapers_refresh" => core.wallpaper.reload().await,
         "theme_generate" => core.theme.generate(&args).await,
         "wifi_qr" => wifi::handle(&core.hub, &args).await,
         "audio_mute_toggle" => audio::toggle_mute(&core.hub).await,

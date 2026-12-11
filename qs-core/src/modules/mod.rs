@@ -8,3 +8,5 @@ pub mod geometry;
 pub mod input;
 pub mod audio;
 pub mod wifi;
+pub mod idle;
+pub mod wallpaper;

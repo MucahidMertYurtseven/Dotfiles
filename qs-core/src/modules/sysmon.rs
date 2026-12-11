@@ -1,9 +1,11 @@
 use crate::hub::Hub;
 use serde_json::{json, Value};
 use std::fs;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::Duration;
 
-pub async fn run(hub: Hub) {
+pub async fn run(hub: Hub, on_battery: Arc<AtomicBool>) {
     let mut prev: Option<(u64, u64)> = None;
     let mut last: Option<Value> = None;
 
@@ -27,7 +29,8 @@ pub async fn run(hub: Hub) {
                 last = Some(data);
             }
         }
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        let secs = if on_battery.load(Ordering::SeqCst) { 5 } else { 2 };
+        tokio::time::sleep(Duration::from_secs(secs)).await;
     }
 }
 

@@ -29,6 +29,7 @@ enum DeviceEvent {
         x_norm: f64,
         y_norm: f64,
     },
+    Activity,
 }
 
 #[derive(Clone)]
@@ -37,7 +38,9 @@ pub struct Input {
     pub geometry: Geometry,
     pub hypr: Arc<Hyprland>,
     pub last_mouse_ms: Arc<AtomicU64>,
+    pub last_activity_ms: Arc<AtomicU64>,
     pub touchpad_enabled: Arc<AtomicBool>,
+    pub auto_touchpad: Arc<AtomicBool>,
 }
 
 impl Input {
@@ -47,7 +50,9 @@ impl Input {
             geometry,
             hypr,
             last_mouse_ms: Arc::new(AtomicU64::new(0)),
+            last_activity_ms: Arc::new(AtomicU64::new(now_ms())),
             touchpad_enabled: Arc::new(AtomicBool::new(false)),
+            auto_touchpad: Arc::new(AtomicBool::new(read_auto_touchpad())),
         }
     }
 
@@ -130,7 +135,23 @@ impl Input {
 
             let device = match Device::open(&path) {
                 Ok(d) => d,
-                Err(_) => {
+                Err(err) => {
+                    if err.kind() == std::io::ErrorKind::PermissionDenied {
+                        let dev_name = std::fs::read_to_string(format!(
+                            "/sys/class/input/{name}/device/name"
+                        ))
+                        .unwrap_or_default()
+                        .to_lowercase();
+                        if dev_name.contains("touchpad") {
+                            static WARNED: std::sync::Once = std::sync::Once::new();
+                            WARNED.call_once(|| {
+                                eprintln!(
+                                    "input: {name} ({}) okunamadı: {err}. udev uaccess/input grubu gerekli",
+                                    dev_name.trim()
+                                );
+                            });
+                        }
+                    }
                     seen.lock().unwrap().remove(&path);
                     continue;
                 }
@@ -156,6 +177,9 @@ impl Input {
             match ev {
                 DeviceEvent::MouseActivity => {
                     self.last_mouse_ms.store(now_ms(), Ordering::SeqCst);
+                }
+                DeviceEvent::Activity => {
+                    self.last_activity_ms.store(now_ms(), Ordering::SeqCst);
                 }
                 DeviceEvent::Esc => {
                     if geometry::has_rects(&self.geometry).await {
@@ -233,13 +257,22 @@ impl Input {
                     last_name_check = Instant::now();
                 }
                 if let Some(n) = &name {
-                    let idle = now_ms().saturating_sub(me.last_mouse_ms.load(Ordering::SeqCst));
-                    let want = idle > MOUSE_IDLE_MS;
-                    if last_set != Some(want) {
-                        if me.hypr.set_touchpad(n, want).await {
-                            eprintln!("input: touchpad enabled={want}");
-                            last_set = Some(want);
-                            me.touchpad_enabled.store(want, Ordering::SeqCst);
+                    if !me.auto_touchpad.load(Ordering::SeqCst) {
+                        // Varsayılan: harici fare olsa bile touchpad açık kalsın.
+                        if last_set != Some(true) && me.hypr.set_touchpad(n, true).await {
+                            last_set = Some(true);
+                            me.touchpad_enabled.store(true, Ordering::SeqCst);
+                        }
+                    } else {
+                        let idle =
+                            now_ms().saturating_sub(me.last_mouse_ms.load(Ordering::SeqCst));
+                        let want = idle > MOUSE_IDLE_MS;
+                        if last_set != Some(want) {
+                            if me.hypr.set_touchpad(n, want).await {
+                                eprintln!("input: touchpad enabled={want}");
+                                last_set = Some(want);
+                                me.touchpad_enabled.store(want, Ordering::SeqCst);
+                            }
                         }
                     }
                 }
@@ -247,12 +280,34 @@ impl Input {
             }
         });
     }
+
+    pub fn set_auto_touchpad(&self, enabled: bool) {
+        self.auto_touchpad.store(enabled, Ordering::SeqCst);
+        let path = std::env::var("HOME")
+            .map(|h| format!("{h}/.cache/quickshell/touchpad_auto"))
+            .unwrap_or_else(|_| "/tmp/qs_touchpad_auto".into());
+        if let Some(dir) = Path::new(&path).parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(path, if enabled { "1\n" } else { "0\n" });
+    }
+
+    pub fn last_activity(&self) -> u64 {
+        self.last_activity_ms.load(Ordering::SeqCst)
+    }
+
 }
 
 fn is_relevant(device: &Device) -> bool {
     let name = device.name().unwrap_or("").to_lowercase();
     let props = device.properties();
-    let touchpad = name.contains("touchpad") || props.contains(PropType::BUTTONPAD);
+    let abs = device.supported_absolute_axes();
+    let has_mt = abs
+        .map(|a| a.contains(AbsoluteAxisCode::ABS_MT_POSITION_X))
+        .unwrap_or(false);
+    let touchpad = name.contains("touchpad")
+        || props.contains(PropType::BUTTONPAD)
+        || (props.contains(PropType::POINTER) && has_mt && !props.contains(PropType::DIRECT));
     let direct = props.contains(PropType::DIRECT) && !touchpad;
     let keys = device.supported_keys();
     let has_left = keys.map(|k| k.contains(KeyCode::BTN_LEFT)).unwrap_or(false);
@@ -267,12 +322,21 @@ fn is_relevant(device: &Device) -> bool {
 fn read_device(device: &mut Device, tx: &mpsc::UnboundedSender<DeviceEvent>) {
     let name = device.name().unwrap_or("").to_lowercase();
     let props = device.properties();
-    let touchpad = name.contains("touchpad") || props.contains(PropType::BUTTONPAD);
+    let abs = device.supported_absolute_axes();
+    let has_mt = abs
+        .map(|a| a.contains(AbsoluteAxisCode::ABS_MT_POSITION_X))
+        .unwrap_or(false);
+    let touchpad = name.contains("touchpad")
+        || props.contains(PropType::BUTTONPAD)
+        || (props.contains(PropType::POINTER) && has_mt && !props.contains(PropType::DIRECT));
     let direct = props.contains(PropType::DIRECT) && !touchpad;
+    // ELAN touchpad'in "Mouse" yardımcı düğümü harici fare sayılmamalı.
+    let internal_pointer = name.contains("elan") && name.contains("mouse");
     let keys = device.supported_keys();
     let mouse = !touchpad
         && !direct
         && keys.map(|k| k.contains(KeyCode::BTN_LEFT)).unwrap_or(false);
+    let external_mouse = mouse && !internal_pointer;
     let keyboard = keys.map(|k| k.contains(KeyCode::KEY_ESC)).unwrap_or(false);
 
     let mut ranges: HashMap<u16, (i32, i32)> = HashMap::new();
@@ -286,26 +350,46 @@ fn read_device(device: &mut Device, tx: &mpsc::UnboundedSender<DeviceEvent>) {
 
     let mut abs_x = 0i32;
     let mut abs_y = 0i32;
-    let mut touch_start: Option<Instant> = None;
-    let mut touch_start_x = 0i32;
-    let mut touch_start_y = 0i32;
+    let mut slot = 0u16;
+    let mut mt: HashMap<u16, (Instant, i32, i32, i32, i32)> = HashMap::new();
+    let mut mt_max = 0usize;
+    let mut saw_mt = false;
+    let mut fallback_start: Option<Instant> = None;
+    let mut fallback_x = 0i32;
+    let mut fallback_y = 0i32;
     let mut last_activity_sent = Instant::now() - Duration::from_secs(1);
+    let mut last_mouse_sent = Instant::now() - Duration::from_secs(1);
 
     loop {
         let Ok(events_iter) = device.fetch_events() else {
             break;
         };
         for ev in events_iter {
+            if matches!(
+                ev.event_type(),
+                EventType::KEY | EventType::RELATIVE | EventType::ABSOLUTE
+            ) && last_activity_sent.elapsed() > Duration::from_millis(250)
+            {
+                let _ = tx.send(DeviceEvent::Activity);
+                last_activity_sent = Instant::now();
+            }
+            if ev.event_type() == EventType::SYNCHRONIZATION && ev.code() == 0 {
+                for f in mt.values_mut() {
+                    if f.1 == i32::MIN {
+                        f.1 = f.3;
+                        f.2 = f.4;
+                    }
+                }
+            }
             match ev.event_type() {
                 EventType::RELATIVE => {
-                    if mouse
+                    if external_mouse
                         && (ev.code() == RelativeAxisCode::REL_X.0
                             || ev.code() == RelativeAxisCode::REL_Y.0)
+                        && last_mouse_sent.elapsed() > Duration::from_millis(100)
                     {
-                        if last_activity_sent.elapsed() > Duration::from_millis(100) {
-                            let _ = tx.send(DeviceEvent::MouseActivity);
-                            last_activity_sent = Instant::now();
-                        }
+                        let _ = tx.send(DeviceEvent::MouseActivity);
+                        last_mouse_sent = Instant::now();
                     }
                 }
                 EventType::ABSOLUTE => {
@@ -313,6 +397,43 @@ fn read_device(device: &mut Device, tx: &mpsc::UnboundedSender<DeviceEvent>) {
                         abs_x = ev.value();
                     } else if ev.code() == AbsoluteAxisCode::ABS_Y.0 || ev.code() == 0x36 {
                         abs_y = ev.value();
+                    } else if ev.code() == 0x2f {
+                        slot = ev.value() as u16;
+                    } else if ev.code() == 0x39 {
+                        saw_mt = true;
+                        if ev.value() >= 0 {
+                            if mt.is_empty() {
+                                mt_max = 0;
+                            }
+                            // X/Y genelde TRACKING_ID'den sonra gelir; başlangıç
+                            // noktasını SYN_REPORT'ta kesinleştir.
+                            mt.insert(
+                                slot,
+                                (Instant::now(), i32::MIN, i32::MIN, abs_x, abs_y),
+                            );
+                            mt_max = mt_max.max(mt.len());
+                        } else if let Some((start, x0, y0, x1, y1)) = mt.remove(&slot) {
+                            if mt.is_empty() && mt_max <= 1 {
+                                let duration_ms = start.elapsed().as_millis() as u64;
+                                let (sx, sy) = if x0 == i32::MIN { (x1, y1) } else { (x0, y0) };
+                                let dx = (x1 - sx) as f64
+                                    / range_len(&ranges, AbsoluteAxisCode::ABS_X.0, 0x35);
+                                let dy = (y1 - sy) as f64
+                                    / range_len(&ranges, AbsoluteAxisCode::ABS_Y.0, 0x36);
+                                let _ = tx.send(DeviceEvent::Tap {
+                                    duration_ms,
+                                    dx_norm: dx,
+                                    dy_norm: dy,
+                                });
+                            }
+                        }
+                    }
+                    if let Some(f) = mt.get_mut(&slot) {
+                        if ev.code() == AbsoluteAxisCode::ABS_X.0 || ev.code() == 0x35 {
+                            f.3 = ev.value();
+                        } else if ev.code() == AbsoluteAxisCode::ABS_Y.0 || ev.code() == 0x36 {
+                            f.4 = ev.value();
+                        }
                     }
                 }
                 EventType::KEY => {
@@ -327,22 +448,25 @@ fn read_device(device: &mut Device, tx: &mpsc::UnboundedSender<DeviceEvent>) {
                         }
                         continue;
                     }
-                    if touchpad && (code == KeyCode::BTN_TOUCH.0 || code == KeyCode::BTN_TOOL_FINGER.0) {
-                        if ev.value() == 1 {
-                            touch_start = Some(Instant::now());
-                            touch_start_x = abs_x;
-                            touch_start_y = abs_y;
+                    // BTN_TOUCH fallback: yalnızca MT raporlamayan cihazlarda.
+                    if touchpad && !saw_mt
+                        && (code == KeyCode::BTN_TOUCH.0 || code == KeyCode::BTN_TOOL_FINGER.0)
+                    {
+                        if ev.value() == 1 && fallback_start.is_none() {
+                            fallback_start = Some(Instant::now());
+                            fallback_x = abs_x;
+                            fallback_y = abs_y;
                         } else if ev.value() == 0 {
-                            if let Some(start) = touch_start.take() {
+                            if let Some(start) = fallback_start.take() {
                                 let duration_ms = start.elapsed().as_millis() as u64;
-                                let dx = abs_x - touch_start_x;
-                                let dy = abs_y - touch_start_y;
-                                let dx_norm = dx as f64 / range_len(&ranges, AbsoluteAxisCode::ABS_X.0, 0x35);
-                                let dy_norm = dy as f64 / range_len(&ranges, AbsoluteAxisCode::ABS_Y.0, 0x36);
+                                let dx = (abs_x - fallback_x) as f64
+                                    / range_len(&ranges, AbsoluteAxisCode::ABS_X.0, 0x35);
+                                let dy = (abs_y - fallback_y) as f64
+                                    / range_len(&ranges, AbsoluteAxisCode::ABS_Y.0, 0x36);
                                 let _ = tx.send(DeviceEvent::Tap {
                                     duration_ms,
-                                    dx_norm,
-                                    dy_norm,
+                                    dx_norm: dx,
+                                    dy_norm: dy,
                                 });
                             }
                         }
@@ -354,7 +478,7 @@ fn read_device(device: &mut Device, tx: &mpsc::UnboundedSender<DeviceEvent>) {
                             || code == KeyCode::BTN_RIGHT.0
                             || code == KeyCode::BTN_MIDDLE.0)
                     {
-                        if mouse {
+                        if external_mouse {
                             let _ = tx.send(DeviceEvent::MouseActivity);
                         }
                         let _ = tx.send(DeviceEvent::Button);
@@ -388,6 +512,15 @@ fn range_len(ranges: &HashMap<u16, (i32, i32)>, primary: u16, alt: u16) -> f64 {
         .or_else(|| ranges.get(&alt))
         .map(|(a, b)| (*b - *a).max(1) as f64)
         .unwrap_or(1.0)
+}
+
+fn read_auto_touchpad() -> bool {
+    let path = std::env::var("HOME")
+        .map(|h| format!("{h}/.cache/quickshell/touchpad_auto"))
+        .unwrap_or_else(|_| "/tmp/qs_touchpad_auto".into());
+    std::fs::read_to_string(path)
+        .map(|s| s.trim() == "1")
+        .unwrap_or(false)
 }
 
 fn now_ms() -> u64 {

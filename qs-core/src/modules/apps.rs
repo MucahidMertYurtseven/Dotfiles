@@ -118,10 +118,16 @@ impl Apps {
             let (etx, erx) = std::sync::mpsc::channel();
             let mut watcher = match notify::recommended_watcher(
                 move |res: Result<notify::Event, _>| {
-                    if res.is_ok() {
-                        if res.is_ok() {
-                    let _ = etx.send(());
-                }
+                    // notify, dosya okumalarında da OPEN olayı üretiyor; kendi
+                    // taramamızın sonsuz yeniden yükleme döngüsü kurmasını engelle.
+                    let Ok(ev) = res else { return };
+                    match ev.kind {
+                        notify::EventKind::Access(_)
+                        | notify::EventKind::Any
+                        | notify::EventKind::Other => {}
+                        _ => {
+                            let _ = etx.send(());
+                        }
                     }
                 },
             ) {

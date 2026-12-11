@@ -292,7 +292,7 @@ ShellRoot {
             case "bluetooth": return Math.min(420, 220 + Math.min(4, NetworkService.btDevices.length) * 46)
             case "volume": return 470
             case "brightness": return 300
-            case "battery": return 390
+            case "battery": return 440
             case "power": return 225
             case "island-media": return 300
             case "launcher": return 460

@@ -12,6 +12,7 @@ use modules::geometry;
 use modules::input::Input;
 use modules::power::Power;
 use modules::theme::Theme;
+use modules::wallpaper::Wallpaper;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -24,6 +25,8 @@ pub struct Core {
     pub calendar: Arc<Calendar>,
     pub theme: Arc<Theme>,
     pub geometry: geometry::Geometry,
+    pub input: Arc<Input>,
+    pub wallpaper: Arc<Wallpaper>,
 }
 
 async fn run_ctl(args: &[String]) -> Result<(), String> {
@@ -48,6 +51,13 @@ async fn run_ctl(args: &[String]) -> Result<(), String> {
             json_args = serde_json::json!({"value": value});
         }
         "brightness_external_detect" | "audio_mute_toggle" | "power_refresh" => {}
+        "touchpad_auto" => {
+            let enabled = args
+                .get(1)
+                .map(|s| s == "1" || s.eq_ignore_ascii_case("true") || s.eq_ignore_ascii_case("on"))
+                .unwrap_or(false);
+            json_args = serde_json::json!({"enabled": enabled});
+        }
         _ => return Err(format!("bilinmeyen ctl komutu: {cmd}")),
     }
     let line = serde_json::json!({"cmd": cmd, "args": json_args}).to_string() + "\n";
@@ -84,6 +94,7 @@ async fn main() {
     let apps = Arc::new(Apps::new(hub.clone(), home.clone()));
     let calendar = Arc::new(Calendar::new(hub.clone(), home.clone()));
     let theme = Arc::new(Theme::new(hub.clone(), home.clone()));
+    let wallpaper = Arc::new(Wallpaper::new(hub.clone(), home.clone()));
     let Some(hypr) = Hyprland::new().map(Arc::new) else {
         eprintln!("qs-core: Hyprland soketi bulunamadı");
         std::process::exit(1);
@@ -99,14 +110,22 @@ async fn main() {
         calendar: calendar.clone(),
         theme: theme.clone(),
         geometry: geometry.clone(),
+        input: input.clone(),
+        wallpaper: wallpaper.clone(),
     };
 
-    tokio::spawn(modules::sysmon::run(hub.clone()));
+    tokio::spawn(modules::sysmon::run(hub.clone(), power.on_battery_flag()));
     tokio::spawn(async move { modules::audio::init(&hub).await });
     tokio::spawn(async move { brightness.start().await });
-    tokio::spawn(async move { power.start().await });
+    let power_start = power.clone();
+    tokio::spawn(async move { power_start.start().await });
     tokio::spawn(async move { apps.start().await });
     tokio::spawn(async move { calendar.start().await });
+    let wall_start = wallpaper.clone();
+    tokio::spawn(async move { wall_start.start().await });
+    let idle_input = input.clone();
+    let idle_power = power.clone();
+    tokio::spawn(async move { modules::idle::run(idle_input, idle_power).await });
     tokio::spawn(async move { input.start().await });
 
     let theme_start = theme.clone();

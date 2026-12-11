@@ -167,6 +167,53 @@ Item {
                 || (PowerService.chargeLimitEnabled && PowerService.chargeThreshold < 100)
         }
 
+        // Otomatik pil tasarrufu
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            ColorizedIcon {
+                source: root._icon + "eco-symbolic.svg"
+                iconSize: 14
+                iconColor: PowerService.onBatteryPower
+                    ? (theme ? theme.green : "#78c293")
+                    : (theme ? theme.textMuted : "#7fa8bc")
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                Text {
+                    text: "Otomatik Pil Tasarrufu"
+                    color: theme ? theme.text : "#c2c5c6"
+                    font.pixelSize: 10
+                    font.family: theme ? theme.fontFamily : "Inter"
+                }
+                Text {
+                    text: PowerService.onBatteryPower ? "pilde · güç tasarrufu" : "prizde · dengeli"
+                    color: theme ? theme.textMuted : "#7fa8bc"
+                    font.pixelSize: 8
+                    font.family: theme ? theme.fontFamily : "Inter"
+                }
+            }
+            Item { Layout.fillWidth: true }
+            Rectangle {
+                width: 38; height: 22; radius: 11
+                color: PowerService.autoBatterySaver
+                    ? (theme ? theme.active : "#a6cadd")
+                    : (theme ? theme.empty : "#336279")
+                Rectangle {
+                    x: PowerService.autoBatterySaver ? parent.width - width - 2 : 2
+                    y: 2; width: 18; height: 18; radius: 9
+                    color: "#ffffff"
+                    Behavior on x { NumberAnimation { duration: 120 } }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
+                }
+            }
+        }
+
         // Güç modu seçici başlık
         Text {
             text: "Güç Modu"

@@ -1,0 +1,4 @@
+# Kullanıcı oturumuna input cihazlarına okuma izni (uaccess ACL)
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", TAG+="uaccess"
+# Test/otomasyon için uinput'a erişim
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess"

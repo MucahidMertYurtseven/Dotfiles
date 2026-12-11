@@ -15,58 +15,27 @@ Item {
     readonly property color border:    palette ? palette.border : "#66374d75"
     readonly property string fontFamily: palette ? palette.fontFamily : "Inter"
 
-    readonly property string srcDir: {
-        var d = Quickshell.env("WALLPAPER_DIR")
-        if (d && d !== "") return d
-        return Quickshell.env("HOME") + "/Pictures/Wallpapers"
-    }
-    readonly property string secondSrcDir: "/usr/share/wallpapers/hyprland_wallpapers"
-    readonly property string thumbDir: Quickshell.env("HOME") + "/.cache/quickshell/wallpaper_picker/thumbs"
-
     ListModel { id: wallpaperModel }
     property bool loading: true
     property string _errMsg: ""
 
-    Process {
-        id: listProc
-        command: ["sh", "-c",
-            "for d in \"" + root.srcDir + "\" \"" + root.secondSrcDir + "\"; do " +
-                "[ -d \"$d\" ] || continue; " +
-                "find \"$d\" -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \\) 2>/dev/null; " +
-            "done | sort -u"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var text = this.text.trim()
-                var lines = text === "" ? [] : text.split('\n')
-                wallpaperModel.clear()
-                for (var i = 0; i < lines.length; i++) {
-                    var p = lines[i].trim()
-                    if (p === "") continue
-                    var name = p.split('/').pop()
-                    var thumbPath = root.thumbDir + "/" + name
-                    wallpaperModel.append({path: p, thumb: "file://" + thumbPath, name: name})
-                }
-                root.loading = false
-                if (wallpaperModel.count === 0)
-                    root._errMsg = "No wallpapers found in:\n" + root.srcDir
-                generateThumbs()
+    CoreClient {
+        id: core
+        onMessage: function(topic, data) {
+            if (topic !== "wallpapers" || !data) return
+            var items = data.items || []
+            wallpaperModel.clear()
+            for (var i = 0; i < items.length; i++) {
+                var it = items[i]
+                wallpaperModel.append({
+                    path: String(it.path || ""),
+                    thumb: "file://" + String(it.thumb || ""),
+                    name: String(it.name || "")
+                })
             }
+            root.loading = false
+            root._errMsg = wallpaperModel.count === 0 ? "Duvar kağıdı bulunamadı" : ""
         }
-    }
-
-    function generateThumbs() {
-        Quickshell.execDetached(["sh", "-c",
-            "mkdir -p \"" + root.thumbDir + "\"; " +
-            "for d in \"" + root.srcDir + "\" \"" + root.secondSrcDir + "\"; do " +
-                "[ -d \"$d\" ] || continue; " +
-                "find \"$d\" -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \\) 2>/dev/null; " +
-            "done | sort -u | while IFS= read -r f; do " +
-                "t=\"" + root.thumbDir + "/$(basename \"$f\")\"; " +
-                "[ -s \"$t\" ] && continue; " +
-                "magick \"$f\" -resize 300x300^ -quality 60 \"$t\" 2>/dev/null; " +
-                "[ -s \"$t\" ] || rm -f \"$t\"; " +
-            "done"]);
     }
 
     Rectangle {
@@ -226,11 +195,11 @@ Item {
 
             Keys.onReturnPressed: {
                 var item = wallpaperModel.get(currentIndex)
-                if (item) applyWallpaper(item.path, root.thumbDir + "/" + item.name)
+                if (item) applyWallpaper(item.path, item.path)
             }
             Keys.onSpacePressed: {
                 var item = wallpaperModel.get(currentIndex)
-                if (item) applyWallpaper(item.path, root.thumbDir + "/" + item.name)
+                if (item) applyWallpaper(item.path, item.path)
             }
             Keys.onEscapePressed: (event) => {
                 AppState.activePopup = ""
@@ -297,10 +266,11 @@ Item {
         ]);
     }
 
-    CoreClient { id: core }
-
     onVisibleChanged: {
-        if (visible) grid.forceActiveFocus();
+        if (visible) {
+            grid.forceActiveFocus()
+            core.send("wallpapers_refresh", {})
+        }
     }
     Component.onCompleted: {
         if (visible) grid.forceActiveFocus();
