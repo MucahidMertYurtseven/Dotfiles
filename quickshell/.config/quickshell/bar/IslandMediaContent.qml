@@ -459,14 +459,15 @@ Item {
                     readonly property int lineDistance: index - lyricsList.currentIndex
                     readonly property bool isPastLine: lineDistance < 0
                     readonly property int distAbs: Math.abs(lineDistance)
-                    readonly property real itemCenterY:
-                        (y - lyricsList.contentY) + height / 2
+                    readonly property real itemTop: y - lyricsList.contentY
+                    readonly property real itemBottom: itemTop + height
                     readonly property real edgeFade: {
-                        var topFade = Math.max(0, Math.min(1, itemCenterY / 20))
-                        var bottomFade = Math.max(0, Math.min(1,
-                            (lyricsList.height - itemCenterY) / 20))
-                        var t = Math.min(topFade, bottomFade)
-                        return t * t * (3 - 2 * t)
+                        var topFade = Math.max(0.0, Math.min(1.0, itemTop / 36.0))
+                        var bottomFade = Math.max(0.0, Math.min(1.0,
+                            (lyricsList.height - itemBottom) / 40.0))
+                        topFade = topFade * topFade * (3.0 - 2.0 * topFade)
+                        bottomFade = bottomFade * bottomFade * (3.0 - 2.0 * bottomFade)
+                        return topFade * bottomFade
                     }
                     readonly property real blurAmount: isCurrentLine ? 0.0
                         : isPastLine ? (lineDistance === -1 ? 0.14 : 0.24)
