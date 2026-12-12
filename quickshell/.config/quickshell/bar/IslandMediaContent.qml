@@ -425,7 +425,7 @@ Item {
             enabled: root.syncedMode
             Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
-            // Saf native metin; kenar sönümü satır opaklığıyla
+            // Saf native metin; sönüm viewport gradyanlarıyla
             ListView {
                 id: lyricsList
                 anchors.fill: parent
@@ -459,16 +459,6 @@ Item {
                     readonly property int lineDistance: index - lyricsList.currentIndex
                     readonly property bool isPastLine: lineDistance < 0
                     readonly property int distAbs: Math.abs(lineDistance)
-                    readonly property real itemTop: y - lyricsList.contentY
-                    readonly property real itemBottom: itemTop + height
-                    readonly property real edgeFade: {
-                        var topFade = Math.max(0.0, Math.min(1.0, itemTop / 36.0))
-                        var bottomFade = Math.max(0.0, Math.min(1.0,
-                            (lyricsList.height - itemBottom) / 40.0))
-                        topFade = topFade * topFade * (3.0 - 2.0 * topFade)
-                        bottomFade = bottomFade * bottomFade * (3.0 - 2.0 * bottomFade)
-                        return topFade * bottomFade
-                    }
                     readonly property real blurAmount: isCurrentLine ? 0.0
                         : isPastLine ? (lineDistance === -1 ? 0.14 : 0.24)
                         : distAbs === 1 ? 0.08
@@ -481,7 +471,7 @@ Item {
                         : distAbs === 2 ? 0.55
                         : distAbs === 3 ? 0.32
                         : 0.15
-                    opacity: lineOpacity * edgeFade
+                    opacity: lineOpacity
                     scale: 1.0
 
                     Item {
@@ -641,6 +631,36 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.lineClicked(lineItem.line)
                     }
+                }
+            }
+
+            // Sabit viewport gradyanları: satır piksel konumundan bağımsız
+            Rectangle {
+                anchors.top: parent.top
+                width: parent.width
+                height: 32
+                z: 10
+                enabled: false
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: "#FF0A0A0C" }
+                    GradientStop { position: 0.33; color: "#B80A0A0C" }
+                    GradientStop { position: 0.66; color: "#400A0A0C" }
+                    GradientStop { position: 1.0; color: "#000A0A0C" }
+                }
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 40
+                z: 10
+                enabled: false
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: "#000A0A0C" }
+                    GradientStop { position: 0.33; color: "#400A0A0C" }
+                    GradientStop { position: 0.66; color: "#B80A0A0C" }
+                    GradientStop { position: 1.0; color: "#FF0A0A0C" }
                 }
             }
 
