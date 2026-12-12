@@ -129,7 +129,7 @@ async fn handle_command(core: &Core, msg: &Value) {
         "calendar_refresh" => calendar::handle(&core.calendar, cmd, &args).await,
         "rect_update" | "rect_clear" => geometry::handle(&core.geometry, cmd, &args).await,
         "wallpapers_refresh" => core.wallpaper.reload().await,
-        "lyrics_fetch" => lyrics::handle(&core.hub, &core.lyrics, cmd, &args).await,
+        "lyrics_fetch" | "art_cache" => lyrics::handle(&core.hub, &core.lyrics, cmd, &args).await,
         "theme_generate" => core.theme.generate(&args).await,
         "wifi_qr" => wifi::handle(&core.hub, &args).await,
         "audio_mute_toggle" => audio::toggle_mute(&core.hub).await,

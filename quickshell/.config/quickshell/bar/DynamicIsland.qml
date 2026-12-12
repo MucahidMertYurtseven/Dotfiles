@@ -38,8 +38,6 @@ Item {
     readonly property bool mediaFace: face === 1
 
     readonly property bool hasMedia: PlayerService.hasPlayer
-    readonly property bool lyricsMode: LyricsService.found && LyricsService.synced
-        && LyricsService.lines.length > 0
     readonly property string title: PlayerService.trackTitle
     readonly property string artist: PlayerService.trackArtist
     readonly property bool playing: PlayerService.isPlaying
@@ -51,14 +49,14 @@ Item {
 
     readonly property real targetWidth: {
         if (activeName === "calendar") return Math.min(maxWidth, calendarAddOpen ? 820 : 520)
-        if (activeName === "island-media") return Math.min(maxWidth, lyricsMode ? 540 : 310)
+        if (activeName === "island-media") return Math.min(maxWidth, 560)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         if (activeName === "island-weather") return Math.min(maxWidth, 620)
         return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
     }
     readonly property real targetHeight: {
         if (activeName === "calendar") return Math.min(maxHeight, 300)
-        if (activeName === "island-media") return Math.min(maxHeight, lyricsMode ? 295 : 345)
+        if (activeName === "island-media") return Math.min(maxHeight, 270)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
         if (activeName === "island-weather") return Math.min(maxHeight, 360)
         return 32
@@ -107,6 +105,9 @@ Item {
             _contentVisible = false
         }
     }
+
+    // Medya kapalıyken de sanat/söz önbelleğini ısıt.
+    Component.onCompleted: LyricsService.request()
 
     // ---- saat -----------------------------------------------------
     property string clockString: "00:00:00"

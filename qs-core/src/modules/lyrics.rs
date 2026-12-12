@@ -1,5 +1,4 @@
 use crate::hub::Hub;
-use image::imageops::FilterType;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -34,13 +33,13 @@ pub struct LyricsData {
     pub track_key: String,
     pub found: bool,
     pub synced: bool,
-    pub bg_primary: String,
-    pub bg_secondary: String,
+    pub art_path: Option<String>,
     pub lines: Vec<LyricLine>,
 }
 
 pub struct Lyrics {
     pub cache_dir: PathBuf,
+    pub art_dir: PathBuf,
     mem: Arc<Mutex<HashMap<String, LyricsData>>>,
     inflight: Arc<Mutex<HashSet<String>>>,
 }
@@ -48,9 +47,12 @@ pub struct Lyrics {
 impl Lyrics {
     pub fn new(home: &Path) -> Self {
         let cache_dir = home.join(".cache/qs-core/lyrics");
+        let art_dir = home.join(".cache/qs-core/art");
         let _ = fs::create_dir_all(&cache_dir);
+        let _ = fs::create_dir_all(&art_dir);
         Self {
             cache_dir,
+            art_dir,
             mem: Arc::new(Mutex::new(HashMap::new())),
             inflight: Arc::new(Mutex::new(HashSet::new())),
         }
@@ -58,6 +60,10 @@ impl Lyrics {
 }
 
 pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
+    if cmd == "art_cache" {
+        handle_art(hub, state, args).await;
+        return;
+    }
     if cmd != "lyrics_fetch" {
         return;
     }
@@ -102,8 +108,9 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
         let artist2 = artist.clone();
         let album2 = album.clone();
         let art2 = art_url.clone();
+        let art_dir = state.art_dir.clone();
         let data = tokio::task::spawn_blocking(move || {
-            build_payload(&key2, &title2, &artist2, &album2, duration, &art2)
+            build_payload(&key2, &title2, &artist2, &album2, duration, &art2, &art_dir)
         })
         .await
         .unwrap_or_else(|_| empty_data(&key));
@@ -127,14 +134,12 @@ async fn publish(hub: &Hub, data: LyricsData, request_id: Value) {
 }
 
 fn empty_data(key: &str) -> LyricsData {
-    let (bg_primary, bg_secondary) = default_colors();
     LyricsData {
         kind: "lyrics".into(),
         track_key: key.into(),
         found: false,
         synced: false,
-        bg_primary,
-        bg_secondary,
+        art_path: None,
         lines: Vec::new(),
     }
 }
@@ -146,6 +151,7 @@ fn build_payload(
     album: &str,
     duration: f64,
     art_url: &str,
+    art_dir: &Path,
 ) -> LyricsData {
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(3))
@@ -153,14 +159,13 @@ fn build_payload(
         .build();
     let duration_ms = (duration.max(0.0) * 1000.0) as u64;
     let (found, synced, lines) = fetch_lyrics(&agent, title, artist, album, duration, duration_ms);
-    let (bg_primary, bg_secondary) = album_colors(art_url, key);
+    let art_path = cache_art(art_dir, art_url);
     LyricsData {
         kind: "lyrics".into(),
         track_key: key.into(),
         found,
         synced,
-        bg_primary,
-        bg_secondary,
+        art_path,
         lines,
     }
 }
@@ -486,20 +491,50 @@ fn parse_offset(raw: &str) -> i64 {
 }
 
 fn track_key(title: &str, artist: &str, album: &str, duration: f64, art_url: &str) -> String {
-    let source = format!(
-        "{}|{}|{}|{}|{}",
+    hash_hex(&format!(
+        "v2|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
         duration.round() as i64,
         art_url.trim()
-    );
+    ))
+}
+
+fn hash_hex(source: &str) -> String {
     let mut hash = 0xcbf29ce484222325u64;
     for byte in source.as_bytes() {
         hash ^= *byte as u64;
         hash = hash.wrapping_mul(0x100000001b3);
     }
     format!("{hash:016x}")
+}
+
+async fn handle_art(hub: &Hub, state: &Arc<Lyrics>, args: &Value) {
+    let art_url = args
+        .get("artUrl")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let request_id = args.get("requestId").cloned().unwrap_or(Value::Null);
+    let dir = state.art_dir.clone();
+    let hub = hub.clone();
+    tokio::spawn(async move {
+        let url = art_url.clone();
+        let path = tokio::task::spawn_blocking(move || cache_art(&dir, &url))
+            .await
+            .ok()
+            .flatten();
+        hub.publish(
+            "art",
+            json!({
+                "requestId": request_id,
+                "artUrl": art_url,
+                "path": path
+            }),
+        )
+        .await;
+    });
 }
 
 fn read_cache(cache_dir: &Path, key: &str) -> Option<LyricsData> {
@@ -521,112 +556,61 @@ fn read_cache(cache_dir: &Path, key: &str) -> Option<LyricsData> {
     Some(data)
 }
 
-fn album_colors(art_url: &str, key: &str) -> (String, String) {
-    let Some(bytes) = load_art(art_url, key) else {
-        return default_colors();
-    };
-    let Ok(image) = image::load_from_memory(&bytes) else {
-        return default_colors();
-    };
-    let small = image.resize_exact(64, 64, FilterType::Triangle).to_rgb8();
-    let mut sr = 0.0f64;
-    let mut sg = 0.0f64;
-    let mut sb = 0.0f64;
-    let mut weight = 0.0f64;
-    for pixel in small.pixels() {
-        let [r, g, b] = pixel.0;
-        let max = r.max(g).max(b) as f64;
-        let min = r.min(g).min(b) as f64;
-        let lum = 0.299 * r as f64 + 0.587 * g as f64 + 0.114 * b as f64;
-        if max < 18.0 || lum > 245.0 {
-            continue;
-        }
-        let sat = if max > 0.0 { (max - min) / max } else { 0.0 };
-        let w = 1.0 + sat * 4.0 + if (35.0..=210.0).contains(&lum) { 1.0 } else { 0.0 };
-        sr += r as f64 * w;
-        sg += g as f64 * w;
-        sb += b as f64 * w;
-        weight += w;
-    }
-    if weight <= 0.0 {
-        return default_colors();
-    }
-    let r = sr / weight;
-    let g = sg / weight;
-    let b = sb / weight;
-    (tint(r, g, b, 48.0, 4.0), tint(r, g, b, 74.0, 7.0))
-}
-
-fn tint(r: f64, g: f64, b: f64, target: f64, base: f64) -> String {
-    let max = r.max(g).max(b);
-    if max <= 0.0 {
-        return "#12141a".into();
-    }
-    let scale = target / max;
-    let rr = (r * scale + base).round().clamp(0.0, 255.0) as u8;
-    let gg = (g * scale + base).round().clamp(0.0, 255.0) as u8;
-    let bb = (b * scale + base).round().clamp(0.0, 255.0) as u8;
-    format!("#{rr:02x}{gg:02x}{bb:02x}")
-}
-
-fn default_colors() -> (String, String) {
-    ("#12141a".into(), "#1e2230".into())
-}
-
-fn load_art(art_url: &str, key: &str) -> Option<Vec<u8>> {
+fn cache_art(dir: &Path, art_url: &str) -> Option<String> {
     let art_url = art_url.trim();
-    if art_url.is_empty() {
+    if art_url.is_empty() || art_url.starts_with("data:") {
         return None;
     }
-    if let Some(path) = art_url.strip_prefix("file://") {
-        return read_limited(Path::new(&percent_decode(path)));
-    }
-    if art_url.starts_with("http://") || art_url.starts_with("https://") {
-        let dir = std::env::var("HOME")
-            .map(|h| PathBuf::from(h).join(".cache/qs-core/lyrics"))
-            .unwrap_or_else(|_| PathBuf::from("/tmp/qs-core-lyrics"));
-        let _ = fs::create_dir_all(&dir);
-        let cache = dir.join(format!("art-{key}.img"));
-        if let Ok(meta) = fs::metadata(&cache) {
-            if let Ok(modified) = meta.modified() {
-                if SystemTime::now()
-                    .duration_since(modified)
-                    .unwrap_or(Duration::ZERO)
-                    < Duration::from_secs(6 * 3600)
-                {
-                    if let Ok(bytes) = fs::read(&cache) {
-                        return Some(bytes);
-                    }
-                }
-            }
+    let _ = fs::create_dir_all(dir);
+    let hash = hash_hex(art_url);
+    let out = dir.join(format!("{hash}.png"));
+    if let Ok(meta) = fs::metadata(&out) {
+        if meta.len() > 0 && image::image_dimensions(&out).is_ok() {
+            return Some(file_url(&out));
         }
+    }
+    let bytes = if let Some(path) = art_url.strip_prefix("file://") {
+        read_limited(Path::new(&percent_decode(path)))?
+    } else if art_url.starts_with("http://") || art_url.starts_with("https://") {
         let agent = ureq::AgentBuilder::new()
-            .timeout(Duration::from_millis(2500))
+            .timeout(Duration::from_secs(4))
             .redirects(2)
             .build();
         let resp = agent
             .get(art_url)
-            .set("User-Agent", "qs-core/0.1 (Quickshell lyrics)")
+            .set("User-Agent", "qs-core/0.1 (Quickshell art cache)")
             .call()
             .ok()?;
         let mut bytes = Vec::new();
         resp.into_reader()
-            .take(8 * 1024 * 1024)
+            .take(10 * 1024 * 1024)
             .read_to_end(&mut bytes)
             .ok()?;
         if bytes.is_empty() {
             return None;
         }
-        let _ = fs::write(&cache, &bytes);
-        return Some(bytes);
-    }
-    read_limited(Path::new(art_url))
+        bytes
+    } else {
+        read_limited(Path::new(art_url))?
+    };
+    let image = image::load_from_memory(&bytes).ok()?;
+    let rgba = image.to_rgba8();
+    let tmp = dir.join(format!("{hash}.{}.tmp.png", std::process::id()));
+    rgba.save(&tmp).ok()?;
+    fs::rename(&tmp, &out).ok()?;
+    Some(file_url(&out))
+}
+
+fn file_url(path: &Path) -> String {
+    format!("file://{}", path.to_string_lossy())
 }
 
 fn read_limited(path: &Path) -> Option<Vec<u8>> {
     let file = fs::File::open(path).ok()?;
     let mut bytes = Vec::new();
-    file.take(8 * 1024 * 1024).read_to_end(&mut bytes).ok()?;
+    file.take(10 * 1024 * 1024)
+        .read_to_end(&mut bytes)
+        .ok()?;
     if bytes.is_empty() {
         None
     } else {

@@ -11,11 +11,10 @@ Item {
     visible: false
 
     property string requestKey: ""
-    property int requestSeq: 0
+    property double requestSeq: 0
     property bool found: false
     property bool synced: false
-    property string bgPrimary: "#12141a"
-    property string bgSecondary: "#1e2230"
+    property string artPath: ""
     property var lines: []
     property real positionMs: 0
 
@@ -34,12 +33,11 @@ Item {
 
     function clear() {
         requestKey = ""
-        requestSeq++
+        requestSeq = 0
         found = false
         synced = false
         lines = []
-        bgPrimary = "#12141a"
-        bgSecondary = "#1e2230"
+        artPath = ""
     }
 
     function request() {
@@ -50,13 +48,14 @@ Item {
         }
         if (sig === requestKey) return
         requestKey = sig
-        requestSeq++
+        var nextId = Date.now()
+        if (nextId <= requestSeq) nextId = requestSeq + 1
+        requestSeq = nextId
         found = false
         synced = false
         lines = []
-        bgPrimary = "#12141a"
-        bgSecondary = "#1e2230"
-        core.send("lyrics_fetch", {
+        artPath = ""
+        var sent = core.send("lyrics_fetch", {
             requestId: requestSeq,
             title: PlayerService.trackTitle || "",
             artist: PlayerService.trackArtist || "",
@@ -64,6 +63,12 @@ Item {
             duration: PlayerService.length || 0,
             artUrl: PlayerService.artUrl || ""
         })
+        sent = core.send("art_cache", {
+            requestId: requestSeq,
+            artUrl: PlayerService.artUrl || ""
+        }) && sent
+        // Soket henüz bağlı değilse imzayı bırak; sonraki tick tekrar denesin.
+        if (!sent) requestKey = ""
     }
 
     function lineIndexAt(ms) {
@@ -79,13 +84,26 @@ Item {
     CoreClient {
         id: core
         onMessage: function(topic, data) {
-            if (topic !== "lyrics" || !data) return
-            if (data.requestId === undefined || data.requestId !== root.requestSeq) return
+            if (!data || data.requestId === undefined || data.requestId !== root.requestSeq) return
+            if (topic === "art") {
+                if (data.path) root.artPath = String(data.path)
+                return
+            }
+            if (topic !== "lyrics") return
             root.found = !!data.found
             root.synced = !!data.synced
             root.lines = data.lines || []
-            if (data.bgPrimary) root.bgPrimary = String(data.bgPrimary)
-            if (data.bgSecondary) root.bgSecondary = String(data.bgSecondary)
+            if (data.artPath) root.artPath = String(data.artPath)
+        }
+    }
+
+    Connections {
+        target: core
+        function onReadyChanged() {
+            if (core.ready) {
+                root.requestKey = ""
+                root.request()
+            }
         }
     }
 
