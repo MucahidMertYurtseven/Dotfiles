@@ -379,7 +379,17 @@ fn fetch_lyrics(
     video_id: Option<String>,
 ) -> (bool, bool, Vec<LyricLine>) {
     // 1) ytm-rs yerel cache/verisi (YouTube Music rich/line lyrics)
-    if let Some(lines) = fetch_ytm_local(title, artist, video_id.as_deref()) {
+    let mut resolved_video = video_id.clone();
+    let mut local_lines = fetch_ytm_local(title, artist, resolved_video.as_deref());
+    if local_lines.is_none() && resolved_video.is_none() {
+        // Kuyrukta yoksa başlık + sanatçı ile video kimliğini çöz ve
+        // aynı kimliğin yerel ytm-rs cache dosyasını doğrudan dene.
+        resolved_video = search_video_id(agent, title, artist);
+        if let Some(id) = resolved_video.as_deref() {
+            local_lines = fetch_ytm_local(title, artist, Some(id));
+        }
+    }
+    if let Some(lines) = local_lines {
         if has_timing(&lines) {
             return (true, true, lines);
         }
@@ -454,7 +464,7 @@ fn fetch_lyrics(
             return (true, true, lines);
         }
     }
-    let resolved_video = video_id.or_else(|| search_video_id(agent, title, artist));
+    let resolved_video = resolved_video.or_else(|| search_video_id(agent, title, artist));
     if let Some(id) = resolved_video {
         if let Some(lines) = inner_tube_plain(agent, &id) {
             return (true, false, lines);
@@ -713,7 +723,7 @@ fn fetch_ytm_local(title: &str, artist: &str, known_video_id: Option<&str>) -> O
     best.map(|(_, lines)| lines)
 }
 
-fn ytm_current_video_id(home: &Path, title: &str, _artist: &str) -> Option<String> {
+fn ytm_current_video_id(home: &Path, title: &str, artist: &str) -> Option<String> {
     let raw = fs::read_to_string(home.join(".local/share/ytm-rs/app.ron")).ok()?;
     let key = raw.find("\"session\"")?;
     let colon = key + raw[key..].find(':')?;
@@ -739,20 +749,43 @@ fn ytm_current_video_id(home: &Path, title: &str, _artist: &str) -> Option<Strin
         .get("index")
         .and_then(|v| v.as_u64())
         .unwrap_or(0) as usize;
-    let wanted = normalize(title);
-    let mut chosen = queue.get(index);
-    if !wanted.is_empty() {
-        let matches = chosen
-            .map(|item| {
-                let n = normalize(item.get("title").and_then(|v| v.as_str()).unwrap_or(""));
-                !n.is_empty() && (n.contains(&wanted) || wanted.contains(&n))
+
+    let wanted_title = normalize(title);
+    let wanted_artist = normalize(artist);
+    let title_matches = |item: &Value| {
+        let n = normalize(item.get("title").and_then(|v| v.as_str()).unwrap_or(""));
+        !wanted_title.is_empty()
+            && !n.is_empty()
+            && (n.contains(&wanted_title) || wanted_title.contains(&n))
+    };
+    let artist_matches = |item: &Value| {
+        if wanted_artist.is_empty() {
+            return true;
+        }
+        item.get("artists")
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter().any(|a| {
+                    let n = normalize(a.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+                    !n.is_empty()
+                        && (n.contains(&wanted_artist) || wanted_artist.contains(&n))
+                })
             })
-            .unwrap_or(false);
-        if !matches {
-            chosen = queue.iter().find(|item| {
-                let n = normalize(item.get("title").and_then(|v| v.as_str()).unwrap_or(""));
-                !n.is_empty() && (n.contains(&wanted) || wanted.contains(&n))
-            });
+            .unwrap_or(false)
+    };
+    let matches_item = |item: &Value| title_matches(item) && artist_matches(item);
+
+    let mut chosen = queue.get(index).filter(|item| matches_item(item));
+    if chosen.is_none() {
+        chosen = queue.iter().find(|item| matches_item(item));
+    }
+    if chosen.is_none() && !wanted_title.is_empty() {
+        // Sanatçı bilgisi eşleşmediyse, yalnızca tek bir başlık adayı varsa kullan.
+        let mut candidates = queue.iter().filter(|item| title_matches(item));
+        if let Some(first) = candidates.next() {
+            if candidates.next().is_none() {
+                chosen = Some(first);
+            }
         }
     }
     chosen
@@ -805,6 +838,23 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
         let text = raw.get("text").and_then(|v| v.as_str()).unwrap_or("");
         let start = raw.get("start").and_then(|v| v.as_u64()).unwrap_or(0);
         let dur = raw.get("dur").and_then(|v| v.as_u64()).unwrap_or(0);
+        let instrumental = raw
+            .get("instrumental")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        // ytm-rs'nin açıkça işaretlediği ara müzik bölümlerini koru.
+        if instrumental {
+            if dur > 0 {
+                lines.push(LyricLine {
+                    start_ms: start,
+                    end_ms: start + dur,
+                    text: "♪".into(),
+                    words: Vec::new(),
+                    is_instrumental: true,
+                });
+            }
+            continue;
+        }
         // Zaman damgası olmayan düz kaynakları atla; aksi halde tüm satırlar 0 ms olur.
         if start == 0 && dur == 0 {
             continue;
@@ -832,6 +882,9 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
     lines.sort_by_key(|l| l.start_ms);
     let len = lines.len();
     for i in 0..len {
+        if lines[i].is_instrumental {
+            continue;
+        }
         let next = if i + 1 < len {
             lines[i + 1].start_ms
         } else {
@@ -1147,57 +1200,87 @@ fn insert_instrumentals(
     lines: Vec<LyricLine>,
     segments: Vec<InstrumentalSegment>,
 ) -> Vec<LyricLine> {
+    if segments.is_empty() {
+        return lines;
+    }
     let mut out = Vec::new();
     let mut index = 0usize;
     for segment in segments {
+        let already = lines.iter().any(|line| {
+            line.is_instrumental
+                && segment.start_ms < line.end_ms
+                && segment.end_ms > line.start_ms
+        }) || out.iter().any(|line: &LyricLine| {
+            line.is_instrumental
+                && segment.start_ms < line.end_ms
+                && segment.end_ms > line.start_ms
+        });
         while index < lines.len() && lines[index].start_ms < segment.start_ms {
             out.push(lines[index].clone());
             index += 1;
         }
-        out.push(LyricLine {
-            start_ms: segment.start_ms,
-            end_ms: segment.end_ms,
-            text: "♪".into(),
-            words: Vec::new(),
-            is_instrumental: true,
-        });
+        if !already {
+            out.push(LyricLine {
+                start_ms: segment.start_ms,
+                end_ms: segment.end_ms,
+                text: "♪".into(),
+                words: Vec::new(),
+                is_instrumental: true,
+            });
+        }
     }
     while index < lines.len() {
         out.push(lines[index].clone());
         index += 1;
     }
+    out.sort_by_key(|line| line.start_ms);
     out
 }
 
 fn find_instrumentals(lines: &[LyricLine], duration_ms: u64) -> Vec<InstrumentalSegment> {
-    let mut out = Vec::new();
-    if lines.is_empty() {
-        return out;
+    let vocal: Vec<&LyricLine> = lines
+        .iter()
+        .filter(|line| !line.is_instrumental && !line.text.trim().is_empty())
+        .collect();
+    if vocal.is_empty() {
+        return Vec::new();
     }
-    if lines[0].start_ms > 1_500 {
+    let mut out: Vec<InstrumentalSegment> = Vec::new();
+    let covered = |start: u64, end: u64| {
+        lines.iter().any(|line| {
+            line.is_instrumental && start < line.end_ms && end > line.start_ms
+        })
+    };
+    let mut push = |start: u64, end: u64| {
+        if end <= start.saturating_add(500) || covered(start, end) {
+            return;
+        }
+        if out
+            .iter()
+            .any(|seg| start < seg.end_ms && end > seg.start_ms)
+        {
+            return;
+        }
         out.push(InstrumentalSegment {
-            start_ms: 0,
-            end_ms: lines[0].start_ms,
+            start_ms: start,
+            end_ms: end,
         });
+    };
+    if vocal[0].start_ms > 1_500 {
+        push(0, vocal[0].start_ms);
     }
-    for i in 0..lines.len().saturating_sub(1) {
-        let line = &lines[i];
-        let vocal_end = line.end_ms.max(line.start_ms);
-        let next = lines[i + 1].start_ms;
-        if next > vocal_end.saturating_add(3_500) {
-            out.push(InstrumentalSegment {
-                start_ms: vocal_end,
-                end_ms: next,
-            });
+    for i in 0..vocal.len().saturating_sub(1) {
+        let end = vocal[i].end_ms.max(vocal[i].start_ms);
+        let next = vocal[i + 1].start_ms;
+        if next > end.saturating_add(3_500) {
+            push(end, next);
         }
     }
-    let last = lines.last().unwrap();
+    let last = vocal.last().unwrap();
     if duration_ms > last.end_ms.saturating_add(3_500) {
-        out.push(InstrumentalSegment {
-            start_ms: last.end_ms,
-            end_ms: duration_ms,
-        });
+        push(last.end_ms, duration_ms);
     }
+    out.sort_by_key(|seg| seg.start_ms);
     out
 }
 
@@ -1210,7 +1293,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v5|{}|{}|{}|{}|{}|{}",
+        "v6|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
