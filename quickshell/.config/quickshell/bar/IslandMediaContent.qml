@@ -39,6 +39,7 @@ Item {
 
     readonly property color text2: "#A8A8AD"
     readonly property color text3: "#6F6F75"
+    property color activeFillColor: "#FFFFFF"
 
     function pad(n) { return n < 10 ? "0" + n : "" + n }
     function formatTime(s) {
@@ -60,37 +61,6 @@ Item {
         player.loopState = s === MprisLoopState.None
             ? MprisLoopState.Playlist
             : (s === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None)
-    }
-    function esc(s) {
-        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;").replace(/\"/g, "&quot;")
-    }
-    function white(alpha) {
-        var a = Math.round(Math.max(0, Math.min(1, alpha)) * 255)
-        return "#" + a.toString(16).padStart(2, "0") + "FFFFFF"
-    }
-    function smooth(t) {
-        t = Math.max(0, Math.min(1, t))
-        return t * t * (3 - 2 * t)
-    }
-    function lineMarkup(line, pos) {
-        var words = line.words || []
-        if (words.length === 0) return esc(line.text || "")
-        var out = ""
-        for (var i = 0; i < words.length; i++) {
-            var w = words[i]
-            var a = 0.34
-            var weight = 400
-            if (pos >= w.startMs) {
-                weight = 700
-                a = pos >= w.endMs
-                    ? 1.0
-                    : 0.34 + 0.66 * smooth((pos - w.startMs) / Math.max(1, w.endMs - w.startMs))
-            }
-            out += "<span style=\"color:" + white(a) + "; font-weight:" + weight + "\">"
-                + esc(w.word) + "</span>"
-        }
-        return out
     }
     function lineClicked(line) {
         if (!line) return
@@ -380,7 +350,7 @@ Item {
     }
 
     // ============================================================
-    // SAĞ SÜTUN — çerçevesiz, kutusuz, şeritsiz söz akışı
+    // SAĞ SÜTUN — kelime bazlı karaoke akışı, kutusuz/şeritsiz
     // ============================================================
     Item {
         id: lyricsColumn
@@ -397,49 +367,110 @@ Item {
             id: lyricsList
             anchors.fill: parent
             clip: true
-            spacing: 11
+            spacing: 4
             model: LyricsService.lines
             currentIndex: Math.max(0, LyricsService.lineIndexAt(root.positionMs))
             highlightFollowsCurrentItem: true
-            highlightMoveDuration: 260
+            highlightMoveDuration: 300
             highlightMoveVelocity: -1
-            highlightRangeMode: ListView.ApplyRange
-            preferredHighlightBegin: height / 2 - 24
-            preferredHighlightEnd: height / 2 + 24
+            highlightRangeMode: ListView.StrictlyEnforceRange
+            preferredHighlightBegin: 36
+            preferredHighlightEnd: 74
             boundsBehavior: Flickable.StopAtBounds
             interactive: true
 
-            // Görünmez highlight: sadece yumuşak dikey ortalama için.
-            highlight: Item { width: lyricsList.width; height: 48 }
+            // Yalnızca konum için görünmez highlight.
+            highlight: Item { width: lyricsList.width; height: 38 }
+
+            Behavior on contentY {
+                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+            }
 
             delegate: Item {
                 id: lineItem
                 width: lyricsList.width
-                height: Math.max(32, lineText.implicitHeight + 8)
+                height: Math.max(30, wordsFlow.implicitHeight + 8)
                 property var line: modelData
                 property bool active: index === lyricsList.currentIndex
-                readonly property real centerDist:
-                    Math.abs((y + height / 2) - (lyricsList.contentY + lyricsList.height / 2))
-                readonly property real fade:
-                    Math.max(0, Math.min(1, 1 - centerDist / Math.max(1, lyricsList.height / 2)))
-                opacity: fade
-                scale: 0.92 + 0.08 * fade
+                readonly property real viewY: y - lyricsList.contentY
+                readonly property real edgeFade: {
+                    if (viewY < 34)
+                        return Math.max(0, Math.min(1, viewY / 34))
+                    if (viewY + height > lyricsList.height - 48)
+                        return Math.max(0, Math.min(1,
+                            (lyricsList.height - 48 - viewY) / Math.max(1, height)))
+                    return 1
+                }
+                opacity: (active ? 1.0 : 0.28) * edgeFade
+                scale: active ? 1.02 : 1.0
                 transformOrigin: Item.Center
 
+                Flow {
+                    id: wordsFlow
+                    x: 4
+                    width: parent.width - 8
+                    spacing: 4
+                    Repeater {
+                        model: lineItem.line.words || []
+                        delegate: Item {
+                            id: wordItem
+                            property var wordData: modelData
+                            property string cleanWord: String(wordData.word || "").trim()
+                            property bool activeLine: lineItem.active
+                            property real fill: {
+                                if (!activeLine || cleanWord === "") return 0
+                                var at = root.positionMs
+                                if (at <= wordData.startMs) return 0
+                                if (at >= wordData.endMs) return 1
+                                return (at - wordData.startMs)
+                                    / Math.max(1, wordData.endMs - wordData.startMs)
+                            }
+                            width: cleanWord === "" ? 0 : wordText.implicitWidth
+                            height: wordText.implicitHeight
+                            visible: cleanWord !== ""
+
+                            Text {
+                                id: wordText
+                                text: wordItem.cleanWord
+                                color: lineItem.active ? "#4DFFFFFF" : "#FFFFFFFF"
+                                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                font.pixelSize: 18
+                                font.weight: Font.Bold
+                                textFormat: Text.PlainText
+                                wrapMode: Text.NoWrap
+                            }
+
+                            // Okunan kısmı soldan sağa dolduran üst katman.
+                            Item {
+                                width: wordText.implicitWidth * wordItem.fill
+                                height: wordText.implicitHeight
+                                clip: true
+                                Text {
+                                    text: wordItem.cleanWord
+                                    color: root.activeFillColor
+                                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                    font.pixelSize: 18
+                                    font.weight: Font.Bold
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.NoWrap
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Kelime dizisi boşsa (beklenmez) düz metin yedeği.
                 Text {
-                    id: lineText
+                    visible: (lineItem.line.words || []).length === 0
                     x: 4
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - 8
-                    text: lineItem.active
-                        ? root.lineMarkup(lineItem.line, root.positionMs)
-                        : root.esc(lineItem.line.text || "")
-                    textFormat: Text.StyledText
-                    color: lineItem.active ? "#FFFFFF" : "#B4FFFFFF"
+                    text: lineItem.line.text || ""
+                    color: lineItem.active ? root.activeFillColor : "#FFFFFFFF"
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
-                    font.pixelSize: lineItem.active ? 13 : 12
+                    font.pixelSize: 18
+                    font.weight: Font.Bold
                     wrapMode: Text.Wrap
-                    lineHeight: 1.13
                 }
 
                 MouseArea {

@@ -1,4 +1,5 @@
 use crate::hub::Hub;
+use flate2::read::GzDecoder;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -178,6 +179,19 @@ fn fetch_lyrics(
     duration: f64,
     duration_ms: u64,
 ) -> (bool, bool, Vec<LyricLine>) {
+    // 1) ytm-rs yerel cache/verisi (YouTube Music rich/line lyrics)
+    if let Some(lines) = fetch_ytm_local(title, artist) {
+        if has_timing(&lines) {
+            return (true, true, lines);
+        }
+    }
+    // 2) NetEase YRC (word-level timings)
+    if let Some(lines) = fetch_netease(agent, title, artist) {
+        if !lines.is_empty() {
+            return (true, true, lines);
+        }
+    }
+
     let mut synced: Option<String> = None;
     let mut plain: Option<String> = None;
 
@@ -376,18 +390,25 @@ fn distribute_words(text: &str, start: u64, end: u64) -> Vec<LyricWord> {
             }
         })
         .collect();
-    let total: usize = tokens.iter().map(|w| w.chars().count().max(1)).sum();
-    let span = end.saturating_sub(start).max(1) as f64;
+    let weights: Vec<usize> = tokens
+        .iter()
+        .map(|word| syllable_count(word).max(1))
+        .collect();
+    let total_syllables: usize = weights.iter().sum();
+    let total_weight: usize = weights.iter().sum();
+    let raw_span = end.saturating_sub(start);
+    let vocal_span = raw_span.min((total_syllables as u64 * 230 + 350).max(1));
     let mut cumulative = 0usize;
     let mut words = Vec::with_capacity(tokens.len());
     for (i, token) in tokens.iter().enumerate() {
-        let chars = token.chars().count().max(1);
-        let word_start = start + (span * cumulative as f64 / total as f64) as u64;
-        cumulative += chars;
+        let weight = weights[i];
+        let word_start =
+            start + (vocal_span as f64 * cumulative as f64 / total_weight as f64) as u64;
+        cumulative += weight;
         let word_end = if i + 1 == tokens.len() {
-            end
+            start + vocal_span
         } else {
-            start + (span * cumulative as f64 / total as f64) as u64
+            start + (vocal_span as f64 * cumulative as f64 / total_weight as f64) as u64
         };
         words.push(LyricWord {
             word: token.clone(),
@@ -397,6 +418,407 @@ fn distribute_words(text: &str, start: u64, end: u64) -> Vec<LyricWord> {
     }
     words
 }
+
+fn syllable_count(word: &str) -> usize {
+    let vowels = ['a', 'e', 'ı', 'i', 'o', 'ö', 'u', 'ü', 'â', 'î', 'û'];
+    word.to_lowercase()
+        .chars()
+        .filter(|c| vowels.contains(c))
+        .count()
+}
+
+fn has_timing(lines: &[LyricLine]) -> bool {
+    lines.iter().any(|line| line.end_ms > line.start_ms + 1)
+}
+
+fn normalize(text: &str) -> String {
+    text.to_lowercase()
+        .chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect()
+}
+
+fn parse_ms_value(raw: &str) -> Option<u64> {
+    let raw = raw.trim();
+    if raw.contains(':') {
+        parse_timestamp(raw)
+    } else {
+        raw.parse::<u64>().ok()
+    }
+}
+
+fn fetch_ytm_local(title: &str, artist: &str) -> Option<Vec<LyricLine>> {
+    let home = PathBuf::from(std::env::var("HOME").ok()?);
+    let video_id = ytm_current_video_id(&home, title, artist)?;
+    let dir = home.join(".local/share/ytm-rs/lyrics_cache");
+    let prefix = format!("{video_id}-");
+    let mut best: Option<(usize, Vec<LyricLine>)> = None;
+    for entry in fs::read_dir(dir).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !name.starts_with(&prefix) || !name.ends_with(".json.gz") {
+            continue;
+        }
+        let Ok(file) = fs::File::open(entry.path()) else {
+            continue;
+        };
+        let Ok(value) = serde_json::from_reader::<_, Value>(GzDecoder::new(file)) else {
+            continue;
+        };
+        let Some(sources) = value
+            .get("set")
+            .and_then(|v| v.get("sources"))
+            .and_then(|v| v.as_array())
+        else {
+            continue;
+        };
+        for source in sources {
+            let lines = parse_ytm_source(source);
+            if lines.is_empty() {
+                continue;
+            }
+            let raw_parts: usize = source
+                .get("lines")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .map(|line| {
+                            line.get("parts")
+                                .and_then(|v| v.as_array())
+                                .map(|p| p.len())
+                                .unwrap_or(0)
+                        })
+                        .sum()
+                })
+                .unwrap_or(0);
+            let score = raw_parts * 10 + lines.len();
+            if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
+                best = Some((score, lines));
+            }
+        }
+    }
+    best.map(|(_, lines)| lines)
+}
+
+fn ytm_current_video_id(home: &Path, title: &str, _artist: &str) -> Option<String> {
+    let raw = fs::read_to_string(home.join(".local/share/ytm-rs/app.ron")).ok()?;
+    let key = raw.find("\"session\"")?;
+    let colon = key + raw[key..].find(':')?;
+    let quote = colon + raw[colon..].find('"')?;
+    let bytes = raw.as_bytes();
+    let mut i = quote + 1;
+    let mut end = None;
+    while i < bytes.len() {
+        if bytes[i] == b'\\' {
+            i += 2;
+        } else if bytes[i] == b'"' {
+            end = Some(i);
+            break;
+        } else {
+            i += 1;
+        }
+    }
+    let quoted = &raw[quote..=end?];
+    let decoded = decode_ron_string(&quoted[1..quoted.len() - 1])?;
+    let session: Value = serde_json::from_str(&decoded).ok()?;
+    let queue = session.get("queue")?.as_array()?;
+    let index = session
+        .get("index")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as usize;
+    let wanted = normalize(title);
+    let mut chosen = queue.get(index);
+    if !wanted.is_empty() {
+        let matches = chosen
+            .map(|item| {
+                let n = normalize(item.get("title").and_then(|v| v.as_str()).unwrap_or(""));
+                !n.is_empty() && (n.contains(&wanted) || wanted.contains(&n))
+            })
+            .unwrap_or(false);
+        if !matches {
+            chosen = queue.iter().find(|item| {
+                let n = normalize(item.get("title").and_then(|v| v.as_str()).unwrap_or(""));
+                !n.is_empty() && (n.contains(&wanted) || wanted.contains(&n))
+            });
+        }
+    }
+    chosen
+        .and_then(|item| item.get("id"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+}
+
+fn decode_ron_string(input: &str) -> Option<String> {
+    let chars: Vec<char> = input.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '\\' && i + 1 < chars.len() {
+            let c = chars[i + 1];
+            match c {
+                'n' => out.push('\n'),
+                'r' => out.push('\r'),
+                't' => out.push('\t'),
+                '"' => out.push('"'),
+                '\\' => out.push('\\'),
+                '\'' => out.push('\''),
+                '/' => out.push('/'),
+                'u' if i + 5 < chars.len() => {
+                    let hex: String = chars[i + 2..i + 6].iter().collect();
+                    if let Ok(code) = u32::from_str_radix(&hex, 16) {
+                        if let Some(ch) = char::from_u32(code) {
+                            out.push(ch);
+                        }
+                    }
+                    i += 4;
+                }
+                _ => out.push(c),
+            }
+            i += 2;
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    Some(out)
+}
+
+fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
+    let Some(raw_lines) = source.get("lines").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let mut lines = Vec::new();
+    for raw in raw_lines {
+        let text = raw.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        let start = raw.get("start").and_then(|v| v.as_u64()).unwrap_or(0);
+        let dur = raw.get("dur").and_then(|v| v.as_u64()).unwrap_or(0);
+        // Zaman damgası olmayan düz kaynakları atla; aksi halde tüm satırlar 0 ms olur.
+        if start == 0 && dur == 0 {
+            continue;
+        }
+        let words = parse_ytm_parts(raw.get("parts"));
+        if text.trim().is_empty() && words.is_empty() {
+            continue;
+        }
+        let display = if text.trim().is_empty() {
+            words.iter().map(|w| w.word.as_str()).collect::<String>()
+        } else {
+            text.trim().to_string()
+        };
+        if display.trim().is_empty() {
+            continue;
+        }
+        lines.push(LyricLine {
+            start_ms: start,
+            end_ms: start + dur.max(1),
+            text: display,
+            words,
+        });
+    }
+    lines.sort_by_key(|l| l.start_ms);
+    let len = lines.len();
+    for i in 0..len {
+        let next = if i + 1 < len {
+            lines[i + 1].start_ms
+        } else {
+            lines[i].end_ms.max(lines[i].start_ms + 2500)
+        };
+        let mut end = if lines[i].end_ms > lines[i].start_ms {
+            lines[i].end_ms
+        } else {
+            next
+        };
+        end = end.max(lines[i].start_ms + 1);
+        lines[i].end_ms = end;
+        if lines[i].words.is_empty() {
+            lines[i].words = distribute_words(&lines[i].text, lines[i].start_ms, end);
+        } else {
+            let line_start = lines[i].start_ms;
+            for word in lines[i].words.iter_mut() {
+                word.start_ms = word.start_ms.max(line_start);
+                word.end_ms = word.end_ms.max(word.start_ms + 1);
+            }
+        }
+    }
+    lines
+}
+
+fn parse_ytm_parts(parts: Option<&Value>) -> Vec<LyricWord> {
+    let Some(parts) = parts.and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let mut words = Vec::new();
+    let mut current: Option<(u64, u64, String)> = None;
+    let flush = |current: &mut Option<(u64, u64, String)>, words: &mut Vec<LyricWord>| {
+        if let Some((start, end, text)) = current.take() {
+            if !text.trim().is_empty() {
+                words.push(LyricWord {
+                    word: text,
+                    start_ms: start,
+                    end_ms: end.max(start + 1),
+                });
+            }
+        }
+    };
+    for part in parts {
+        let text = part.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        let start = part.get("start").and_then(|v| v.as_u64()).unwrap_or(0);
+        let dur = part.get("dur").and_then(|v| v.as_u64()).unwrap_or(0);
+        if text.trim().is_empty() {
+            flush(&mut current, &mut words);
+            continue;
+        }
+        if let Some((_, end, word)) = current.as_mut() {
+            word.push_str(text);
+            *end = start + dur;
+        } else {
+            current = Some((start, start + dur, text.to_string()));
+        }
+    }
+    flush(&mut current, &mut words);
+    words
+}
+
+fn fetch_netease(agent: &ureq::Agent, title: &str, artist: &str) -> Option<Vec<LyricLine>> {
+    if title.trim().is_empty() {
+        return None;
+    }
+    let q = format!("{} {}", artist, title);
+    let search_url = format!(
+        "https://music.163.com/api/search/get?s={}&type=1&limit=5",
+        enc(q.trim())
+    );
+    let value = netease_json(agent, &search_url)?;
+    let songs = value
+        .get("result")
+        .and_then(|v| v.get("songs"))
+        .and_then(|v| v.as_array())?;
+    let wanted = normalize(title);
+    let song = songs
+        .iter()
+        .find(|song| {
+            let n = normalize(song.get("name").and_then(|v| v.as_str()).unwrap_or(""));
+            !wanted.is_empty() && (n.contains(&wanted) || wanted.contains(&n))
+        })
+        .or_else(|| songs.first())?;
+    let id = song.get("id").and_then(|v| v.as_i64())?;
+    let lyric_url =
+        format!("https://music.163.com/api/song/lyric?id={id}&lv=-1&kv=-1&tv=-1&yv=-1");
+    let value = netease_json(agent, &lyric_url)?;
+    let raw = value
+        .get("yrc")
+        .and_then(|v| v.get("lyric"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    if raw.trim().is_empty() {
+        return None;
+    }
+    let lines = parse_yrc(raw);
+    if lines.is_empty() {
+        None
+    } else {
+        Some(lines)
+    }
+}
+
+fn netease_json(agent: &ureq::Agent, url: &str) -> Option<Value> {
+    let resp = agent
+        .get(url)
+        .set(
+            "User-Agent",
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36",
+        )
+        .set("Referer", "https://music.163.com/")
+        .call()
+        .ok()?;
+    serde_json::from_str(&resp.into_string().ok()?).ok()
+}
+
+fn parse_yrc(raw: &str) -> Vec<LyricLine> {
+    let mut lines = Vec::new();
+    for raw_line in raw.lines() {
+        let line = raw_line.trim();
+        if !line.starts_with('[') {
+            continue;
+        }
+        let Some(close) = line.find(']') else {
+            continue;
+        };
+        let header = &line[1..close];
+        let mut hp = header.split(',');
+        let Some(start) = hp.next().and_then(parse_ms_value) else {
+            continue;
+        };
+        let dur = hp.next().and_then(parse_ms_value).unwrap_or(0);
+        let body = &line[close + 1..];
+        let mut words = Vec::new();
+        let mut pos = 0usize;
+        while let Some(open_rel) = body[pos..].find('(') {
+            let open = pos + open_rel;
+            let Some(close_rel) = body[open..].find(')') else {
+                break;
+            };
+            let close2 = open + close_rel;
+            let meta = &body[open + 1..close2];
+            let mut mp = meta.split(',');
+            let Some(wstart) = mp.next().and_then(parse_ms_value) else {
+                break;
+            };
+            let wdur = mp.next().and_then(parse_ms_value).unwrap_or(0);
+            let text_start = close2 + 1;
+            let next = body[text_start..]
+                .find('(')
+                .map(|v| text_start + v)
+                .unwrap_or(body.len());
+            let text = body[text_start..next].trim();
+            if !text.is_empty() {
+                words.push(LyricWord {
+                    word: text.to_string(),
+                    start_ms: wstart,
+                    end_ms: (wstart + wdur).max(wstart + 1),
+                });
+            }
+            pos = next;
+        }
+        if words.is_empty() {
+            continue;
+        }
+        let text = words
+            .iter()
+            .map(|w| w.word.as_str())
+            .collect::<Vec<_>>()
+            .join(" ");
+        if text.contains("作词")
+            || text.contains("作曲")
+            || text.contains("制作人")
+            || text.contains("编曲")
+        {
+            continue;
+        }
+        lines.push(LyricLine {
+            start_ms: start,
+            end_ms: (start + dur).max(start + 1),
+            text,
+            words,
+        });
+    }
+    lines.sort_by_key(|l| l.start_ms);
+    let len = lines.len();
+    for i in 0..len {
+        let next = if i + 1 < len {
+            lines[i + 1].start_ms
+        } else {
+            lines[i].end_ms
+        };
+        lines[i].end_ms = lines[i].end_ms.max(next).max(lines[i].start_ms + 1);
+        let line_start = lines[i].start_ms;
+        for word in lines[i].words.iter_mut() {
+            word.start_ms = word.start_ms.max(line_start);
+            word.end_ms = word.end_ms.max(word.start_ms + 1);
+        }
+    }
+    lines
+}
+
 
 fn parse_word_tags(text: &str) -> (Vec<(u64, String)>, String) {
     let mut words: Vec<(u64, String)> = Vec::new();
@@ -492,7 +914,7 @@ fn parse_offset(raw: &str) -> i64 {
 
 fn track_key(title: &str, artist: &str, album: &str, duration: f64, art_url: &str) -> String {
     hash_hex(&format!(
-        "v2|{}|{}|{}|{}|{}",
+        "v3|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -692,5 +1114,34 @@ mod tests {
         let lines = parse_plain("one\ntwo\n");
         assert_eq!(lines.len(), 2);
         assert!(lines.iter().all(|l| l.start_ms == 0 && l.words.is_empty()));
+    }
+
+    #[test]
+    fn vocal_cap_stops_words_before_long_instrumental() {
+        let words = distribute_words("one two three four", 1_000, 10_000);
+        assert_eq!(words.len(), 4);
+        let cap = 7 * 230 + 350;
+        assert!(words.last().unwrap().end_ms <= 1_000 + cap);
+        assert!(words.last().unwrap().end_ms < 10_000);
+    }
+
+    #[test]
+    fn parses_netease_yrc_absolute_timings() {
+        let lines = parse_yrc(
+            "[23550,120](23550,120,0)Yeah\n[27360,1290](27360,240,0)I've (27600,90,0)been (27690,360,0)tryna (28050,600,0)call\n",
+        );
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].words[0].word, "Yeah");
+        assert_eq!(lines[1].words.len(), 4);
+        assert_eq!(lines[1].words[0].start_ms, 27_360);
+        assert_eq!(lines[1].words[0].end_ms, 27_600);
+        assert_eq!(lines[1].words[3].word, "call");
+    }
+
+    #[test]
+    fn decodes_ron_escaped_json_string() {
+        let decoded = decode_ron_string(r#"{"title":"LUPI\'O","q":"a\"b"}"#).unwrap();
+        assert!(decoded.contains("LUPI'O"));
+        assert!(decoded.contains("a\"b"));
     }
 }
