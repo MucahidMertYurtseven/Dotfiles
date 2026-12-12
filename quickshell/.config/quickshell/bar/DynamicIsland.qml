@@ -44,8 +44,8 @@ Item {
 
     // ---- boyutlar -------------------------------------------------
     readonly property real clockW: Math.min(maxWidth, clockRow.implicitWidth + 34)
-    readonly property real mediaW: Math.min(maxWidth, 300)
-    readonly property real weatherW: Math.min(maxWidth, 230)
+    readonly property real mediaW: Math.min(maxWidth, Math.max(180, mediaRow.implicitWidth + 32))
+    readonly property real weatherW: Math.min(maxWidth, Math.max(162, weatherRow.implicitWidth + 32))
 
     readonly property real targetWidth: {
         if (activeName === "calendar") return Math.min(maxWidth, calendarAddOpen ? 820 : 520)
@@ -139,7 +139,10 @@ Item {
             var vol = Math.pow(peak, 1.2)
             for (var i = 0; i < 5; i++) {
                 var base = 3 + Math.abs(Math.sin(i * 1.1 + root._eqTick * 0.25)) * 9
-                arr.push(Math.round(vol > 0.02 ? 3 + vol * base * 4 : base * 0.5))
+                var h = vol > 0.02 ? 3 + vol * base * 4 : base * 0.5
+                // Kapsül gövdesi 32 px: çubuklar 3..16 px aralığında kalmalı,
+                // aksi halde tam seste üstten/alttan kırpılıyor.
+                arr.push(Math.max(3, Math.min(16, Math.round(h))))
             }
             root._bars = arr
         }
@@ -150,8 +153,8 @@ Item {
         id: bg
         anchors.fill: parent
         radius: root.cornerRadius
-        color: "#000000"
-        border.color: root.expanded ? "#222222" : "#2a2a2a"
+        color: "#0A0A0C"
+        border.color: root.expanded ? "#222226" : "#2a2a2e"
         border.width: 1
         clip: true
 
@@ -271,6 +274,7 @@ Item {
                 }
 
                 Row {
+                    id: weatherRow
                     anchors.centerIn: parent
                     spacing: 7
 
@@ -298,7 +302,7 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 104
+                        width: Math.min(implicitWidth, 120)
                         text: WeatherService.city
                         color: root.theme ? root.theme.textMuted : "#9a9a9a"
                         font.pixelSize: 11
