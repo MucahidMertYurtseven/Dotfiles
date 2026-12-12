@@ -418,8 +418,8 @@ Item {
         // ---- sağ blok: kelime karaoke ----
         Item {
             id: lyricsContainer
-            x: 280; y: 18
-            width: 280; height: 234
+            x: 280; y: 14
+            width: 280; height: 244
             opacity: root.syncedMode ? 1 : 0
             visible: opacity > 0
             enabled: root.syncedMode
@@ -430,8 +430,9 @@ Item {
                 id: lyricsList
                 anchors.fill: parent
                 clip: true
-                spacing: 8
-                rightMargin: 22
+                spacing: 2
+                leftMargin: 10
+                rightMargin: 20
                 reuseItems: false
                 model: LyricsService.lines
                 currentIndex: Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs))
@@ -439,43 +440,61 @@ Item {
                 highlightMoveDuration: 320
                 highlightMoveVelocity: -1
                 highlightRangeMode: ListView.StrictlyEnforceRange
-                preferredHighlightBegin: Math.round(lyricsContainer.height * 0.40)
-                preferredHighlightEnd: Math.round(lyricsContainer.height * 0.40) + 46
+                preferredHighlightBegin: Math.round(lyricsContainer.height * 0.38)
+                preferredHighlightEnd: Math.round(lyricsContainer.height * 0.38) + 40
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
 
-                highlight: Item { width: lyricsList.width; height: 46 }
+                highlight: Item { width: lyricsList.width; height: 40 }
                 Behavior on contentY {
                     NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
                 }
 
                 delegate: Item {
                     id: lineItem
-                    width: lyricsList.width
-                    height: rowContent.implicitHeight + 10
+                    width: lyricsList.width - lyricsList.leftMargin - lyricsList.rightMargin
+                    height: rowContent.implicitHeight + 2
                     property var line: modelData
                     readonly property bool isCurrentLine: index === lyricsList.currentIndex
                     readonly property real itemTop: y - lyricsList.contentY
                     readonly property real itemBottom: itemTop + height
+                    readonly property real itemCenterY: itemTop + height / 2
+                    readonly property real activeCenterY: lyricsList.height * 0.38 + 20
+                    readonly property real d: Math.max(0, Math.min(1,
+                        Math.abs(itemCenterY - activeCenterY)
+                        / Math.max(1, lyricsList.height * 0.48)))
+                    readonly property real blurAmount: isCurrentLine ? 0.0
+                        : d < 0.34 ? 0.20
+                        : d < 0.60 ? 0.48
+                        : 0.80
                     readonly property real edgeFade: {
-                        var topFade = Math.max(0, Math.min(1, itemTop / 42))
+                        var topFade = Math.max(0, Math.min(1, itemCenterY / 20))
                         var bottomFade = Math.max(0, Math.min(1,
-                            (lyricsList.height - itemBottom) / 42))
+                            (lyricsList.height - itemCenterY) / 20))
                         var t = Math.min(topFade, bottomFade)
                         return t * t * (3 - 2 * t)
                     }
-                    opacity: edgeFade
+                    readonly property real lineOpacity: isCurrentLine ? 1.0
+                        : d < 0.34 ? 0.44
+                        : d < 0.60 ? 0.28
+                        : 0.28 * edgeFade
+                    opacity: lineOpacity
 
                     Item {
                         id: rowContent
                         width: parent.width
-                        implicitHeight: Math.max(30, wordsFlow.implicitHeight + 8)
+                        implicitHeight: Math.max(30,
+                            wordsFlow.implicitHeight + 12,
+                            plainText.visible ? plainText.implicitHeight : 0,
+                            instrumentBase.visible ? instrumentBase.implicitHeight + 12 : 0)
                         height: implicitHeight
+                        visible: lineItem.isCurrentLine
 
                         Flow {
                             id: wordsFlow
                             x: 4
-                            width: lyricsList.width - 22
+                            y: 6
+                            width: parent.width - 20
                             spacing: 4
                             Repeater {
                                 model: lineItem.line.words || []
@@ -499,9 +518,9 @@ Item {
                                     Text {
                                         id: wordText
                                         text: wordItem.cleanWord
-                                        color: "#47FFFFFF"
+                                        color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#FFFFFFFF"
                                         font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                        font.pixelSize: 18
+                                        font.pixelSize: 17
                                         font.weight: Font.Bold
                                         textFormat: Text.PlainText
                                         wrapMode: Text.NoWrap
@@ -515,7 +534,7 @@ Item {
                                             text: wordItem.cleanWord
                                             color: root.activeFillColor
                                             font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                            font.pixelSize: 18
+                                            font.pixelSize: 17
                                             font.weight: Font.Bold
                                             textFormat: Text.PlainText
                                             wrapMode: Text.NoWrap
@@ -526,15 +545,19 @@ Item {
                         }
 
                         Text {
+                            id: plainText
                             visible: !lineItem.line.isInstrumental
                                 && (lineItem.line.words || []).length === 0
-                            x: 4
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: lyricsList.width - 22
+                            x: 0
+                            width: parent.width
+                            topPadding: 6
+                            bottomPadding: 6
+                            leftPadding: 4
+                            rightPadding: 16
                             text: lineItem.line.text || ""
-                            color: lineItem.isCurrentLine ? root.activeFillColor : "#47FFFFFF"
+                            color: lineItem.isCurrentLine ? root.activeFillColor : "#FFFFFFFF"
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
-                            font.pixelSize: 18
+                            font.pixelSize: 17
                             font.weight: Font.Bold
                             wrapMode: Text.Wrap
                         }
@@ -543,7 +566,7 @@ Item {
                             id: instrumentBase
                             visible: lineItem.line.isInstrumental === true
                             x: 4
-                            anchors.verticalCenter: parent.verticalCenter
+                            y: 6
                             text: "♪"
                             color: "#47FFFFFF"
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -553,7 +576,7 @@ Item {
                         Item {
                             visible: lineItem.line.isInstrumental === true
                             x: 4
-                            anchors.verticalCenter: parent.verticalCenter
+                            y: 6
                             width: instrumentBase.implicitWidth * (lineItem.isCurrentLine
                                 ? Math.max(0, Math.min(1,
                                     (root.smoothPosMs - lineItem.line.startMs)
@@ -569,6 +592,16 @@ Item {
                                 font.weight: Font.Bold
                             }
                         }
+                    }
+
+                    MultiEffect {
+                        anchors.fill: rowContent
+                        source: rowContent
+                        visible: !lineItem.isCurrentLine
+                        blurEnabled: !lineItem.isCurrentLine
+                        blurMax: 28
+                        blur: lineItem.blurAmount
+                        autoPaddingEnabled: false
                     }
 
                     MouseArea {
