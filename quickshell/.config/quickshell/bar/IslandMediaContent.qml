@@ -431,8 +431,8 @@ Item {
                 anchors.fill: parent
                 clip: true
                 spacing: 4
-                leftMargin: 12
-                rightMargin: 22
+                leftMargin: 0
+                rightMargin: 0
                 reuseItems: false
                 model: LyricsService.lines
                 currentIndex: Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs))
@@ -482,12 +482,12 @@ Item {
 
                         Item {
                             id: rowContent
-                            x: 28; y: 28
-                            width: lyricsList.width - 36
+                            x: 40; y: 28
+                            width: lyricsList.width - 34
                             readonly property real mainHeight: Math.max(30,
                                 wordsFlow.implicitHeight + 12,
                                 plainText.visible ? plainText.implicitHeight : 0,
-                                instrumentBase.visible ? instrumentBase.implicitHeight + 28 : 0)
+                                instrumentRow.visible ? instrumentRow.height : 0)
                             implicitHeight: mainHeight + (translationText.visible
                                 ? translationText.implicitHeight + 2 : 0)
                             height: implicitHeight
@@ -496,7 +496,7 @@ Item {
                                 id: wordsFlow
                                 x: 0
                                 y: 6
-                                width: parent.width
+                                width: rowContent.width
                                 spacing: 4
                                 Repeater {
                                     model: lineItem.line.words || []
@@ -513,33 +513,39 @@ Item {
                                             return (at - wordData.startMs)
                                                 / Math.max(1, wordData.endMs - wordData.startMs)
                                         }
-                                        width: cleanWord === "" ? 0 : wordText.implicitWidth
-                                        height: wordText.implicitHeight
+                                        readonly property real availWidth: rowContent.width
+                                        readonly property bool wraps: cleanWord !== ""
+                                            && wordText.implicitWidth > availWidth
+                                        width: cleanWord === "" ? 0
+                                            : Math.min(wordText.implicitWidth, availWidth)
+                                        height: wordText.height
                                         visible: cleanWord !== ""
 
                                         Text {
                                             id: wordText
+                                            width: wordItem.width
                                             text: wordItem.cleanWord
                                             color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
                                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                                             font.pixelSize: 17
                                             font.weight: Font.Bold
                                             textFormat: Text.PlainText
-                                            wrapMode: Text.NoWrap
+                                            wrapMode: wordItem.wraps ? Text.Wrap : Text.NoWrap
                                         }
                                         Item {
                                             width: wordItem.activeLine
-                                                ? wordText.implicitWidth * wordItem.fill : 0
-                                            height: wordText.implicitHeight
+                                                ? wordText.width * wordItem.fill : 0
+                                            height: wordText.height
                                             clip: true
                                             Text {
+                                                width: wordText.width
                                                 text: wordItem.cleanWord
                                                 color: root.activeFillColor
                                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                                 font.pixelSize: 17
                                                 font.weight: Font.Bold
                                                 textFormat: Text.PlainText
-                                                wrapMode: Text.NoWrap
+                                                wrapMode: wordText.wrapMode
                                             }
                                         }
                                     }
@@ -551,7 +557,7 @@ Item {
                                 visible: !lineItem.line.isInstrumental
                                     && (lineItem.line.words || []).length === 0
                                 x: 0
-                                width: parent.width
+                                width: rowContent.width
                                 topPadding: 6
                                 bottomPadding: 6
                                 leftPadding: 4
@@ -564,34 +570,39 @@ Item {
                                 wrapMode: Text.Wrap
                             }
 
-                            Text {
-                                id: instrumentBase
-                                visible: lineItem.line.isInstrumental === true
-                                x: 4
-                                y: 14
-                                text: "♪"
-                                color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
-                                font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                font.pixelSize: 26
-                                font.weight: Font.Bold
-                            }
                             Item {
+                                id: instrumentRow
                                 visible: lineItem.line.isInstrumental === true
-                                x: 4
-                                y: 14
-                                width: instrumentBase.implicitWidth * (lineItem.isCurrentLine
-                                    ? Math.max(0, Math.min(1,
-                                        (root.smoothPosMs - lineItem.line.startMs)
-                                        / Math.max(1, lineItem.line.endMs - lineItem.line.startMs)))
-                                    : 0)
-                                height: instrumentBase.implicitHeight
-                                clip: true
+                                width: rowContent.width
+                                height: instrumentBase.implicitHeight + 28
+
                                 Text {
+                                    id: instrumentBase
+                                    x: 4
+                                    anchors.verticalCenter: parent.verticalCenter
                                     text: "♪"
-                                    color: root.activeFillColor
+                                    color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
                                     font.family: root.theme ? root.theme.fontFamily : "Inter"
                                     font.pixelSize: 26
                                     font.weight: Font.Bold
+                                }
+                                Item {
+                                    x: 4
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: instrumentBase.implicitWidth * (lineItem.isCurrentLine
+                                        ? Math.max(0, Math.min(1,
+                                            (root.smoothPosMs - lineItem.line.startMs)
+                                            / Math.max(1, lineItem.line.endMs - lineItem.line.startMs)))
+                                        : 0)
+                                    height: instrumentBase.implicitHeight
+                                    clip: true
+                                    Text {
+                                        text: "♪"
+                                        color: root.activeFillColor
+                                        font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                        font.pixelSize: 26
+                                        font.weight: Font.Bold
+                                    }
                                 }
                             }
 
