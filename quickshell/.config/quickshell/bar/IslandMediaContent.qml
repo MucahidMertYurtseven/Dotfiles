@@ -425,7 +425,7 @@ Item {
             enabled: root.syncedMode
             Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
-            // Keskin katman: maske dışında native metin, uzama yok
+            // Saf native metin; kenar sönümü satır opaklığıyla
             ListView {
                 id: lyricsList
                 anchors.fill: parent
@@ -454,7 +454,17 @@ Item {
                     width: lyricsList.width
                     height: rowContent.implicitHeight + 10
                     property var line: modelData
-                    property bool active: index === lyricsList.currentIndex
+                    readonly property bool isCurrentLine: index === lyricsList.currentIndex
+                    readonly property real itemTop: y - lyricsList.contentY
+                    readonly property real itemBottom: itemTop + height
+                    readonly property real edgeFade: {
+                        var topFade = Math.max(0, Math.min(1, itemTop / 42))
+                        var bottomFade = Math.max(0, Math.min(1,
+                            (lyricsList.height - itemBottom) / 42))
+                        var t = Math.min(topFade, bottomFade)
+                        return t * t * (3 - 2 * t)
+                    }
+                    opacity: edgeFade
 
                     Item {
                         id: rowContent
@@ -473,7 +483,7 @@ Item {
                                     id: wordItem
                                     property var wordData: modelData
                                     property string cleanWord: String(wordData.word || "").trim()
-                                    property bool activeLine: lineItem.active
+                                    property bool activeLine: lineItem.isCurrentLine
                                     property real fill: {
                                         if (!activeLine || cleanWord === "") return 0
                                         var at = root.smoothPosMs
@@ -489,7 +499,7 @@ Item {
                                     Text {
                                         id: wordText
                                         text: wordItem.cleanWord
-                                        color: lineItem.active ? "#4DFFFFFF" : "#FFFFFFFF"
+                                        color: "#47FFFFFF"
                                         font.family: root.theme ? root.theme.fontFamily : "Inter"
                                         font.pixelSize: 18
                                         font.weight: Font.Bold
@@ -497,7 +507,8 @@ Item {
                                         wrapMode: Text.NoWrap
                                     }
                                     Item {
-                                        width: wordText.implicitWidth * wordItem.fill
+                                        width: wordItem.activeLine
+                                            ? wordText.implicitWidth * wordItem.fill : 0
                                         height: wordText.implicitHeight
                                         clip: true
                                         Text {
@@ -521,7 +532,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: lyricsList.width - 22
                             text: lineItem.line.text || ""
-                            color: lineItem.active ? root.activeFillColor : "#FFFFFFFF"
+                            color: lineItem.isCurrentLine ? root.activeFillColor : "#47FFFFFF"
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                             font.pixelSize: 18
                             font.weight: Font.Bold
@@ -534,7 +545,7 @@ Item {
                             x: 4
                             anchors.verticalCenter: parent.verticalCenter
                             text: "♪"
-                            color: "#44FFFFFF"
+                            color: "#47FFFFFF"
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                             font.pixelSize: 26
                             font.weight: Font.Bold
@@ -543,7 +554,7 @@ Item {
                             visible: lineItem.line.isInstrumental === true
                             x: 4
                             anchors.verticalCenter: parent.verticalCenter
-                            width: instrumentBase.implicitWidth * (lineItem.active
+                            width: instrumentBase.implicitWidth * (lineItem.isCurrentLine
                                 ? Math.max(0, Math.min(1,
                                     (root.smoothPosMs - lineItem.line.startMs)
                                     / Math.max(1, lineItem.line.endMs - lineItem.line.startMs)))
@@ -568,68 +579,6 @@ Item {
                 }
             }
 
-            // Üst erime: blur'lu liste dokusu, bant olarak kırpılır
-            Item {
-                id: topBlurBand
-                x: 0; y: 0
-                width: parent.width
-                height: Math.round(parent.height * 0.20)
-                clip: true
-                MultiEffect {
-                    x: 0; y: 0
-                    width: lyricsList.width
-                    height: lyricsList.height
-                    source: lyricsList
-                    blurEnabled: true
-                    blur: 0.45
-                    blurMax: 24
-                    autoPaddingEnabled: false
-                }
-            }
-
-            // Alt erime: aynı blur dokusunun alt dilimi
-            Item {
-                id: bottomBlurBand
-                x: 0
-                y: parent.height - height
-                width: parent.width
-                height: Math.round(parent.height * 0.20)
-                clip: true
-                MultiEffect {
-                    x: 0
-                    y: -(lyricsList.height - parent.height)
-                    width: lyricsList.width
-                    height: lyricsList.height
-                    source: lyricsList
-                    blurEnabled: true
-                    blur: 0.45
-                    blurMax: 24
-                    autoPaddingEnabled: false
-                }
-            }
-
-            // Üst/alt gradyan karartma: kenarlarda tamamen söndürür
-            Rectangle {
-                x: 0; y: 0
-                width: parent.width
-                height: Math.round(parent.height * 0.30)
-                gradient: Gradient {
-                    orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: "#FF0A0A0C" }
-                    GradientStop { position: 1.0; color: "#000A0A0C" }
-                }
-            }
-            Rectangle {
-                x: 0
-                y: parent.height - height
-                width: parent.width
-                height: Math.round(parent.height * 0.30)
-                gradient: Gradient {
-                    orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: "#000A0A0C" }
-                    GradientStop { position: 1.0; color: "#FF0A0A0C" }
-                }
-            }
         }
     }
 
