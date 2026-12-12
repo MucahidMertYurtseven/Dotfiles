@@ -10,6 +10,7 @@ use modules::brightness::Brightness;
 use modules::calendar::Calendar;
 use modules::geometry;
 use modules::input::Input;
+use modules::lyrics::Lyrics;
 use modules::power::Power;
 use modules::theme::Theme;
 use modules::wallpaper::Wallpaper;
@@ -27,6 +28,7 @@ pub struct Core {
     pub geometry: geometry::Geometry,
     pub input: Arc<Input>,
     pub wallpaper: Arc<Wallpaper>,
+    pub lyrics: Arc<Lyrics>,
 }
 
 async fn run_ctl(args: &[String]) -> Result<(), String> {
@@ -95,6 +97,7 @@ async fn main() {
     let calendar = Arc::new(Calendar::new(hub.clone(), home.clone()));
     let theme = Arc::new(Theme::new(hub.clone(), home.clone()));
     let wallpaper = Arc::new(Wallpaper::new(hub.clone(), home.clone()));
+    let lyrics = Arc::new(Lyrics::new(&home));
     let Some(hypr) = Hyprland::new().map(Arc::new) else {
         eprintln!("qs-core: Hyprland soketi bulunamadı");
         std::process::exit(1);
@@ -112,6 +115,7 @@ async fn main() {
         geometry: geometry.clone(),
         input: input.clone(),
         wallpaper: wallpaper.clone(),
+        lyrics: lyrics.clone(),
     };
 
     tokio::spawn(modules::sysmon::run(hub.clone(), power.on_battery_flag()));

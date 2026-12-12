@@ -10,3 +10,4 @@ pub mod audio;
 pub mod wifi;
 pub mod idle;
 pub mod wallpaper;
+pub mod lyrics;

@@ -227,6 +227,31 @@ ShellRoot {
         AppState.activePopup = name
     }
 
+    function controlCenterHeightFor(tab) {
+        switch (tab) {
+            case "wifi": return 132 + Math.min(4, NetworkService.wifiNetworksSorted.length) * 42
+            case "bluetooth": return 132 + Math.min(4, NetworkService.btDevicesSorted.length) * 42
+            case "volume": return 250
+            case "brightness": return 208
+            case "battery": return 248
+            case "notifications": return 100 + Math.min(4, notifModel.count) * 52
+            case "power": return 240
+        }
+        return 340
+    }
+
+    function openControlCenter(tab, screenName) {
+        var key = tab || "wifi"
+        AppState.controlCenterTab = key
+        AppState.controlCenterHeight = controlCenterHeightFor(key)
+        var target = screenName
+        if (!target)
+            target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        if (AppState.activePopup === "controlcenter" && AppState.popupScreen === target)
+            return
+        root.openPopup("controlcenter", target)
+    }
+
     // IPC: Hyprland bind'ları /tmp dosyası yerine buradan tetikler
     IpcHandler {
         target: "shell"
@@ -238,6 +263,11 @@ ShellRoot {
         }
         function popup(name: string): void { root.openPopup(name) }
         function popupOn(name: string, screen: string): void { root.openPopup(name, screen) }
+        function controlCenter(tab: string): void { root.openControlCenter(tab, "") }
+        function controlCenterTab(tab: string): void {
+            AppState.controlCenterTab = tab
+            AppState.controlCenterHeight = root.controlCenterHeightFor(tab)
+        }
     }
 
     // Klavye düzeni OSD'si: sadece bizim tetiklediğimiz değişimlerde göster.
@@ -276,6 +306,7 @@ ShellRoot {
             case "brightness": return 320
             case "battery": return 320
             case "power": return 320
+            case "controlcenter": return 360
             case "island-media": return 520
             case "launcher": return 420
             case "wallpaper": return (scr ? scr.width : Screen.width) * 0.60
@@ -294,6 +325,7 @@ ShellRoot {
             case "brightness": return 300
             case "battery": return 440
             case "power": return 225
+            case "controlcenter": return AppState.controlCenterHeight
             case "island-media": return 300
             case "launcher": return 460
             case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
@@ -486,24 +518,15 @@ ShellRoot {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
 
-                    NotificationWidget {
+                    RightCapsuleWidget {
                         theme: solidTheme
-                        onNotifyClicked: root.openPopup("notifications", modelData.name)
-                    }
-                    NetworkWidget {
-                        theme: solidTheme
-                        onWifiClicked: root.openPopup("wifi", modelData.name)
-                        onBluetoothClicked: root.openPopup("bluetooth", modelData.name)
-                    }
-                    SystemControlsWidget {
-                        theme: solidTheme
-                        onBatteryClicked: root.openPopup("battery", modelData.name)
-                        onBrightnessClicked: root.openPopup("brightness", modelData.name)
-                        onVolumeClicked: root.openPopup("volume", modelData.name)
-                    }
-                    PowerButtonWidget {
-                        theme: solidTheme
-                        onPowerClicked: root.openPopup("power", modelData.name)
+                        onNotifyClicked: root.openControlCenter("notifications", modelData.name)
+                        onWifiClicked: root.openControlCenter("wifi", modelData.name)
+                        onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name)
+                        onBatteryClicked: root.openControlCenter("battery", modelData.name)
+                        onBrightnessClicked: root.openControlCenter("brightness", modelData.name)
+                        onVolumeClicked: root.openControlCenter("volume", modelData.name)
+                        onPowerClicked: root.openControlCenter("power", modelData.name)
                     }
                 }
             }
@@ -688,11 +711,21 @@ ShellRoot {
                 function onActivePopupChanged() {
                     if (popupWindow.visible) popupWindow._publishRect()
                 }
+                function onControlCenterHeightChanged() {
+                    if (popupWindow.visible && popupWindow._type === "controlcenter")
+                        popupWindow._publishRect()
+                }
             }
             anchors.top: true; anchors.left: true
             margins.top: _top; margins.left: _left
             implicitWidth: _pw
             implicitHeight: _ph
+            Behavior on implicitHeight {
+                NumberAnimation {
+                    duration: popupWindow._type === "controlcenter" ? 180 : 0
+                    easing.type: Easing.OutCubic
+                }
+            }
             exclusiveZone: 0
             color: "transparent"
             WlrLayershell.namespace: "quickshell:popup"
@@ -701,7 +734,7 @@ ShellRoot {
             // arkadaki pencereye yazmayı engellemez (HCI).
             WlrLayershell.keyboardFocus: {
                 if (!visible) return WlrKeyboardFocus.None
-                if (_type === "wifi" || _type === "wallpaper")
+                if (_type === "wifi" || _type === "wallpaper" || _type === "controlcenter")
                     return WlrKeyboardFocus.OnDemand
                 return WlrKeyboardFocus.None
             }
@@ -855,6 +888,20 @@ ShellRoot {
                         visible: AppState.activePopup === "power" && AppState.popupScreen === modelData.name
                         theme: solidTheme
                         open: true
+                    }
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: true
+                    sourceComponent: ControlCenterPopup {
+                        visible: AppState.activePopup === "controlcenter" && AppState.popupScreen === modelData.name
+                        theme: solidTheme
+                        open: true
+                        tab: AppState.controlCenterTab
+                        notificationModel: notifModel
+                        onDismissNotif: function(id) { root._dismissNotif(id) }
+                        onClearAll: root._clearAllNotifs()
+                        onToggleDnd: AppState.dndEnabled = !AppState.dndEnabled
                     }
                 }
                 Loader {
