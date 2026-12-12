@@ -32,6 +32,7 @@ Item {
     readonly property color brightColor: theme ? theme.textBright : "#FFFFFF"
     readonly property color mutedColor: theme ? theme.textMuted : "#9A9AA4"
     readonly property color accentColor: theme ? theme.active : "#FFFFFF"
+    readonly property color bgColor: theme ? theme.bgDark : "#0A0A0C"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
 
     onActiveChanged: {
@@ -361,6 +362,57 @@ Item {
                     else
                         listView.currentIndex = index
                 }
+            }
+        }
+    }
+
+    // Kenar fade-out: yanlara kayan kartlar ada zeminiyle yumuşakça birleşir.
+    Rectangle {
+        id: leftEdgeFade
+        anchors.left: parent.left
+        anchors.top: header.bottom
+        anchors.bottom: parent.bottom
+        width: 86
+        enabled: false
+        z: 6
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop {
+                position: 0.0
+                color: Qt.rgba(root.bgColor.r, root.bgColor.g, root.bgColor.b, 1.0)
+            }
+            GradientStop {
+                position: 0.55
+                color: Qt.rgba(root.bgColor.r, root.bgColor.g, root.bgColor.b, 0.70)
+            }
+            GradientStop {
+                position: 1.0
+                color: Qt.rgba(root.bgColor.r, root.bgColor.g, root.bgColor.b, 0.0)
+            }
+        }
+    }
+
+    Rectangle {
+        id: rightEdgeFade
+        anchors.right: parent.right
+        anchors.top: header.bottom
+        anchors.bottom: parent.bottom
+        width: 86
+        enabled: false
+        z: 6
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop {
+                position: 0.0
+                color: Qt.rgba(root.bgColor.r, root.bgColor.g, root.bgColor.b, 0.0)
+            }
+            GradientStop {
+                position: 0.45
+                color: Qt.rgba(root.bgColor.r, root.bgColor.g, root.bgColor.b, 0.70)
+            }
+            GradientStop {
+                position: 1.0
+                color: Qt.rgba(root.bgColor.r, root.bgColor.g, root.bgColor.b, 1.0)
             }
         }
     }
