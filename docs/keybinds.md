@@ -11,7 +11,7 @@ tuş atamalarını değiştirirsen burayı da güncelle).
 | `SUPER + Q` | Terminal (kitty) |
 | `SUPER + E` | Dosya yöneticisi (thunar) |
 | `SUPER + R` / `ALT + SPACE` | Launcher |
-| `SUPER + P` | Pano geçmişi (cliphist + wofi) |
+| `SUPER + P` | Pano geçmişi (Quickshell pano yöneticisi) |
 | `SUPER + W` | Duvar kağıdı seçici |
 | `SUPER + M` | Güç menüsü (Kilit / Uyku / Yeniden Başlat / Kapat) |
 | `SUPER + L` | Ekranı kilitle (Quickshell lockscreen) |

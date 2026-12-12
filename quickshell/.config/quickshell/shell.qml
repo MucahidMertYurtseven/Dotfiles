@@ -155,28 +155,40 @@ ShellRoot {
         }
     }
 
-    // configv3 — solid siyah/beyaz ada teması
+    // Hibrit cam tema — büyük yüzeyler sabit #0A0A0C bandında kalır;
+    // active/border/hover vurguları duvar kağıdından canlı gelir.
+    // Böylece vurgu değişirken beyaz metin kontrastı korunur.
     Item {
-        id: solidTheme
+        id: glassTheme
         visible: false
-        readonly property color bgDark: "#000000"
-        readonly property color bgBar: "#000000"
-        readonly property color bgPopup: "#080808"
-        readonly property color bgPopupBlur: "#000000"
-        readonly property color text: "#e6e6e6"
-        readonly property color textBright: "#ffffff"
-        readonly property color textMuted: "#9a9a9a"
-        readonly property color border: "#2a2a2a"
-        readonly property color hover: "#5a5a5a"
-        readonly property color active: "#ffffff"
-        readonly property color activeText: "#000000"
-        readonly property color empty: "#242424"
-        readonly property color warn: "#ff9aa2"
-        readonly property color green: "#7ee2a8"
-        readonly property color base: "#000000"
-        readonly property color mantle: "#080808"
-        readonly property color surface1: "#141414"
-        readonly property color surface2: "#1c1c1c"
+
+        function _mix(c, amount) {
+            var base = 0.07
+            return Qt.rgba(base + (c.r - base) * amount,
+                           base + (c.g - base) * amount,
+                           base + (c.b - base) * amount, 1.0)
+        }
+
+        readonly property color bgDark: "#0A0A0C"
+        readonly property color bgBar: "#D90A0A0C"
+        readonly property color bgPopup: "#121216"
+        readonly property color bgPopupBlur: "#E60A0A0C"
+        readonly property color text: "#E8E8EC"
+        readonly property color textBright: "#FFFFFF"
+        readonly property color textMuted: "#9A9AA4"
+        readonly property color border: Qt.rgba(liveTheme.active.r,
+                                                liveTheme.active.g,
+                                                liveTheme.active.b, 0.30)
+        readonly property color hover: _mix(liveTheme.active, 0.22)
+        readonly property color active: liveTheme.active
+        readonly property color activeText: "#08080A"
+        readonly property color empty: _mix(liveTheme.active, 0.12)
+        readonly property color warn: liveTheme.warn
+        readonly property color green: liveTheme.green
+        readonly property color base: bgDark
+        readonly property color mantle: bgPopup
+        readonly property color surface1: empty
+        readonly property color surface2: hover
         readonly property int barHeight: 50
         readonly property int moduleRadius: 8
         readonly property int moduleHeight: 16
@@ -257,6 +269,7 @@ ShellRoot {
         target: "shell"
         function toggleLauncher(): void { root.openPopup("launcher") }
         function toggleWallpaper(): void { root.openPopup("wallpaper") }
+        function toggleClipboard(): void { root.openPopup("clipboard") }
         function close(): void { root.closeActivePopup() }
         function closeIf(name: string, screen: string): void {
             root.closeIfPopup(name, screen)
@@ -309,6 +322,7 @@ ShellRoot {
             case "controlcenter": return 360
             case "island-media": return 520
             case "launcher": return 420
+            case "clipboard": return 600
             case "wallpaper": return (scr ? scr.width : Screen.width) * 0.60
             default: return 1
         }
@@ -328,6 +342,7 @@ ShellRoot {
             case "controlcenter": return AppState.controlCenterHeight
             case "island-media": return 300
             case "launcher": return 460
+            case "clipboard": return 430
             case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
             default: return 1
         }
@@ -505,8 +520,8 @@ ShellRoot {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    WorkspaceIndicator { theme: solidTheme; monitor: hyprMonitor }
-                    SysResourceWidget { theme: solidTheme }
+                    WorkspaceIndicator { theme: glassTheme; monitor: hyprMonitor }
+                    SysResourceWidget { theme: glassTheme }
                 }
 
                 // Orta bölüm: dinamik ada ayrı bir overlay penceresinde
@@ -519,7 +534,7 @@ ShellRoot {
                     spacing: 6
 
                     RightCapsuleWidget {
-                        theme: solidTheme
+                        theme: glassTheme
                         onNotifyClicked: root.openControlCenter("notifications", modelData.name)
                         onWifiClicked: root.openControlCenter("wifi", modelData.name)
                         onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name)
@@ -584,7 +599,7 @@ ShellRoot {
 
             DynamicIsland {
                 id: island
-                theme: solidTheme
+                theme: glassTheme
                 screenName: modelData.name
                 isPopupScreen: AppState.popupScreen === modelData.name
                 maxWidth: islandWindow._maxW
@@ -662,7 +677,8 @@ ShellRoot {
                 || _type === "island-media" || _type === "launcher"
                 || _type === "island-weather"
             property real _left: {
-                if (_type === "" || _type === "calendar" || _type === "launcher" || _type === "wallpaper")
+                if (_type === "" || _type === "calendar" || _type === "launcher"
+                        || _type === "clipboard" || _type === "wallpaper")
                     return Math.max(0, Math.floor((modelData.width - _pw) / 2))
                 return Math.max(0, modelData.width - _pw - 15)
             }
@@ -734,6 +750,8 @@ ShellRoot {
             // arkadaki pencereye yazmayı engellemez (HCI).
             WlrLayershell.keyboardFocus: {
                 if (!visible) return WlrKeyboardFocus.None
+                if (_type === "clipboard")
+                    return WlrKeyboardFocus.Exclusive
                 if (_type === "wifi" || _type === "wallpaper" || _type === "controlcenter")
                     return WlrKeyboardFocus.OnDemand
                 return WlrKeyboardFocus.None
@@ -823,7 +841,7 @@ ShellRoot {
                     active: true
                     sourceComponent: NotificationPopup {
                         visible: AppState.activePopup === "notifications" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
+                        theme: glassTheme
                         open: true
                         dnd: AppState.dndEnabled
                         notificationModel: notifModel
@@ -837,7 +855,7 @@ ShellRoot {
                     active: true
                     sourceComponent: WifiPopup {
                         visible: AppState.activePopup === "wifi" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
+                        theme: glassTheme
                         open: true
                     }
                 }
@@ -846,7 +864,7 @@ ShellRoot {
                     active: true
                     sourceComponent: BluetoothPopup {
                         visible: AppState.activePopup === "bluetooth" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
+                        theme: glassTheme
                         open: true
                     }
                 }
@@ -855,7 +873,7 @@ ShellRoot {
                     active: true
                     sourceComponent: VolumePopup {
                         visible: AppState.activePopup === "volume" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
+                        theme: glassTheme
                         open: true
                     }
                 }
@@ -864,7 +882,7 @@ ShellRoot {
                     active: true
                     sourceComponent: BrightnessPopup {
                         visible: AppState.activePopup === "brightness" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
+                        theme: glassTheme
                         open: true
                     }
                 }
@@ -873,7 +891,7 @@ ShellRoot {
                     active: true
                     sourceComponent: PowerPopup {
                         visible: AppState.activePopup === "battery" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
+                        theme: glassTheme
                         open: true
                         mode: PowerService.mode
                         batteryPct: UPower.displayDevice?.ready ? Math.round((UPower.displayDevice.percentage || 0) * 100) : 0
@@ -886,7 +904,7 @@ ShellRoot {
                     active: true
                     sourceComponent: PowerMenuPopup {
                         visible: AppState.activePopup === "power" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
+                        theme: glassTheme
                         open: true
                     }
                 }
@@ -895,13 +913,22 @@ ShellRoot {
                     active: true
                     sourceComponent: ControlCenterPopup {
                         visible: AppState.activePopup === "controlcenter" && AppState.popupScreen === modelData.name
-                        theme: solidTheme
+                        theme: glassTheme
                         open: true
                         tab: AppState.controlCenterTab
                         notificationModel: notifModel
                         onDismissNotif: function(id) { root._dismissNotif(id) }
                         onClearAll: root._clearAllNotifs()
                         onToggleDnd: AppState.dndEnabled = !AppState.dndEnabled
+                    }
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: true
+                    sourceComponent: ClipboardPopup {
+                        visible: AppState.activePopup === "clipboard" && AppState.popupScreen === modelData.name
+                        theme: glassTheme
+                        open: true
                     }
                 }
                 Loader {
@@ -957,7 +984,7 @@ ShellRoot {
                     delegate: NotificationToast {
                         y: index * 68
                         notifId: model.toastId
-                        theme: solidTheme
+                        theme: glassTheme
                         summary: model.summary
                         body: model.body
                         urgency: model.urgency

@@ -1,0 +1,480 @@
+// ============================================================
+// PANO POPUP'I — 600x430 koyu cam pano yöneticisi
+// cliphist geçmişinde anlık arama, metin/renk/görsel önizleme,
+// ↑/↓/Enter/Esc ve tek tıkla kopyalama.
+// ============================================================
+import QtQuick
+import QtQuick.Layouts
+import Quickshell
+import qs.services
+import qs.components
+
+Item {
+    id: root
+    property Item theme: null
+    property bool open: false
+
+    anchors.fill: parent
+
+    readonly property var entries: ClipboardService.entries
+    property var filtered: []
+    property int selectedIndex: 0
+    property string status: ""
+
+    readonly property var current: (selectedIndex >= 0 && selectedIndex < filtered.length)
+        ? filtered[selectedIndex] : null
+    readonly property color textColor: theme ? theme.text : "#E8E8EC"
+    readonly property color brightColor: theme ? theme.textBright : "#FFFFFF"
+    readonly property color mutedColor: theme ? theme.textMuted : "#9A9AA4"
+    readonly property color accentColor: theme ? theme.active : "#FFFFFF"
+    readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
+
+    onVisibleChanged: {
+        if (visible) {
+            status = ""
+            searchField.text = ""
+            selectedIndex = 0
+            _rebuild()
+            ClipboardService.refresh()
+            Qt.callLater(function() { searchField.forceActiveFocus() })
+        }
+    }
+
+    onCurrentChanged: ClipboardService.previewEntry(current)
+
+    function _rebuild() {
+        var q = String(searchField.text || "").toLowerCase().trim()
+        var list = ClipboardService.entries || []
+        var arr = []
+        for (var i = 0; i < list.length; i++) {
+            var e = list[i]
+            if (!e)
+                continue
+            if (q === "" || String(e.preview || "").toLowerCase().indexOf(q) >= 0)
+                arr.push(e)
+        }
+        filtered = arr
+        if (selectedIndex >= arr.length)
+            selectedIndex = Math.max(0, arr.length - 1)
+        if (selectedIndex < 0)
+            selectedIndex = 0
+
+        if (arr.length === 0) {
+            ClipboardService.previewEntry(null)
+        } else {
+            Qt.callLater(function() {
+                ClipboardService.previewEntry(root.current)
+                if (listView)
+                    listView.positionViewAtIndex(root.selectedIndex, ListView.Contain)
+            })
+        }
+    }
+
+    function _select(i) {
+        if (i < 0 || i >= filtered.length)
+            return
+        selectedIndex = i
+        if (listView)
+            listView.positionViewAtIndex(i, ListView.Contain)
+    }
+
+    function _copySelected() {
+        if (!current)
+            return
+        status = ""
+        ClipboardService.copyEntry(current)
+    }
+
+    Connections {
+        target: ClipboardService
+        function onEntriesChanged() {
+            if (root.visible)
+                root._rebuild()
+        }
+        function onCopied() {
+            AppState.activePopup = ""
+        }
+        function onCopyFailed(msg) {
+            root.status = msg
+        }
+        function onPreviewIdChanged() {
+            previewFlick.contentY = 0
+        }
+    }
+
+    // Arka plan — koyu cam
+    Rectangle {
+        anchors.fill: parent
+        radius: theme ? theme.popupRadius : 20
+        color: theme ? theme.bgPopupBlur : "#E60A0A0C"
+        border.color: theme ? theme.border : "#3A3A42"
+        border.width: 1
+    }
+
+    // Üst ışık
+    Rectangle {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: 1
+        height: 1
+        radius: 1
+        color: Qt.rgba(1, 1, 1, 0.07)
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: theme ? theme.popupPad : 14
+        spacing: 8
+
+        // ---- arama ----
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 40
+            radius: 10
+            color: Qt.rgba(1, 1, 1, 0.055)
+            border.width: 1
+            border.color: searchField.activeFocus
+                ? (theme ? theme.border : "#4A4A54") : "transparent"
+
+            // Büyüteç — fonta bağlı kalmadan çizilir
+            Item {
+                id: magnifier
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                width: 16
+                height: 16
+
+                Rectangle {
+                    width: 10
+                    height: 10
+                    radius: 5
+                    color: "transparent"
+                    border.width: 1.5
+                    border.color: root.mutedColor
+                }
+
+                Rectangle {
+                    width: 1.5
+                    height: 5
+                    radius: 1
+                    color: root.mutedColor
+                    x: 10
+                    y: 9
+                    rotation: -45
+                    transformOrigin: Item.TopLeft
+                }
+            }
+
+            TextInput {
+                id: searchField
+                anchors.left: magnifier.right
+                anchors.leftMargin: 9
+                anchors.right: countText.left
+                anchors.rightMargin: 8
+                anchors.verticalCenter: parent.verticalCenter
+                color: root.brightColor
+                font.pixelSize: 13
+                font.family: root.fontFamily
+                selectionColor: root.accentColor
+                selectedTextColor: "#0A0A0C"
+                clip: true
+
+                onTextChanged: root._rebuild()
+
+                Keys.onUpPressed: (event) => {
+                    root._select(root.selectedIndex - 1)
+                    event.accepted = true
+                }
+                Keys.onDownPressed: (event) => {
+                    root._select(root.selectedIndex + 1)
+                    event.accepted = true
+                }
+                Keys.onReturnPressed: (event) => {
+                    root._copySelected()
+                    event.accepted = true
+                }
+                Keys.onEscapePressed: (event) => {
+                    AppState.activePopup = ""
+                    event.accepted = true
+                }
+            }
+
+            Text {
+                anchors.left: searchField.left
+                anchors.verticalCenter: parent.verticalCenter
+                visible: searchField.text === ""
+                text: "Panodan ara…"
+                color: root.mutedColor
+                font: searchField.font
+            }
+
+            Text {
+                id: countText
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.filtered.length + " / " + root.entries.length
+                color: root.mutedColor
+                font.pixelSize: 10
+                font.family: root.fontFamily
+            }
+        }
+
+        // ---- liste + önizleme ----
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 10
+
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.preferredWidth: 340
+
+                ListView {
+                    id: listView
+                    anchors.fill: parent
+                    clip: true
+                    model: root.filtered
+                    currentIndex: root.selectedIndex
+                    spacing: 2
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    delegate: Rectangle {
+                        id: row
+                        width: ListView.view ? ListView.view.width : 0
+                        height: 50
+                        radius: 8
+                        color: root.selectedIndex === index
+                            ? (theme ? theme.hover : "#2A2A32")
+                            : (rowHover.containsMouse ? Qt.rgba(1, 1, 1, 0.045) : "transparent")
+                        Behavior on color { ColorAnimation { duration: 90 } }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            spacing: 8
+
+                            // Tür rozeti / renk kutusu
+                            Item {
+                                Layout.preferredWidth: 30
+                                Layout.preferredHeight: 30
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    radius: 7
+                                    color: theme ? theme.empty : "#1C1C22"
+                                    visible: modelData.kind !== "color"
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: modelData.kind === "image" ? "▣" : "T"
+                                        color: root.textColor
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                        font.family: root.fontFamily
+                                    }
+                                }
+
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 22
+                                    height: 22
+                                    radius: 5
+                                    color: modelData.color
+                                    border.color: Qt.rgba(1, 1, 1, 0.35)
+                                    border.width: 1
+                                    visible: modelData.kind === "color"
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.preview
+                                    color: root.selectedIndex === index ? root.brightColor : root.textColor
+                                    font.pixelSize: 11
+                                    font.family: root.fontFamily
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.kind === "image" ? "Görsel"
+                                        : (modelData.kind === "color" ? "Renk" : "Metin")
+                                    color: root.mutedColor
+                                    font.pixelSize: 9
+                                    font.family: root.fontFamily
+                                }
+                            }
+
+                            Text {
+                                visible: root.selectedIndex === index
+                                text: "↵"
+                                color: root.accentColor
+                                font.pixelSize: 12
+                                font.family: root.fontFamily
+                            }
+                        }
+
+                        MouseArea {
+                            id: rowHover
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: root._select(index)
+                            onClicked: {
+                                root._select(index)
+                                root._copySelected()
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    width: parent.width - 24
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    visible: root.filtered.length === 0
+                    text: ClipboardService.loading
+                        ? "Pano okunuyor…"
+                        : (root.entries.length === 0 ? "Pano geçmişi boş" : "Eşleşen öğe yok")
+                    color: root.mutedColor
+                    font.pixelSize: 11
+                    font.family: root.fontFamily
+                }
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.fillHeight: true
+                color: theme ? theme.border : "#2A2A32"
+                opacity: 0.55
+            }
+
+            // ---- önizleme ----
+            Rectangle {
+                Layout.preferredWidth: 196
+                Layout.fillHeight: true
+                radius: 10
+                color: Qt.rgba(1, 1, 1, 0.035)
+                border.color: Qt.rgba(1, 1, 1, 0.06)
+                border.width: 1
+                clip: true
+
+                Image {
+                    id: imgPreview
+                    anchors.fill: parent
+                    anchors.margins: 8
+                    visible: root.current !== null && root.current.kind === "image"
+                        && ClipboardService.previewImage !== ""
+                    source: ClipboardService.previewImage
+                    sourceSize.width: 400
+                    sourceSize.height: 320
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    cache: false
+                }
+
+                Column {
+                    visible: root.current !== null && root.current.kind === "color"
+                    anchors.centerIn: parent
+                    spacing: 10
+
+                    Rectangle {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: 144
+                        height: 90
+                        radius: 10
+                        color: root.current ? root.current.color : "transparent"
+                        border.color: Qt.rgba(1, 1, 1, 0.25)
+                        border.width: 1
+                    }
+
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: root.current ? String(root.current.preview).toUpperCase() : ""
+                        color: root.brightColor
+                        font.pixelSize: 11
+                        font.bold: true
+                        font.family: root.fontFamily
+                    }
+                }
+
+                Flickable {
+                    id: previewFlick
+                    visible: root.current !== null && root.current.kind === "text"
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    clip: true
+                    contentWidth: width
+                    contentHeight: previewText.implicitHeight
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    Text {
+                        id: previewText
+                        width: parent.width
+                        text: ClipboardService.previewText
+                        color: root.textColor
+                        font.pixelSize: 10
+                        font.family: root.fontFamily
+                        lineHeight: 1.25
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: !root.current
+                    text: "Önizleme\niçin öğe seç"
+                    horizontalAlignment: Text.AlignHCenter
+                    color: root.mutedColor
+                    font.pixelSize: 10
+                    font.family: root.fontFamily
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: ClipboardService.previewLoading
+                    text: "Önizleme…"
+                    color: root.mutedColor
+                    font.pixelSize: 10
+                    font.family: root.fontFamily
+                }
+            }
+        }
+
+        // ---- alt bilgi ----
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+
+            Text {
+                text: "↑↓ Gezin · Enter Kopyala · Esc Kapat"
+                color: root.mutedColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Text {
+                text: root.status !== ""
+                    ? root.status
+                    : (ClipboardService.loading ? "Yükleniyor…" : "")
+                color: root.status !== "" ? (theme ? theme.warn : "#FF9AA2") : root.mutedColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+            }
+        }
+    }
+}

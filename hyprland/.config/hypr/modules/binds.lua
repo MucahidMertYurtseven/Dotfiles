@@ -26,7 +26,7 @@ hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("qs ipc call shell toggleLauncher"))
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc call shell toggleWallpaper"))
 hl.bind("ALT + SPACE", hl.dsp.exec_cmd("qs ipc call shell toggleLauncher"))
 hl.bind("CTRL + ALT + P", hl.dsp.exec_cmd("PATH=$HOME/.local/bin:$PATH quickshell -c $HOME/.config/quickshell/HyprQuickFrame/ -n"))
-hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("sh -c 'cliphist list | wofi --dmenu --show dmenu -p \"Pano: \" | cliphist decode | wl-copy'"))
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs ipc call shell toggleClipboard"))
 hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("/home/mert/.config/quickshell/lockscreen/lock.sh"))
 -- ==========================================
 -- EKRAN GÖRÜNTÜSÜ (grim + slurp + satty)
