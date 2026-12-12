@@ -16,6 +16,7 @@ Item {
     property bool synced: false
     property string artPath: ""
     property var lines: []
+    property var instrumentalSegments: []
     property real positionMs: 0
 
     readonly property bool hasLyrics: found && synced && lines.length > 0
@@ -37,6 +38,7 @@ Item {
         found = false
         synced = false
         lines = []
+        instrumentalSegments = []
         artPath = ""
     }
 
@@ -54,6 +56,7 @@ Item {
         found = false
         synced = false
         lines = []
+        instrumentalSegments = []
         artPath = ""
         var sent = core.send("lyrics_fetch", {
             requestId: requestSeq,
@@ -93,6 +96,7 @@ Item {
             root.found = !!data.found
             root.synced = !!data.synced
             root.lines = data.lines || []
+            root.instrumentalSegments = data.instrumentalSegments || []
             if (data.artPath) root.artPath = String(data.artPath)
         }
     }

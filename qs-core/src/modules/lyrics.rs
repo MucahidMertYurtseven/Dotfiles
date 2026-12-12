@@ -28,6 +28,13 @@ pub struct LyricLine {
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct InstrumentalSegment {
+    pub start_ms: u64,
+    pub end_ms: u64,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LyricsData {
     #[serde(rename = "type")]
     pub kind: String,
@@ -35,6 +42,7 @@ pub struct LyricsData {
     pub found: bool,
     pub synced: bool,
     pub art_path: Option<String>,
+    pub instrumental_segments: Vec<InstrumentalSegment>,
     pub lines: Vec<LyricLine>,
 }
 
@@ -141,6 +149,7 @@ fn empty_data(key: &str) -> LyricsData {
         found: false,
         synced: false,
         art_path: None,
+        instrumental_segments: Vec::new(),
         lines: Vec::new(),
     }
 }
@@ -161,12 +170,14 @@ fn build_payload(
     let duration_ms = (duration.max(0.0) * 1000.0) as u64;
     let (found, synced, lines) = fetch_lyrics(&agent, title, artist, album, duration, duration_ms);
     let art_path = cache_art(art_dir, art_url);
+    let instrumental_segments = find_instrumentals(&lines);
     LyricsData {
         kind: "lyrics".into(),
         track_key: key.into(),
         found,
         synced,
         art_path,
+        instrumental_segments,
         lines,
     }
 }
@@ -912,9 +923,39 @@ fn parse_offset(raw: &str) -> i64 {
     0
 }
 
+fn find_instrumentals(lines: &[LyricLine]) -> Vec<InstrumentalSegment> {
+    let mut out = Vec::new();
+    if lines.is_empty() {
+        return out;
+    }
+    if lines[0].start_ms > 1_500 {
+        out.push(InstrumentalSegment {
+            start_ms: 0,
+            end_ms: lines[0].start_ms,
+        });
+    }
+    for i in 0..lines.len().saturating_sub(1) {
+        let line = &lines[i];
+        let vocal_end = line
+            .words
+            .last()
+            .map(|w| w.end_ms)
+            .unwrap_or(line.end_ms)
+            .max(line.start_ms);
+        let next = lines[i + 1].start_ms;
+        if next > vocal_end.saturating_add(3_500) {
+            out.push(InstrumentalSegment {
+                start_ms: vocal_end,
+                end_ms: next,
+            });
+        }
+    }
+    out
+}
+
 fn track_key(title: &str, artist: &str, album: &str, duration: f64, art_url: &str) -> String {
     hash_hex(&format!(
-        "v3|{}|{}|{}|{}|{}",
+        "v4|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -1136,6 +1177,19 @@ mod tests {
         assert_eq!(lines[1].words[0].start_ms, 27_360);
         assert_eq!(lines[1].words[0].end_ms, 27_600);
         assert_eq!(lines[1].words[3].word, "call");
+    }
+
+    #[test]
+    fn detects_intro_and_long_instrumental_gaps() {
+        let lines = vec![
+            LyricLine { start_ms: 2_000, end_ms: 5_000, text: "a".into(), words: vec![LyricWord { word: "a".into(), start_ms: 2_000, end_ms: 3_000 }] },
+            LyricLine { start_ms: 5_000, end_ms: 8_000, text: "b".into(), words: vec![LyricWord { word: "b".into(), start_ms: 5_000, end_ms: 6_000 }] },
+            LyricLine { start_ms: 12_000, end_ms: 15_000, text: "c".into(), words: vec![LyricWord { word: "c".into(), start_ms: 12_000, end_ms: 13_000 }] },
+        ];
+        let segs = find_instrumentals(&lines);
+        assert_eq!(segs.len(), 2);
+        assert_eq!((segs[0].start_ms, segs[0].end_ms), (0, 2_000));
+        assert_eq!((segs[1].start_ms, segs[1].end_ms), (6_000, 12_000));
     }
 
     #[test]

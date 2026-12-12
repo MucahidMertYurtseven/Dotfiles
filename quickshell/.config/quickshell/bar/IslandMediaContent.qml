@@ -1,8 +1,9 @@
 // ============================================================
-// DİNAMİK ADA — sabit 560x270 medya kartı
-// Sözlü: 265 + 265 iki sütun. Sözsüz: sol sütun ortaya kayar.
+// DİNAMİK ADA — 580x340 medya kartı
+// Üst sahne 248 px: kapak + sözler; alt bar 52 px: kontroller.
 // ============================================================
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Services.Mpris
 import qs.services
@@ -28,8 +29,23 @@ Item {
 
     readonly property bool syncedMode: LyricsService.found && LyricsService.synced
         && LyricsService.lines.length > 0
-    readonly property real positionMs: LyricsService.positionMs
-    readonly property real progress: length > 0 ? Math.max(0, Math.min(1, positionMs / 1000 / length)) : 0
+    readonly property real playRate: hasPlayer ? Math.max(0.1, player.rate || 1) : 1
+
+    // 60 FPS zaman enterpolasyonu
+    property real smoothPosMs: 0
+    property real anchorPosMs: 0
+    property double anchorTimeMs: 0
+
+    readonly property var instrumentalSegment: instrumentalAt(smoothPosMs)
+    readonly property bool inInstrumental: syncedMode && instrumentalSegment !== null
+    readonly property real instrumentalFill: {
+        if (!instrumentalSegment) return 0
+        var span = Math.max(1, instrumentalSegment.endMs - instrumentalSegment.startMs)
+        return Math.max(0, Math.min(1,
+            (smoothPosMs - instrumentalSegment.startMs) / span))
+    }
+    readonly property real progress: length > 0
+        ? Math.max(0, Math.min(1, smoothPosMs / 1000 / length)) : 0
 
     readonly property bool shuffled: hasPlayer ? !!player.shuffle : false
     readonly property bool shuffleAvailable: hasPlayer ? !!player.shuffleSupported : false
@@ -44,16 +60,30 @@ Item {
     function pad(n) { return n < 10 ? "0" + n : "" + n }
     function formatTime(s) {
         if (s <= 0 || !isFinite(s)) return "0:00"
-        var t = Math.floor(s)
-        var h = Math.floor(t / 3600)
-        var m = Math.floor((t % 3600) / 60)
-        var sec = t % 60
+        var t = Math.floor(s), h = Math.floor(t / 3600)
+        var m = Math.floor((t % 3600) / 60), sec = t % 60
         if (h > 0) return h + ":" + pad(m) + ":" + pad(sec)
         return m + ":" + pad(sec)
     }
+    function _anchor() {
+        if (!player) {
+            anchorPosMs = 0
+            anchorTimeMs = Date.now()
+            smoothPosMs = 0
+            return
+        }
+        var p = player.position
+        anchorPosMs = (p >= 0 && isFinite(p)) ? p * 1000 : 0
+        anchorTimeMs = Date.now()
+        smoothPosMs = anchorPosMs
+    }
     function seekRatio(ratio) {
         if (!player || !player.canSeek || length <= 0) return
-        player.position = Math.max(0, Math.min(1, ratio)) * length
+        var target = Math.max(0, Math.min(1, ratio)) * length
+        anchorPosMs = target * 1000
+        anchorTimeMs = Date.now()
+        smoothPosMs = anchorPosMs
+        player.position = target
     }
     function cyclingLoop() {
         if (!player || !player.loopSupported) return
@@ -62,11 +92,42 @@ Item {
             ? MprisLoopState.Playlist
             : (s === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None)
     }
+    function instrumentalAt(ms) {
+        var segs = LyricsService.instrumentalSegments || []
+        for (var i = 0; i < segs.length; i++) {
+            var s = segs[i]
+            if (ms >= s.startMs && ms < s.endMs) return s
+        }
+        return null
+    }
     function lineClicked(line) {
         if (!line) return
         seekRatio(line.startMs / 1000 / Math.max(1, length))
     }
 
+    Component.onCompleted: _anchor()
+    onPlayerChanged: _anchor()
+
+    FrameAnimation {
+        running: root.playing
+        onTriggered: {
+            if (!root.hasPlayer) return
+            if (root.playing)
+                root.smoothPosMs = root.anchorPosMs
+                    + (Date.now() - root.anchorTimeMs) * root.playRate
+            else
+                root.smoothPosMs = root.anchorPosMs
+        }
+    }
+
+    Connections {
+        target: root.player
+        function onPositionChanged() { root._anchor() }
+        function onPlaybackStateChanged() { root._anchor() }
+        function onRateChanged() { root._anchor() }
+    }
+
+    // ---- ortak parçalar ----------------------------------------
     component Ctl: Item {
         id: ctl
         property string iconFile: ""
@@ -99,10 +160,9 @@ Item {
         id: progressBar
         property real value: 0
         signal moved(real v)
-        height: 12
+        height: 14
         readonly property bool hovered: progressMouse.containsMouse || progressMouse.pressed
         Rectangle {
-            id: progressTrack
             anchors.left: parent.left; anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             height: progressBar.hovered ? 4 : 2
@@ -140,7 +200,7 @@ Item {
         id: mini
         property real value: 0
         signal moved(real v)
-        height: 8
+        height: 10
         readonly property bool hovered: miniMouse.containsMouse || miniMouse.pressed
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right
@@ -168,36 +228,52 @@ Item {
         }
     }
 
-    component Cover: Rectangle {
+    // MultiEffect + layer mask ile gerçek yuvarlak kapak.
+    component AlbumCover: Item {
+        id: coverRoot
         property string source: ""
-        color: "#151519"
-        radius: 14
-        clip: true
+        width: 164; height: 164
+
         Image {
             id: coverImage
             anchors.fill: parent
-            source: parent.source
-            sourceSize.width: 320
-            sourceSize.height: 320
+            source: coverRoot.source
+            sourceSize.width: 360
+            sourceSize.height: 360
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
-            visible: status === Image.Ready
+            visible: false
+        }
+        Rectangle {
+            id: coverMask
+            anchors.fill: parent
+            radius: 16
+            color: "#FFFFFF"
+            layer.enabled: true
+            visible: true
+            z: -1
+        }
+        MultiEffect {
+            anchors.fill: parent
+            source: coverImage
+            maskEnabled: true
+            maskSource: coverMask
+            visible: coverImage.status === Image.Ready
         }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root.icons + "music-note-symbolic.svg"
-            iconSize: 28
+            iconSize: 34
             iconColor: "#55555C"
-            visible: !root.hasPlayer || coverImage.status !== Image.Ready
+            visible: coverImage.status !== Image.Ready
         }
     }
 
-    // Saf koyu cam zemin — albüm rengi yok.
+    // Saf koyu cam zemin
     Rectangle {
         anchors.fill: parent
-        anchors.margins: 1
-        radius: 23
+        radius: 24
         color: "#0A0A0C"
         border.color: "#1FFFFFFF"
         border.width: 1
@@ -205,7 +281,7 @@ Item {
 
     // Üst tutamak
     Item {
-        width: parent.width; height: 24; anchors.top: parent.top; z: 30
+        width: parent.width; height: 22; anchors.top: parent.top; z: 30
         Rectangle {
             width: 40; height: 3; radius: 1.5
             anchors.top: parent.top; anchors.topMargin: 5
@@ -220,71 +296,218 @@ Item {
     }
 
     // ============================================================
-    // SOL SÜTUN — sözsüzken 280 ms ile kartın ortasına kayar
+    // ÜST SAHNE — 540x248 (20 px yan boşluk)
     // ============================================================
     Item {
-        id: leftColumn
-        y: 26
-        width: 265
-        height: 240
-        x: root.syncedMode ? 15 : (root.width - width) / 2
-        Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+        id: topStage
+        x: 20; y: 16
+        width: 540; height: 248
 
-        Cover {
-            x: (parent.width - width) / 2
+        // ---- sol blok: kapak + şarkı bilgisi ----
+        Item {
+            id: leftBlock
+            x: root.syncedMode ? 0 : (topStage.width - width) / 2
             y: 0
-            width: 124; height: 124
-            source: root.cover
+            width: 224; height: 248
+            Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+
+            AlbumCover {
+                x: (parent.width - width) / 2
+                y: 0
+                source: root.cover
+            }
+            Text {
+                x: 0; y: 176; width: parent.width; height: 20
+                text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
+                color: "#FFFFFF"
+                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                font.pixelSize: 15
+                font.weight: Font.Bold
+                horizontalAlignment: root.syncedMode ? Text.AlignLeft : Text.AlignHCenter
+                elide: Text.ElideRight
+            }
+            Text {
+                x: 0; y: 198; width: parent.width; height: 16
+                text: root.hasPlayer
+                    ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
+                    : "Bir oynatıcı başlat"
+                color: root.text2
+                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                font.pixelSize: 12
+                horizontalAlignment: root.syncedMode ? Text.AlignLeft : Text.AlignHCenter
+                elide: Text.ElideRight
+            }
         }
 
-        Text {
-            x: 10; y: 130; width: 245; height: 20
-            text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
-            color: "#FFFFFF"
-            font.family: root.theme ? root.theme.fontFamily : "Inter"
-            font.pixelSize: 15
-            font.weight: Font.DemiBold
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-        }
-        Text {
-            x: 10; y: 151; width: 245; height: 14
-            text: root.hasPlayer
-                ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
-                : "Bir oynatıcı başlat"
-            color: root.text2
-            font.family: root.theme ? root.theme.fontFamily : "Inter"
-            font.pixelSize: 10
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-        }
+        // ---- sağ blok: kelime karaoke ----
+        Item {
+            id: lyricsColumn
+            x: 224; y: 0
+            width: 316; height: 248
+            opacity: root.syncedMode ? 1 : 0
+            visible: opacity > 0
+            enabled: root.syncedMode
+            Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
-        ProgressBar {
-            x: 17; y: 171
-            width: 231
-            value: root.progress
-            onMoved: (v) => root.seekRatio(v)
+            ListView {
+                id: lyricsList
+                anchors.fill: parent
+                clip: true
+                spacing: 4
+                model: LyricsService.lines
+                currentIndex: Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs))
+                highlightFollowsCurrentItem: true
+                highlightMoveDuration: 320
+                highlightMoveVelocity: -1
+                highlightRangeMode: ListView.StrictlyEnforceRange
+                preferredHighlightBegin: 78
+                preferredHighlightEnd: 118
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: true
+
+                highlight: Item { width: lyricsList.width; height: 40 }
+                Behavior on contentY {
+                    NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+                }
+
+                delegate: Item {
+                    id: lineItem
+                    width: lyricsList.width
+                    height: Math.max(30, wordsFlow.implicitHeight + 8)
+                    property var line: modelData
+                    property bool active: index === lyricsList.currentIndex
+                    readonly property real viewY: y - lyricsList.contentY
+                    readonly property real edgeFade: {
+                        if (viewY < 68)
+                            return Math.max(0, Math.min(1, viewY / 68))
+                        if (viewY + height > lyricsList.height - 68)
+                            return Math.max(0, Math.min(1,
+                                (lyricsList.height - 68 - viewY) / Math.max(1, height)))
+                        return 1
+                    }
+                    opacity: (active ? (root.inInstrumental ? 0.0 : 1.0) : 0.28) * edgeFade
+                    scale: active ? 1.03 : 1.0
+                    transformOrigin: Item.Center
+
+                    Flow {
+                        id: wordsFlow
+                        x: 4
+                        width: parent.width - 8
+                        spacing: 4
+                        Repeater {
+                            model: lineItem.line.words || []
+                            delegate: Item {
+                                id: wordItem
+                                property var wordData: modelData
+                                property string cleanWord: String(wordData.word || "").trim()
+                                property bool activeLine: lineItem.active
+                                property real fill: {
+                                    if (!activeLine || cleanWord === "") return 0
+                                    var at = root.smoothPosMs
+                                    if (at <= wordData.startMs) return 0
+                                    if (at >= wordData.endMs) return 1
+                                    return (at - wordData.startMs)
+                                        / Math.max(1, wordData.endMs - wordData.startMs)
+                                }
+                                width: cleanWord === "" ? 0 : wordText.implicitWidth
+                                height: wordText.implicitHeight
+                                visible: cleanWord !== ""
+
+                                Text {
+                                    id: wordText
+                                    text: wordItem.cleanWord
+                                    color: lineItem.active ? "#4DFFFFFF" : "#FFFFFFFF"
+                                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                    font.pixelSize: 17
+                                    font.weight: Font.Bold
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.NoWrap
+                                }
+                                Item {
+                                    width: wordText.implicitWidth * wordItem.fill
+                                    height: wordText.implicitHeight
+                                    clip: true
+                                    Text {
+                                        text: wordItem.cleanWord
+                                        color: root.activeFillColor
+                                        font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                        font.pixelSize: 17
+                                        font.weight: Font.Bold
+                                        textFormat: Text.PlainText
+                                        wrapMode: Text.NoWrap
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: (lineItem.line.words || []).length === 0
+                        x: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 8
+                        text: lineItem.line.text || ""
+                        color: lineItem.active ? root.activeFillColor : "#FFFFFFFF"
+                        font.family: root.theme ? root.theme.fontFamily : "Inter"
+                        font.pixelSize: 17
+                        font.weight: Font.Bold
+                        wrapMode: Text.Wrap
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.lineClicked(lineItem.line)
+                    }
+                }
+            }
+
+            // Enstrümantal aralıkta aktif satır hizasında dolan ♪
+            Item {
+                x: 4
+                y: 70
+                width: noteBase.implicitWidth
+                height: noteBase.implicitHeight
+                visible: root.inInstrumental
+                Text {
+                    id: noteBase
+                    text: "♪"
+                    color: "#44FFFFFF"
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                    font.pixelSize: 26
+                    font.weight: Font.Bold
+                }
+                Item {
+                    width: noteBase.implicitWidth * root.instrumentalFill
+                    height: noteBase.implicitHeight
+                    clip: true
+                    Text {
+                        text: "♪"
+                        color: root.activeFillColor
+                        font.family: root.theme ? root.theme.fontFamily : "Inter"
+                        font.pixelSize: 26
+                        font.weight: Font.Bold
+                    }
+                }
+            }
         }
-        Text {
-            x: 17; y: 184; width: 110; height: 12
-            text: root.formatTime(root.positionMs / 1000)
-            color: root.text3
-            font.family: root.theme ? root.theme.fontFamily : "Inter"
-            font.pixelSize: 9
-        }
-        Text {
-            x: 138; y: 184; width: 110; height: 12
-            text: "-" + root.formatTime(Math.max(0, root.length - root.positionMs / 1000))
-            color: root.text3
-            horizontalAlignment: Text.AlignRight
-            font.family: root.theme ? root.theme.fontFamily : "Inter"
-            font.pixelSize: 9
-        }
+    }
+
+    // ============================================================
+    // ALT KONTROL BARI — 540x52
+    // ============================================================
+    Rectangle {
+        x: 20; y: 272
+        width: 540; height: 52
+        radius: 14
+        color: "#121216"
+        border.color: "#1FFFFFFF"
+        border.width: 1
 
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 198
-            spacing: 6
+            x: 14
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
             Ctl {
                 iconFile: "shuffle-symbolic.svg"; iconSize: 14
                 active: root.shuffled; available: root.shuffleAvailable
@@ -324,15 +547,42 @@ Item {
             }
         }
 
+        Text {
+            x: 176
+            anchors.verticalCenter: parent.verticalCenter
+            width: 38
+            text: root.formatTime(root.smoothPosMs / 1000)
+            color: root.text3
+            font.family: root.theme ? root.theme.fontFamily : "Inter"
+            font.pixelSize: 9
+        }
+        ProgressBar {
+            x: 218
+            anchors.verticalCenter: parent.verticalCenter
+            width: 170
+            value: root.progress
+            onMoved: (v) => root.seekRatio(v)
+        }
+        Text {
+            x: 392
+            anchors.verticalCenter: parent.verticalCenter
+            width: 48
+            text: "-" + root.formatTime(Math.max(0, root.length - root.smoothPosMs / 1000))
+            color: root.text3
+            horizontalAlignment: Text.AlignRight
+            font.family: root.theme ? root.theme.fontFamily : "Inter"
+            font.pixelSize: 9
+        }
+
         Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 228
-            spacing: 7
+            x: 450
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 6
             ColorizedIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 source: root.icons + (AudioService.muted
                     ? "audio-volume-muted-symbolic.svg" : "audio-volume-high-symbolic.svg")
-                iconSize: 11
+                iconSize: 12
                 iconColor: root.text2
                 MouseArea {
                     anchors.fill: parent
@@ -341,143 +591,10 @@ Item {
                 }
             }
             MiniSlider {
-                width: 150; height: 8
+                width: 62
                 anchors.verticalCenter: parent.verticalCenter
                 value: AudioService.muted ? 0 : AudioService.volume
                 onMoved: (v) => AudioService.setVolume(v)
-            }
-        }
-    }
-
-    // ============================================================
-    // SAĞ SÜTUN — kelime bazlı karaoke akışı, kutusuz/şeritsiz
-    // ============================================================
-    Item {
-        id: lyricsColumn
-        x: 280
-        y: 26
-        width: 265
-        height: 238
-        opacity: root.syncedMode ? 1 : 0
-        visible: opacity > 0
-        enabled: root.syncedMode
-        Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
-
-        ListView {
-            id: lyricsList
-            anchors.fill: parent
-            clip: true
-            spacing: 4
-            model: LyricsService.lines
-            currentIndex: Math.max(0, LyricsService.lineIndexAt(root.positionMs))
-            highlightFollowsCurrentItem: true
-            highlightMoveDuration: 300
-            highlightMoveVelocity: -1
-            highlightRangeMode: ListView.StrictlyEnforceRange
-            preferredHighlightBegin: 36
-            preferredHighlightEnd: 74
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: true
-
-            // Yalnızca konum için görünmez highlight.
-            highlight: Item { width: lyricsList.width; height: 38 }
-
-            Behavior on contentY {
-                NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-            }
-
-            delegate: Item {
-                id: lineItem
-                width: lyricsList.width
-                height: Math.max(30, wordsFlow.implicitHeight + 8)
-                property var line: modelData
-                property bool active: index === lyricsList.currentIndex
-                readonly property real viewY: y - lyricsList.contentY
-                readonly property real edgeFade: {
-                    if (viewY < 34)
-                        return Math.max(0, Math.min(1, viewY / 34))
-                    if (viewY + height > lyricsList.height - 48)
-                        return Math.max(0, Math.min(1,
-                            (lyricsList.height - 48 - viewY) / Math.max(1, height)))
-                    return 1
-                }
-                opacity: (active ? 1.0 : 0.28) * edgeFade
-                scale: active ? 1.02 : 1.0
-                transformOrigin: Item.Center
-
-                Flow {
-                    id: wordsFlow
-                    x: 4
-                    width: parent.width - 8
-                    spacing: 4
-                    Repeater {
-                        model: lineItem.line.words || []
-                        delegate: Item {
-                            id: wordItem
-                            property var wordData: modelData
-                            property string cleanWord: String(wordData.word || "").trim()
-                            property bool activeLine: lineItem.active
-                            property real fill: {
-                                if (!activeLine || cleanWord === "") return 0
-                                var at = root.positionMs
-                                if (at <= wordData.startMs) return 0
-                                if (at >= wordData.endMs) return 1
-                                return (at - wordData.startMs)
-                                    / Math.max(1, wordData.endMs - wordData.startMs)
-                            }
-                            width: cleanWord === "" ? 0 : wordText.implicitWidth
-                            height: wordText.implicitHeight
-                            visible: cleanWord !== ""
-
-                            Text {
-                                id: wordText
-                                text: wordItem.cleanWord
-                                color: lineItem.active ? "#4DFFFFFF" : "#FFFFFFFF"
-                                font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                font.pixelSize: 18
-                                font.weight: Font.Bold
-                                textFormat: Text.PlainText
-                                wrapMode: Text.NoWrap
-                            }
-
-                            // Okunan kısmı soldan sağa dolduran üst katman.
-                            Item {
-                                width: wordText.implicitWidth * wordItem.fill
-                                height: wordText.implicitHeight
-                                clip: true
-                                Text {
-                                    text: wordItem.cleanWord
-                                    color: root.activeFillColor
-                                    font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                    font.pixelSize: 18
-                                    font.weight: Font.Bold
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.NoWrap
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Kelime dizisi boşsa (beklenmez) düz metin yedeği.
-                Text {
-                    visible: (lineItem.line.words || []).length === 0
-                    x: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 8
-                    text: lineItem.line.text || ""
-                    color: lineItem.active ? root.activeFillColor : "#FFFFFFFF"
-                    font.family: root.theme ? root.theme.fontFamily : "Inter"
-                    font.pixelSize: 18
-                    font.weight: Font.Bold
-                    wrapMode: Text.Wrap
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.lineClicked(lineItem.line)
-                }
             }
         }
     }
