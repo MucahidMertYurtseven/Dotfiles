@@ -430,16 +430,16 @@ Item {
                 id: lyricsList
                 anchors.fill: parent
                 clip: true
-                spacing: 2
-                leftMargin: 10
-                rightMargin: 20
+                spacing: 4
+                leftMargin: 12
+                rightMargin: 22
                 reuseItems: false
                 model: LyricsService.lines
                 currentIndex: Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs))
                 highlightFollowsCurrentItem: true
                 highlightMoveDuration: 320
                 highlightMoveVelocity: -1
-                highlightRangeMode: ListView.StrictlyEnforceRange
+                highlightRangeMode: ListView.ApplyRange
                 preferredHighlightBegin: Math.round(lyricsContainer.height * 0.38)
                 preferredHighlightEnd: Math.round(lyricsContainer.height * 0.38) + 40
                 boundsBehavior: Flickable.StopAtBounds
@@ -483,11 +483,11 @@ Item {
                         Item {
                             id: rowContent
                             x: 28; y: 28
-                            width: lineItem.width - 14
+                            width: lyricsList.width - 36
                             readonly property real mainHeight: Math.max(30,
                                 wordsFlow.implicitHeight + 12,
                                 plainText.visible ? plainText.implicitHeight : 0,
-                                instrumentBase.visible ? instrumentBase.implicitHeight + 16 : 0)
+                                instrumentBase.visible ? instrumentBase.implicitHeight + 28 : 0)
                             implicitHeight: mainHeight + (translationText.visible
                                 ? translationText.implicitHeight + 2 : 0)
                             height: implicitHeight
@@ -568,7 +568,7 @@ Item {
                                 id: instrumentBase
                                 visible: lineItem.line.isInstrumental === true
                                 x: 4
-                                y: 8
+                                y: 14
                                 text: "♪"
                                 color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -578,7 +578,7 @@ Item {
                             Item {
                                 visible: lineItem.line.isInstrumental === true
                                 x: 4
-                                y: 8
+                                y: 14
                                 width: instrumentBase.implicitWidth * (lineItem.isCurrentLine
                                     ? Math.max(0, Math.min(1,
                                         (root.smoothPosMs - lineItem.line.startMs)
