@@ -1,7 +1,7 @@
 // ============================================================
-// PANO POPUP'I — 600x430 koyu cam pano yöneticisi
+// DİNAMİK ADA — 600x360 pano yöneticisi
 // cliphist geçmişinde anlık arama, metin/renk/görsel önizleme,
-// ↑/↓/Enter/Esc ve tek tıkla kopyalama.
+// ↑/↓/Enter/Esc ve tek tıkla kopyalama. Ayrı pencere yoktur.
 // ============================================================
 import QtQuick
 import QtQuick.Layouts
@@ -12,9 +12,9 @@ import qs.components
 Item {
     id: root
     property Item theme: null
-    property bool open: false
+    property bool active: false
 
-    anchors.fill: parent
+    signal closeRequested()
 
     readonly property var entries: ClipboardService.entries
     property var filtered: []
@@ -26,18 +26,26 @@ Item {
     readonly property color textColor: theme ? theme.text : "#E8E8EC"
     readonly property color brightColor: theme ? theme.textBright : "#FFFFFF"
     readonly property color mutedColor: theme ? theme.textMuted : "#9A9AA4"
-    readonly property color accentColor: theme ? theme.active : "#FFFFFF"
+    readonly property color accentColor: theme ? theme.accentBright : "#FFFFFF"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
 
-    onVisibleChanged: {
-        if (visible) {
-            status = ""
-            searchField.text = ""
-            selectedIndex = 0
-            _rebuild()
-            ClipboardService.refresh()
-            Qt.callLater(function() { searchField.forceActiveFocus() })
-        }
+    onActiveChanged: {
+        if (active)
+            _activate()
+    }
+
+    Component.onCompleted: {
+        if (active)
+            _activate()
+    }
+
+    function _activate() {
+        status = ""
+        searchField.text = ""
+        selectedIndex = 0
+        _rebuild()
+        ClipboardService.refresh()
+        focusTimer.restart()
     }
 
     onCurrentChanged: ClipboardService.previewEntry(current)
@@ -50,7 +58,7 @@ Item {
             var e = list[i]
             if (!e)
                 continue
-            if (q === "" || String(e.preview || "").toLowerCase().indexOf(q) >= 0)
+            if (q === "" || String(e.label || e.preview || "").toLowerCase().indexOf(q) >= 0)
                 arr.push(e)
         }
         filtered = arr
@@ -85,14 +93,21 @@ Item {
         ClipboardService.copyEntry(current)
     }
 
+    Timer {
+        id: focusTimer
+        interval: 180
+        repeat: false
+        onTriggered: searchField.forceActiveFocus()
+    }
+
     Connections {
         target: ClipboardService
         function onEntriesChanged() {
-            if (root.visible)
+            if (root.active)
                 root._rebuild()
         }
         function onCopied() {
-            AppState.activePopup = ""
+            root.closeRequested()
         }
         function onCopyFailed(msg) {
             root.status = msg
@@ -102,16 +117,7 @@ Item {
         }
     }
 
-    // Arka plan — koyu cam
-    Rectangle {
-        anchors.fill: parent
-        radius: theme ? theme.popupRadius : 20
-        color: theme ? theme.bgPopupBlur : "#E60A0A0C"
-        border.color: theme ? theme.border : "#3A3A42"
-        border.width: 1
-    }
-
-    // Üst ışık
+    // Ada gövdesi zaten opak #0A0A0C; burada yalnızca üst ışık var.
     Rectangle {
         anchors.top: parent.top
         anchors.left: parent.left
@@ -127,7 +133,7 @@ Item {
         anchors.margins: theme ? theme.popupPad : 14
         spacing: 8
 
-        // ---- arama ----
+        // ---- arama + kapat ----
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 40
@@ -171,7 +177,7 @@ Item {
                 id: searchField
                 anchors.left: magnifier.right
                 anchors.leftMargin: 9
-                anchors.right: countText.left
+                anchors.right: rightInfo.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
                 color: root.brightColor
@@ -196,7 +202,7 @@ Item {
                     event.accepted = true
                 }
                 Keys.onEscapePressed: (event) => {
-                    AppState.activePopup = ""
+                    root.closeRequested()
                     event.accepted = true
                 }
             }
@@ -210,15 +216,43 @@ Item {
                 font: searchField.font
             }
 
-            Text {
-                id: countText
+            Row {
+                id: rightInfo
                 anchors.right: parent.right
-                anchors.rightMargin: 12
+                anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.filtered.length + " / " + root.entries.length
-                color: root.mutedColor
-                font.pixelSize: 10
-                font.family: root.fontFamily
+                spacing: 8
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.filtered.length + " / " + root.entries.length
+                    color: root.mutedColor
+                    font.pixelSize: 10
+                    font.family: root.fontFamily
+                }
+
+                Rectangle {
+                    width: 22
+                    height: 22
+                    radius: 6
+                    color: closeHover.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "×"
+                        color: root.textColor
+                        font.pixelSize: 14
+                        font.family: root.fontFamily
+                    }
+
+                    MouseArea {
+                        id: closeHover
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.closeRequested()
+                    }
+                }
             }
         }
 
@@ -378,7 +412,7 @@ Item {
                         && ClipboardService.previewImage !== ""
                     source: ClipboardService.previewImage
                     sourceSize.width: 400
-                    sourceSize.height: 320
+                    sourceSize.height: 260
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: false

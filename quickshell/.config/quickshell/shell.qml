@@ -316,7 +316,6 @@ ShellRoot {
             case "controlcenter": return 360
             case "island-media": return 520
             case "launcher": return 420
-            case "clipboard": return 600
             default: return 1
         }
     }
@@ -335,7 +334,6 @@ ShellRoot {
             case "controlcenter": return AppState.controlCenterHeight
             case "island-media": return 300
             case "launcher": return 460
-            case "clipboard": return 430
             default: return 1
         }
     }
@@ -575,7 +573,7 @@ ShellRoot {
                 if (!island.expanded) return WlrKeyboardFocus.None
                 // Yazı gereken yüzler klavyeyi alır; pasif yüzler almaz
                 if (island.activeName === "launcher" || island.activeName === "calendar"
-                        || island.activeName === "wallpaper")
+                        || island.activeName === "wallpaper" || island.activeName === "clipboard")
                     return WlrKeyboardFocus.Exclusive
                 return WlrKeyboardFocus.None
             }
@@ -669,15 +667,14 @@ ShellRoot {
             readonly property bool _inIsland: _type === "calendar"
                 || _type === "island-media" || _type === "launcher"
                 || _type === "island-weather" || _type === "wallpaper"
+                || _type === "clipboard"
             property real _left: {
-                if (_type === "" || _type === "calendar" || _type === "launcher"
-                        || _type === "clipboard")
+                if (_type === "" || _type === "calendar" || _type === "launcher")
                     return Math.max(0, Math.floor((modelData.width - _pw) / 2))
                 return Math.max(0, modelData.width - _pw - 15)
             }
-            property real _top: _type === "clipboard"
-                ? 10
-                : ((_type === "calendar" || _type === "island-media" || _type === "launcher") ? -44 : 48)
+            property real _top: (_type === "calendar" || _type === "island-media" || _type === "launcher")
+                ? -44 : 48
             readonly property var _hyprMon: {
                 var list = Hyprland.monitors.values
                 for (var i = 0; i < list.length; i++)
@@ -743,8 +740,6 @@ ShellRoot {
             // arkadaki pencereye yazmayı engellemez (HCI).
             WlrLayershell.keyboardFocus: {
                 if (!visible) return WlrKeyboardFocus.None
-                if (_type === "clipboard")
-                    return WlrKeyboardFocus.Exclusive
                 if (_type === "wifi" || _type === "controlcenter")
                     return WlrKeyboardFocus.OnDemand
                 return WlrKeyboardFocus.None
@@ -907,15 +902,6 @@ ShellRoot {
                         onDismissNotif: function(id) { root._dismissNotif(id) }
                         onClearAll: root._clearAllNotifs()
                         onToggleDnd: AppState.dndEnabled = !AppState.dndEnabled
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: ClipboardPopup {
-                        visible: AppState.activePopup === "clipboard" && AppState.popupScreen === modelData.name
-                        theme: glassTheme
-                        open: true
                     }
                 }
 

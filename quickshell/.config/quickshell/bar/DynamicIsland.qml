@@ -30,6 +30,7 @@ Item {
         || activeName === "launcher"
         || activeName === "island-weather"
         || activeName === "wallpaper"
+        || activeName === "clipboard"
     readonly property bool calendarAddOpen: calendarLoader.item ? !!calendarLoader.item.addPanelOpen : false
 
     // Kapalıyken hangi yüz gösterilsin: 0 saat, 1 medya, 2 hava durumu
@@ -54,6 +55,7 @@ Item {
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         if (activeName === "island-weather") return Math.min(maxWidth, 620)
         if (activeName === "wallpaper") return Math.min(maxWidth, 700)
+        if (activeName === "clipboard") return Math.min(maxWidth, 600)
         return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
     }
     readonly property real targetHeight: {
@@ -62,6 +64,7 @@ Item {
         if (activeName === "launcher") return Math.min(maxHeight, 520)
         if (activeName === "island-weather") return Math.min(maxHeight, 360)
         if (activeName === "wallpaper") return Math.min(maxHeight, 164)
+        if (activeName === "clipboard") return Math.min(maxHeight, 360)
         return 32
     }
     property real cornerRadius: activeName === "calendar" ? 18 : (expanded ? 24 : 16)
@@ -71,35 +74,35 @@ Item {
     height: targetHeight
 
     // Tek morph animasyonu: genişlik / yükseklik / köşe yarıçapı
-    // Duvar kağıdı yüzü OutCubic ile açılır/kapanır; overshoot yok.
-    property bool _wallpaperAnim: false
+    // Duvar kağıdı ve pano yüzleri OutCubic ile açılır/kapanır; overshoot yok.
+    property bool _softMorph: false
     Timer {
-        id: wallpaperAnimTimer
+        id: softMorphTimer
         interval: 460
         repeat: false
-        onTriggered: root._wallpaperAnim = false
+        onTriggered: root._softMorph = false
     }
 
     Behavior on width {
         NumberAnimation {
-            duration: root._wallpaperAnim ? 400 : (root.activeName === "island-media" ? 220 : 400)
-            easing.type: root._wallpaperAnim ? Easing.OutCubic
+            duration: root._softMorph ? 400 : (root.activeName === "island-media" ? 220 : 400)
+            easing.type: root._softMorph ? Easing.OutCubic
                 : (root.activeName === "island-media" ? Easing.OutCubic : Easing.OutBack)
-            easing.overshoot: root._wallpaperAnim ? 1.0 : 1.15
+            easing.overshoot: root._softMorph ? 1.0 : 1.15
         }
     }
     Behavior on height {
         NumberAnimation {
-            duration: root._wallpaperAnim ? 400 : (root.activeName === "island-media" ? 220 : 400)
-            easing.type: root._wallpaperAnim ? Easing.OutCubic
+            duration: root._softMorph ? 400 : (root.activeName === "island-media" ? 220 : 400)
+            easing.type: root._softMorph ? Easing.OutCubic
                 : (root.activeName === "island-media" ? Easing.OutCubic : Easing.OutBack)
-            easing.overshoot: root._wallpaperAnim ? 1.0 : 1.15
+            easing.overshoot: root._softMorph ? 1.0 : 1.15
         }
     }
     Behavior on cornerRadius {
         NumberAnimation {
             duration: 400
-            easing.type: root._wallpaperAnim ? Easing.OutCubic : Easing.OutBack
+            easing.type: root._softMorph ? Easing.OutCubic : Easing.OutBack
             easing.overshoot: 1.15
         }
     }
@@ -392,6 +395,17 @@ Item {
                     }
                 }
 
+                Loader {
+                    id: clipboardIslandLoader
+                    anchors.fill: parent
+                    active: root.expanded && root.activeName === "clipboard"
+                    sourceComponent: IslandClipboardContent {
+                        theme: root.theme
+                        active: root.expanded && root.activeName === "clipboard"
+                        onCloseRequested: root.closeRequested()
+                    }
+                }
+
                 Timer {
                     id: launcherFocusTimer
                     interval: 260
@@ -412,6 +426,7 @@ Item {
     Rectangle {
         id: closeHandle
         visible: root.expanded && root.activeName !== "wallpaper"
+            && root.activeName !== "clipboard"
         width: 44
         height: 4
         radius: 2
@@ -464,11 +479,11 @@ Item {
         else if (activeName === "calendar") face = 0
         else if (activeName === "island-weather") face = 2
 
-        if (activeName === "wallpaper") {
-            wallpaperAnimTimer.stop()
-            _wallpaperAnim = true
+        if (activeName === "wallpaper" || activeName === "clipboard") {
+            softMorphTimer.stop()
+            _softMorph = true
         } else {
-            wallpaperAnimTimer.restart()
+            softMorphTimer.restart()
         }
     }
 }
