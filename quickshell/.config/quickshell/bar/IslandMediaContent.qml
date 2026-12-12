@@ -36,14 +36,6 @@ Item {
     property real anchorPosMs: 0
     property double anchorTimeMs: 0
 
-    readonly property var instrumentalSegment: instrumentalAt(smoothPosMs)
-    readonly property bool inInstrumental: syncedMode && instrumentalSegment !== null
-    readonly property real instrumentalFill: {
-        if (!instrumentalSegment) return 0
-        var span = Math.max(1, instrumentalSegment.endMs - instrumentalSegment.startMs)
-        return Math.max(0, Math.min(1,
-            (smoothPosMs - instrumentalSegment.startMs) / span))
-    }
     readonly property real progress: length > 0
         ? Math.max(0, Math.min(1, smoothPosMs / 1000 / length)) : 0
 
@@ -105,14 +97,6 @@ Item {
         player.loopState = s === MprisLoopState.None
             ? MprisLoopState.Playlist
             : (s === MprisLoopState.Playlist ? MprisLoopState.Track : MprisLoopState.None)
-    }
-    function instrumentalAt(ms) {
-        var segs = LyricsService.instrumentalSegments || []
-        for (var i = 0; i < segs.length; i++) {
-            var s = segs[i]
-            if (ms >= s.startMs && ms < s.endMs) return s
-        }
-        return null
     }
     function lineClicked(line) {
         if (!line) return
@@ -202,7 +186,7 @@ Item {
         property bool available: true
         property bool badge: false
         signal clicked()
-        width: 30; height: 28
+        width: 24; height: 24
         scale: ctlMouse.containsMouse && ctl.available ? 1.08 : 1
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         Rectangle {
@@ -224,7 +208,7 @@ Item {
             color: "#FFFFFF"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 1
+            anchors.bottomMargin: 0
         }
         Text {
             visible: ctl.active && ctl.badge
@@ -251,12 +235,12 @@ Item {
         id: progressBar
         property real value: 0
         signal moved(real v)
-        height: 14
+        height: 12
         readonly property bool hovered: progressMouse.containsMouse || progressMouse.pressed
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            height: progressBar.hovered ? 4 : 2
+            height: progressBar.hovered ? 5 : 3
             radius: height / 2
             color: "#33FFFFFF"
             Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -296,7 +280,7 @@ Item {
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            height: mini.hovered ? 3 : 2
+            height: mini.hovered ? 5 : 3
             radius: height / 2
             color: "#2EFFFFFF"
             Behavior on height { NumberAnimation { duration: 120 } }
@@ -387,19 +371,19 @@ Item {
     }
 
     // ============================================================
-    // ÜST SAHNE — 540x248 (20 px yan boşluk)
+    // ÜST SAHNE — 580x260
     // ============================================================
     Item {
         id: topStage
         x: 0; y: 16
-        width: 580; height: 248
+        width: 580; height: 260
 
         // ---- sol blok: kapak + şarkı bilgisi ----
         Item {
             id: leftBlock
             x: root.syncedMode ? 0 : (topStage.width - width) / 2
             y: 0
-            width: 290; height: 248
+            width: 290; height: 260
             Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
             AlbumCover {
@@ -434,7 +418,7 @@ Item {
         Item {
             id: lyricsColumn
             x: 290; y: 0
-            width: 290; height: 248
+            width: 290; height: 260
             opacity: root.syncedMode ? 1 : 0
             visible: opacity > 0
             enabled: root.syncedMode
@@ -444,19 +428,20 @@ Item {
                 id: lyricsList
                 anchors.fill: parent
                 clip: true
-                spacing: 4
+                spacing: 6
+                reuseItems: false
                 model: LyricsService.lines
                 currentIndex: Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs))
                 highlightFollowsCurrentItem: true
                 highlightMoveDuration: 320
                 highlightMoveVelocity: -1
                 highlightRangeMode: ListView.StrictlyEnforceRange
-                preferredHighlightBegin: 78
-                preferredHighlightEnd: 118
+                preferredHighlightBegin: Math.round(lyricsList.height * 0.38)
+                preferredHighlightEnd: Math.round(lyricsList.height * 0.38) + 44
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
 
-                highlight: Item { width: lyricsList.width; height: 40 }
+                highlight: Item { width: lyricsList.width; height: 44 }
                 Behavior on contentY {
                     NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
                 }
@@ -464,24 +449,26 @@ Item {
                 delegate: Item {
                     id: lineItem
                     width: lyricsList.width
-                    height: Math.max(30, wordsFlow.implicitHeight + 8)
+                    height: rowContent.implicitHeight + 10
                     property var line: modelData
                     property bool active: index === lyricsList.currentIndex
-                    readonly property int distance: Math.abs(index - lyricsList.currentIndex)
-                    readonly property real blurAmount: distance === 0 ? 0
-                        : distance === 1 ? 0.24
-                        : Math.min(0.85, 0.55 + (distance - 2) * 0.12)
-                    readonly property real lineOpacity: distance === 0
-                        ? (root.inInstrumental ? 0.0 : 1.0)
-                        : distance === 1 ? 0.45
-                        : Math.max(0.0, 0.25 - (distance - 2) * 0.05)
+                    readonly property real itemCenterY: (y - lyricsList.contentY) + height / 2
+                    readonly property real activeCenterY: lyricsList.height * 0.38 + 22
+                    readonly property real distRatio: Math.max(0, Math.min(1,
+                        Math.abs(itemCenterY - activeCenterY)
+                        / Math.max(1, lyricsList.height * 0.44)))
+                    readonly property real blurAmount: active ? 0
+                        : Math.min(0.95, 0.48 + Math.max(0, distRatio - 0.25) * 0.65)
+                    readonly property real lineOpacity: active ? 1
+                        : Math.max(0, 0.52 * (1 - Math.max(0, distRatio - 0.2) / 0.8))
                     scale: active ? 1.03 : 1.0
                     transformOrigin: Item.Center
 
                     Item {
-                        id: lineContent
+                        id: rowContent
                         width: parent.width
-                        height: Math.max(30, wordsFlow.implicitHeight + 8)
+                        implicitHeight: Math.max(30, wordsFlow.implicitHeight + 8)
+                        height: implicitHeight
                         visible: false
 
                         Flow {
@@ -537,7 +524,8 @@ Item {
                         }
 
                         Text {
-                            visible: (lineItem.line.words || []).length === 0
+                            visible: !lineItem.line.isInstrumental
+                                && (lineItem.line.words || []).length === 0
                             x: 4
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 8
@@ -548,14 +536,46 @@ Item {
                             font.weight: Font.Bold
                             wrapMode: Text.Wrap
                         }
+
+                        Text {
+                            id: instrumentBase
+                            visible: lineItem.line.isInstrumental === true
+                            x: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "♪"
+                            color: "#44FFFFFF"
+                            font.family: root.theme ? root.theme.fontFamily : "Inter"
+                            font.pixelSize: 26
+                            font.weight: Font.Bold
+                        }
+                        Item {
+                            visible: lineItem.line.isInstrumental === true
+                            x: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: instrumentBase.implicitWidth * (lineItem.active
+                                ? Math.max(0, Math.min(1,
+                                    (root.smoothPosMs - lineItem.line.startMs)
+                                    / Math.max(1, lineItem.line.endMs - lineItem.line.startMs)))
+                                : 0)
+                            height: instrumentBase.implicitHeight
+                            clip: true
+                            Text {
+                                text: "♪"
+                                color: root.activeFillColor
+                                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                font.pixelSize: 26
+                                font.weight: Font.Bold
+                            }
+                        }
                     }
 
                     MultiEffect {
                         anchors.fill: parent
-                        source: lineContent
+                        source: rowContent
                         blurEnabled: true
+                        blurMax: 64
+                        autoPaddingEnabled: true
                         blur: lineItem.blurAmount
-                        blurMax: 32
                         opacity: lineItem.lineOpacity
                     }
 
@@ -566,44 +586,15 @@ Item {
                     }
                 }
             }
-
-            // Enstrümantal aralıkta aktif satır hizasında dolan ♪
-            Item {
-                x: 4
-                y: 70
-                width: noteBase.implicitWidth
-                height: noteBase.implicitHeight
-                visible: root.inInstrumental
-                Text {
-                    id: noteBase
-                    text: "♪"
-                    color: "#44FFFFFF"
-                    font.family: root.theme ? root.theme.fontFamily : "Inter"
-                    font.pixelSize: 26
-                    font.weight: Font.Bold
-                }
-                Item {
-                    width: noteBase.implicitWidth * root.instrumentalFill
-                    height: noteBase.implicitHeight
-                    clip: true
-                    Text {
-                        text: "♪"
-                        color: root.activeFillColor
-                        font.family: root.theme ? root.theme.fontFamily : "Inter"
-                        font.pixelSize: 26
-                        font.weight: Font.Bold
-                    }
-                }
-            }
         }
     }
 
     // ============================================================
-    // ALT KONTROL BARI — 540x52
+    // ALT KONTROL BARI — 580x40
     // ============================================================
     Item {
-        x: 0; y: 272
-        width: 580; height: 52
+        x: 0; y: 276
+        width: 580; height: 40
 
         Rectangle {
             anchors.top: parent.top
@@ -613,7 +604,7 @@ Item {
         }
 
         Row {
-            x: 34
+            x: 18
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             Ctl {
@@ -622,7 +613,7 @@ Item {
                 onClicked: if (root.player) root.player.shuffle = !root.player.shuffle
             }
             Ctl {
-                iconFile: "media-skip-backward-symbolic.svg"; iconSize: 15
+                iconFile: "media-skip-backward-symbolic.svg"; iconSize: 14
                 available: root.hasPlayer
                 onClicked: if (root.player) root.player.previous()
             }
@@ -630,12 +621,12 @@ Item {
                 iconFile: root.playing
                     ? "media-playback-pause-symbolic.svg"
                     : "media-playback-start-symbolic.svg"
-                iconSize: 18
+                iconSize: 14
                 available: root.hasPlayer
                 onClicked: if (root.player) root.player.togglePlaying()
             }
             Ctl {
-                iconFile: "media-skip-forward-symbolic.svg"; iconSize: 15
+                iconFile: "media-skip-forward-symbolic.svg"; iconSize: 14
                 available: root.hasPlayer
                 onClicked: if (root.player) root.player.next()
             }
@@ -648,41 +639,42 @@ Item {
         }
 
         Text {
-            x: 196
+            x: 158
             anchors.verticalCenter: parent.verticalCenter
-            width: 38
+            width: 34
+            horizontalAlignment: Text.AlignRight
             text: root.formatTime(root.smoothPosMs / 1000)
             color: root.text3
             font.family: root.theme ? root.theme.fontFamily : "Inter"
             font.pixelSize: 9
         }
         ProgressBar {
-            x: 238
+            x: 196
             anchors.verticalCenter: parent.verticalCenter
-            width: 170
+            width: 230
             value: root.progress
             onMoved: (v) => root.seekRatio(v)
         }
         Text {
-            x: 412
+            x: 430
             anchors.verticalCenter: parent.verticalCenter
-            width: 48
+            width: 38
+            horizontalAlignment: Text.AlignLeft
             text: "-" + root.formatTime(Math.max(0, root.length - root.smoothPosMs / 1000))
             color: root.text3
-            horizontalAlignment: Text.AlignRight
             font.family: root.theme ? root.theme.fontFamily : "Inter"
             font.pixelSize: 9
         }
 
         Row {
-            x: 470
+            x: 474
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             ColorizedIcon {
                 anchors.verticalCenter: parent.verticalCenter
                 source: root.icons + (root.appVolume <= 0.001
                     ? "audio-volume-muted-symbolic.svg" : "audio-volume-high-symbolic.svg")
-                iconSize: 12
+                iconSize: 14
                 iconColor: root.text2
                 MouseArea {
                     anchors.fill: parent
@@ -691,7 +683,7 @@ Item {
                 }
             }
             MiniSlider {
-                width: 62
+                width: 68
                 anchors.verticalCenter: parent.verticalCenter
                 value: root.appVolume
                 onMoved: (v) => root._setAppVolume(v)

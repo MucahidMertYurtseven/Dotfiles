@@ -24,6 +24,8 @@ pub struct LyricLine {
     pub end_ms: u64,
     pub text: String,
     pub words: Vec<LyricWord>,
+    #[serde(default)]
+    pub is_instrumental: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -42,7 +44,6 @@ pub struct LyricsData {
     pub found: bool,
     pub synced: bool,
     pub art_path: Option<String>,
-    pub instrumental_segments: Vec<InstrumentalSegment>,
     pub lines: Vec<LyricLine>,
 }
 
@@ -153,7 +154,6 @@ fn empty_data(key: &str) -> LyricsData {
         found: false,
         synced: false,
         art_path: None,
-        instrumental_segments: Vec::new(),
         lines: Vec::new(),
     }
 }
@@ -176,14 +176,14 @@ fn build_payload(
     let (found, synced, lines) =
         fetch_lyrics(&agent, title, artist, album, duration, duration_ms, video_id);
     let art_path = cache_art(art_dir, art_url);
-    let instrumental_segments = find_instrumentals(&lines);
+    let segments = find_instrumentals(&lines, duration_ms);
+    let lines = insert_instrumentals(lines, segments);
     LyricsData {
         kind: "lyrics".into(),
         track_key: key.into(),
         found,
         synced,
         art_path,
-        instrumental_segments,
         lines,
     }
 }
@@ -492,6 +492,7 @@ fn parse_plain(raw: &str) -> Vec<LyricLine> {
             end_ms: 0,
             text,
             words: Vec::new(),
+            is_instrumental: false,
         })
         .collect()
 }
@@ -547,6 +548,7 @@ fn parse_lrc(raw: &str, duration_ms: u64) -> Vec<LyricLine> {
                 end_ms: 0,
                 text: text.clone(),
                 words: timed,
+                is_instrumental: false,
             });
         }
     }
@@ -557,7 +559,14 @@ fn parse_lrc(raw: &str, duration_ms: u64) -> Vec<LyricLine> {
         let next = if i + 1 < len {
             out[i + 1].start_ms
         } else {
-            duration_ms.max(out[i].start_ms.saturating_add(2500))
+            let natural = natural_line_ms(&out[i].text);
+            let target = out[i].start_ms.saturating_add(natural);
+            if duration_ms > out[i].start_ms {
+                target.min(duration_ms)
+            } else {
+                target
+            }
+            .max(out[i].start_ms.saturating_add(1))
         };
         let end = next.max(out[i].start_ms.saturating_add(1));
         out[i].end_ms = end;
@@ -817,6 +826,7 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
             end_ms: start + dur.max(1),
             text: display,
             words,
+            is_instrumental: false,
         });
     }
     lines.sort_by_key(|l| l.start_ms);
@@ -827,10 +837,12 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
         } else {
             lines[i].end_ms.max(lines[i].start_ms + 2500)
         };
-        let mut end = if lines[i].end_ms > lines[i].start_ms {
+        let mut end = if lines[i].end_ms > lines[i].start_ms + 1 {
             lines[i].end_ms
-        } else {
+        } else if i + 1 < len {
             next
+        } else {
+            lines[i].start_ms + natural_line_ms(&lines[i].text)
         };
         end = end.max(lines[i].start_ms + 1);
         lines[i].end_ms = end;
@@ -1004,6 +1016,7 @@ fn parse_yrc(raw: &str) -> Vec<LyricLine> {
             end_ms: (start + dur).max(start + 1),
             text,
             words,
+            is_instrumental: false,
         });
     }
     lines.sort_by_key(|l| l.start_ms);
@@ -1014,7 +1027,14 @@ fn parse_yrc(raw: &str) -> Vec<LyricLine> {
         } else {
             lines[i].end_ms
         };
-        lines[i].end_ms = lines[i].end_ms.max(next).max(lines[i].start_ms + 1);
+        if lines[i].end_ms <= lines[i].start_ms + 1 {
+            lines[i].end_ms = if i + 1 < len {
+                next
+            } else {
+                lines[i].start_ms + natural_line_ms(&lines[i].text)
+            };
+        }
+        lines[i].end_ms = lines[i].end_ms.max(lines[i].start_ms + 1);
         let line_start = lines[i].start_ms;
         for word in lines[i].words.iter_mut() {
             word.start_ms = word.start_ms.max(line_start);
@@ -1117,7 +1137,39 @@ fn parse_offset(raw: &str) -> i64 {
     0
 }
 
-fn find_instrumentals(lines: &[LyricLine]) -> Vec<InstrumentalSegment> {
+fn natural_line_ms(text: &str) -> u64 {
+    let chars = text.chars().count() as u64;
+    let words = text.split_whitespace().count() as u64;
+    (chars.saturating_mul(70) + words.saturating_mul(120) + 400).clamp(2_500, 6_500)
+}
+
+fn insert_instrumentals(
+    lines: Vec<LyricLine>,
+    segments: Vec<InstrumentalSegment>,
+) -> Vec<LyricLine> {
+    let mut out = Vec::new();
+    let mut index = 0usize;
+    for segment in segments {
+        while index < lines.len() && lines[index].start_ms < segment.start_ms {
+            out.push(lines[index].clone());
+            index += 1;
+        }
+        out.push(LyricLine {
+            start_ms: segment.start_ms,
+            end_ms: segment.end_ms,
+            text: "♪".into(),
+            words: Vec::new(),
+            is_instrumental: true,
+        });
+    }
+    while index < lines.len() {
+        out.push(lines[index].clone());
+        index += 1;
+    }
+    out
+}
+
+fn find_instrumentals(lines: &[LyricLine], duration_ms: u64) -> Vec<InstrumentalSegment> {
     let mut out = Vec::new();
     if lines.is_empty() {
         return out;
@@ -1138,6 +1190,13 @@ fn find_instrumentals(lines: &[LyricLine]) -> Vec<InstrumentalSegment> {
                 end_ms: next,
             });
         }
+    }
+    let last = lines.last().unwrap();
+    if duration_ms > last.end_ms.saturating_add(3_500) {
+        out.push(InstrumentalSegment {
+            start_ms: last.end_ms,
+            end_ms: duration_ms,
+        });
     }
     out
 }
@@ -1377,14 +1436,15 @@ mod tests {
     #[test]
     fn detects_intro_and_long_instrumental_gaps() {
         let lines = vec![
-            LyricLine { start_ms: 2_000, end_ms: 5_000, text: "a".into(), words: vec![LyricWord { word: "a".into(), start_ms: 2_000, end_ms: 3_000 }] },
-            LyricLine { start_ms: 5_000, end_ms: 8_000, text: "b".into(), words: vec![LyricWord { word: "b".into(), start_ms: 5_000, end_ms: 6_000 }] },
-            LyricLine { start_ms: 12_000, end_ms: 15_000, text: "c".into(), words: vec![LyricWord { word: "c".into(), start_ms: 12_000, end_ms: 13_000 }] },
+            LyricLine { start_ms: 2_000, end_ms: 5_000, text: "a".into(), words: vec![LyricWord { word: "a".into(), start_ms: 2_000, end_ms: 3_000 }], is_instrumental: false },
+            LyricLine { start_ms: 5_000, end_ms: 8_000, text: "b".into(), words: vec![LyricWord { word: "b".into(), start_ms: 5_000, end_ms: 6_000 }], is_instrumental: false },
+            LyricLine { start_ms: 12_000, end_ms: 15_000, text: "c".into(), words: vec![LyricWord { word: "c".into(), start_ms: 12_000, end_ms: 13_000 }], is_instrumental: false },
         ];
-        let segs = find_instrumentals(&lines);
-        assert_eq!(segs.len(), 2);
+        let segs = find_instrumentals(&lines, 20_000);
+        assert_eq!(segs.len(), 3);
         assert_eq!((segs[0].start_ms, segs[0].end_ms), (0, 2_000));
         assert_eq!((segs[1].start_ms, segs[1].end_ms), (8_000, 12_000));
+        assert_eq!((segs[2].start_ms, segs[2].end_ms), (15_000, 20_000));
     }
 
     #[test]
