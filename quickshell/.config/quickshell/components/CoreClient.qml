@@ -19,6 +19,9 @@ Item {
     function send(cmd, args) {
         if (!sock.connected) return false
         sock.write(JSON.stringify({ cmd: cmd, args: args || {} }) + "\n")
+        // Kısa ömürlü istemciler (ör. ada yüzü) hemen yok edilse bile
+        // NDJSON satırının çekirdeğe iletilmesini garanti et.
+        sock.flush()
         return true
     }
 

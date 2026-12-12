@@ -54,7 +54,7 @@ Rectangle {
                 color: isUrgent
                     ? (theme ? theme.warn : "#d09caa")
                     : isActive
-                        ? (theme ? theme.active : "#ffffff")
+                        ? (theme ? theme.accentBright : "#ffffff")
                         : (theme ? theme.hover : "#5394b6")
 
                 Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }

@@ -43,7 +43,7 @@ Item {
                 iconSize: 18
                 iconColor: AppState.dndEnabled
                     ? (theme ? theme.warn : "#d09caa")
-                    : (theme ? theme.active : "#a6cadd")
+                    : (theme ? theme.accentBright : "#a6cadd")
             }
 
             MouseArea {

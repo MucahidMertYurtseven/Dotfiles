@@ -70,7 +70,7 @@ Item {
                     iconSize: 17
                     iconColor: AppState.dndEnabled
                         ? (theme ? theme.warn : "#d09caa")
-                        : (theme ? theme.active : "#a6cadd")
+                        : (theme ? theme.accentBright : "#a6cadd")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -111,7 +111,7 @@ Item {
                         : root._icon + "network-bluetooth-inactive-symbolic.svg"
                     iconSize: 17
                     iconColor: NetworkService.btEnabled
-                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.active : "#a6ddd3"))
+                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.accentBright : "#a6ddd3"))
                         : (theme ? theme.textMuted : "#7fa8bc")
                 }
                 MouseArea {
@@ -141,7 +141,7 @@ Item {
                         iconSize: 18
                         iconColor: PowerService.chargeLimitReached
                             ? (theme ? theme.green : "#7ee2a8")
-                            : (root._batPct <= 10 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd"))
+                            : (root._batPct <= 10 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd"))
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
@@ -171,7 +171,7 @@ Item {
                             : "brightness-empty-symbolic.svg")
                     }
                     iconSize: 17
-                    iconColor: theme ? theme.active : "#a6cadd"
+                    iconColor: theme ? theme.accentBright : "#a6cadd"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -194,7 +194,7 @@ Item {
                             : (AudioService.volume >= 0.50 ? root._icon + "audio-volume-high-symbolic.svg"
                                 : root._icon + "audio-volume-medium-symbolic.svg"))
                     iconSize: 18
-                    iconColor: AudioService.muted ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd")
+                    iconColor: AudioService.muted ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -214,7 +214,7 @@ Item {
                     anchors.centerIn: parent
                     source: root._icon + "system-shutdown-symbolic.svg"
                     iconSize: 14
-                    iconColor: theme ? theme.active : "#a6cadd"
+                    iconColor: theme ? theme.accentBright : "#a6cadd"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

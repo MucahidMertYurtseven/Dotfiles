@@ -35,7 +35,7 @@ Item {
                 anchors.centerIn: parent
                 source: root._icon + "system-shutdown-symbolic.svg"
                 iconSize: 14
-                iconColor: theme ? theme.active : "#a6cadd"
+                iconColor: theme ? theme.accentBright : "#a6cadd"
             }
 
             MouseArea {

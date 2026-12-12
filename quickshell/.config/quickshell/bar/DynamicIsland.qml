@@ -206,10 +206,19 @@ Item {
                     id: clockRow
                     anchors.centerIn: parent
                     Text {
-                        width: 72
-                        horizontalAlignment: Text.AlignHCenter
-                        color: "#ffffff"
-                        text: root.clockString
+                        width: 46
+                        horizontalAlignment: Text.AlignRight
+                        color: root.theme ? root.theme.textBright : "#ffffff"
+                        text: root.clockString.substring(0, 5)
+                        font.pixelSize: 14
+                        font.bold: true
+                        font.family: root.theme ? root.theme.fontFamily : "Inter"
+                    }
+                    Text {
+                        width: 28
+                        horizontalAlignment: Text.AlignLeft
+                        color: root.theme ? root.theme.accentText : "#ffffff"
+                        text: root.clockString.substring(5)
                         font.pixelSize: 14
                         font.bold: true
                         font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -250,7 +259,9 @@ Item {
                                 width: 3
                                 height: root._bars.length > index ? root._bars[index] : 3
                                 radius: 1.5
-                                color: root.playing ? "#ffffff" : "#7a7a7a"
+                                color: root.playing
+                                    ? (root.theme ? root.theme.accentBright : "#ffffff")
+                                    : (root.theme ? root.theme.textMuted : "#7a7a7a")
                                 anchors.verticalCenter: parent.verticalCenter
                                 Behavior on height { NumberAnimation { duration: 100 } }
                             }
@@ -266,7 +277,7 @@ Item {
                                 return root.title + " - " + root.artist
                             return root.title !== "" ? root.title : "Medya"
                         }
-                        color: "#ffffff"
+                        color: root.theme ? root.theme.accentText : "#ffffff"
                         font.pixelSize: 12
                         font.bold: true
                         font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -303,13 +314,13 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         source: Quickshell.shellDir + "/bar/icons/weather/" + WeatherService.icon
                         iconSize: 18
-                        iconColor: root.theme ? root.theme.active : "#ffffff"
+                        iconColor: root.theme ? root.theme.accentBright : "#ffffff"
                     }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: WeatherService.temp + "\u00B0"
-                        color: root.theme ? root.theme.textBright : "#ffffff"
+                        color: root.theme ? root.theme.accentText : "#ffffff"
                         font.pixelSize: 14
                         font.bold: true
                         font.family: root.theme ? root.theme.fontFamily : "Inter"

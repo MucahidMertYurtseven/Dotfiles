@@ -70,7 +70,7 @@ Item {
                         : root._icon + "network-bluetooth-inactive-symbolic.svg"
                     iconSize: 18
                     iconColor: NetworkService.btEnabled
-                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.active : "#a6ddd3"))
+                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.accentBright : "#a6ddd3"))
                         : (theme ? theme.textMuted : "#7fa8bc")
                 }
                 MouseArea {

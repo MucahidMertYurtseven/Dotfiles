@@ -34,7 +34,7 @@ Rectangle {
             ColorizedIcon {
                 source: root._icon + "computer-symbolic.svg"
                 iconSize: 18
-                iconColor: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd")
+                iconColor: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd")
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -51,7 +51,7 @@ Rectangle {
             ColorizedIcon {
                 source: root._icon + "drive-harddisk-symbolic.svg"
                 iconSize: 18
-                iconColor: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd")
+                iconColor: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd")
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -69,7 +69,7 @@ Rectangle {
             ColorizedIcon {
                 source: root._icon + "temperature-normal-symbolic.svg"
                 iconSize: 18
-                iconColor: SystemService.temp > 80 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd")
+                iconColor: SystemService.temp > 80 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd")
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {

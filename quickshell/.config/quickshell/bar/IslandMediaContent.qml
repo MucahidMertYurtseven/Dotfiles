@@ -46,9 +46,13 @@ Item {
     readonly property bool loopAvailable: hasPlayer ? !!player.loopSupported : false
     readonly property bool looping: loopState !== MprisLoopState.None
 
-    readonly property color text2: "#A8A8AD"
-    readonly property color text3: "#6F6F75"
-    property color activeFillColor: "#FFFFFF"
+    readonly property color text2: theme ? theme.textMuted : "#A8A8AD"
+    readonly property color text3: theme ? theme.textMuted : "#6F6F75"
+    readonly property color themeText: theme ? theme.text : "#E8E8EC"
+    readonly property color themeBright: theme ? theme.textBright : "#FFFFFF"
+    readonly property color themeMuted: theme ? theme.textMuted : "#A8A8AD"
+    readonly property color accentColor: theme ? theme.accentBright : "#FFFFFF"
+    property color activeFillColor: accentColor
 
     property real appVolume: 1
     property real _lastAppVolume: 1
@@ -193,20 +197,23 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: 8
-            color: ctl.active ? "#26FFFFFF" : "transparent"
+            color: ctl.active
+                ? Qt.rgba(root.accentColor.r, root.accentColor.g, root.accentColor.b, 0.15)
+                : "transparent"
         }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root.icons + ctl.iconFile
             iconSize: ctl.iconSize
-            iconColor: !ctl.available ? "#4A4A50"
-                : ctl.active ? "#FFFFFF"
-                : (ctlMouse.containsMouse ? "#FFFFFF" : "#D8D8DC")
+            iconColor: !ctl.available
+                ? Qt.rgba(root.themeMuted.r, root.themeMuted.g, root.themeMuted.b, 0.55)
+                : ctl.active ? root.accentColor
+                : (ctlMouse.containsMouse ? root.themeBright : root.themeText)
         }
         Rectangle {
             visible: ctl.active && !ctl.badge
             width: 4; height: 4; radius: 2
-            color: "#FFFFFF"
+            color: root.accentColor
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 0
@@ -214,7 +221,7 @@ Item {
         Text {
             visible: ctl.active && ctl.badge
             text: "1"
-            color: "#FFFFFF"
+            color: root.accentColor
             font.pixelSize: 7
             font.bold: true
             font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -243,13 +250,13 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             height: progressBar.hovered ? 6 : 4
             radius: height / 2
-            color: "#33FFFFFF"
+            color: Qt.rgba(root.themeText.r, root.themeText.g, root.themeText.b, 0.20)
             Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
             Rectangle {
                 anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
                 width: parent.width * Math.max(0, Math.min(1, progressBar.value))
                 radius: parent.radius
-                color: "#EFEFEF"
+                color: root.accentColor
             }
         }
         Rectangle {
@@ -258,7 +265,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             x: Math.max(0, Math.min(parent.width - width,
                 parent.width * Math.max(0, Math.min(1, progressBar.value)) - width / 2))
-            color: "#FFFFFF"
+            color: root.accentColor
         }
         MouseArea {
             id: progressMouse
@@ -283,13 +290,13 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             height: mini.hovered ? 6 : 4
             radius: height / 2
-            color: "#2EFFFFFF"
+            color: Qt.rgba(root.themeText.r, root.themeText.g, root.themeText.b, 0.18)
             Behavior on height { NumberAnimation { duration: 120 } }
             Rectangle {
                 anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
                 width: parent.width * Math.max(0, Math.min(1, mini.value))
                 radius: parent.radius
-                color: "#D8D8DC"
+                color: root.accentColor
             }
         }
         MouseArea {
@@ -341,7 +348,7 @@ Item {
             anchors.centerIn: parent
             source: root.icons + "music-note-symbolic.svg"
             iconSize: 34
-            iconColor: "#55555C"
+            iconColor: root.themeMuted
             visible: coverImage.status !== Image.Ready
         }
     }
@@ -351,7 +358,7 @@ Item {
         anchors.fill: parent
         radius: 24
         color: "#0A0A0C"
-        border.color: "#1FFFFFFF"
+        border.color: root.theme ? root.theme.border : "#1FFFFFFF"
         border.width: 1
     }
 
@@ -362,7 +369,7 @@ Item {
             width: 40; height: 3; radius: 1.5
             anchors.top: parent.top; anchors.topMargin: 5
             anchors.horizontalCenter: parent.horizontalCenter
-            color: "#44FFFFFF"
+            color: Qt.rgba(root.themeBright.r, root.themeBright.g, root.themeBright.b, 0.27)
         }
         MouseArea {
             anchors.fill: parent
@@ -395,7 +402,7 @@ Item {
             Text {
                 x: 0; y: 182; width: parent.width; height: 20
                 text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
-                color: "#FFFFFF"
+                color: root.themeBright
                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                 font.pixelSize: 15
                 font.weight: Font.Bold
@@ -525,7 +532,9 @@ Item {
                                             id: wordText
                                             width: wordItem.width
                                             text: wordItem.cleanWord
-                                            color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
+                                            color: lineItem.isCurrentLine
+                                                ? Qt.rgba(root.themeBright.r, root.themeBright.g, root.themeBright.b, 0.30)
+                                                : Qt.rgba(root.themeBright.r, root.themeBright.g, root.themeBright.b, 0.26)
                                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                                             font.pixelSize: 17
                                             font.weight: Font.Bold
@@ -563,7 +572,8 @@ Item {
                                 leftPadding: 4
                                 rightPadding: 16
                                 text: lineItem.line.text || ""
-                                color: lineItem.isCurrentLine ? root.activeFillColor : "#42FFFFFF"
+                                color: lineItem.isCurrentLine ? root.activeFillColor
+                                    : Qt.rgba(root.themeBright.r, root.themeBright.g, root.themeBright.b, 0.26)
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 font.pixelSize: 17
                                 font.weight: Font.Bold
@@ -581,7 +591,9 @@ Item {
                                     x: 4
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "♪"
-                                    color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
+                                    color: lineItem.isCurrentLine
+                                        ? Qt.rgba(root.themeBright.r, root.themeBright.g, root.themeBright.b, 0.30)
+                                        : Qt.rgba(root.themeBright.r, root.themeBright.g, root.themeBright.b, 0.26)
                                     font.family: root.theme ? root.theme.fontFamily : "Inter"
                                     font.pixelSize: 26
                                     font.weight: Font.Bold
@@ -614,7 +626,7 @@ Item {
                                 y: rowContent.mainHeight + 2
                                 width: rowContent.width
                                 text: lineItem.line.translation || ""
-                                color: "#FFFFFFFF"
+                                color: root.themeBright
                                 opacity: 0.55
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 font.pixelSize: 12

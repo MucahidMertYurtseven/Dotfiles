@@ -28,10 +28,14 @@ Item {
     property real _wheelAccum: 0
     property double _wheelLast: 0
 
+    // Tema komutu gönderildi; qs-core'un "theme" ack'ini bekliyoruz.
+    property bool _themePending: false
+    property string _themePath: ""
+
     readonly property color textColor: theme ? theme.text : "#E8E8EC"
     readonly property color brightColor: theme ? theme.textBright : "#FFFFFF"
     readonly property color mutedColor: theme ? theme.textMuted : "#9A9AA4"
-    readonly property color accentColor: theme ? theme.active : "#FFFFFF"
+    readonly property color accentColor: theme ? theme.accentBright : "#FFFFFF"
     readonly property color bgColor: theme ? theme.bgDark : "#0A0A0C"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
 
@@ -108,13 +112,56 @@ Item {
             "--transition-type", "fade",
             "--transition-duration", "1.5", it.path])
         Quickshell.execDetached(["cp", it.path, "/tmp/qs_current_wallpaper.png"])
-        core.send("theme_generate", { image: it.path, auto: true, live: true })
-        closeRequested()
+        _themePath = it.path
+        _themePending = true
+        if (!core.send("theme_generate", { image: it.path, auto: true, live: true }))
+            themeRetryTimer.restart()
+        else
+            themeAckTimer.restart()
+    }
+
+    Timer {
+        id: themeAckTimer
+        interval: 900
+        repeat: false
+        onTriggered: {
+            if (!root._themePending)
+                return
+            // qs-core yanıt vermedi; adayı kilitlemeyelim.
+            root._themePending = false
+            root.closeRequested()
+        }
+    }
+
+    Timer {
+        id: themeRetryTimer
+        interval: 250
+        repeat: false
+        onTriggered: {
+            if (!root._themePending)
+                return
+            if (core.send("theme_generate",
+                    { image: root._themePath, auto: true, live: true })) {
+                themeAckTimer.restart()
+            } else {
+                root._themePending = false
+                root.closeRequested()
+            }
+        }
     }
 
     CoreClient {
         id: core
         onMessage: function(topic, data) {
+            if (topic === "theme") {
+                if (root._themePending) {
+                    root._themePending = false
+                    themeAckTimer.stop()
+                    themeRetryTimer.stop()
+                    root.closeRequested()
+                }
+                return
+            }
             if (topic !== "wallpapers" || !data)
                 return
             root._load(data)

@@ -79,7 +79,7 @@ Item {
                         iconSize: 20
                         iconColor: PowerService.chargeLimitReached
                             ? (theme ? theme.green : "#7ee2a8")
-                            : (root._batPct <= 10 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd"))
+                            : (root._batPct <= 10 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd"))
                     }
 
                     Text {
@@ -118,7 +118,7 @@ Item {
                             : "brightness-empty-symbolic.svg")
                     }
                     iconSize: 18
-                    iconColor: theme ? theme.active : "#a6cadd"
+                    iconColor: theme ? theme.accentBright : "#a6cadd"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -147,7 +147,7 @@ Item {
                             : (AudioService.volume >= 0.50 ? root._icon + "audio-volume-high-symbolic.svg"
                                 : root._icon + "audio-volume-medium-symbolic.svg"))
                     iconSize: 20
-                    iconColor: AudioService.muted ? (theme ? theme.warn : "#d09caa") : (theme ? theme.active : "#a6cadd")
+                    iconColor: AudioService.muted ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

@@ -45,6 +45,10 @@ ShellRoot {
         Behavior on active      { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
         property color activeText:  "#272727"
         Behavior on activeText  { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
+        property color accentBright: "#c8d8ff"
+        Behavior on accentBright { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
+        property color accentText:   "#dbe6ff"
+        Behavior on accentText   { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
         property color empty:       "#434343"
         Behavior on empty       { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
         property color warn:        "#f38ba8"
@@ -80,8 +84,12 @@ ShellRoot {
                 liveTheme.border      = t.border
                 liveTheme.hover       = t.hover
                 liveTheme.active      = t.active
-                liveTheme.empty       = t.empty
                 liveTheme.activeText  = t.activeText
+                liveTheme.accentBright = t.accentBright !== undefined ? t.accentBright : t.active
+                liveTheme.accentText = t.accentText !== undefined
+                    ? t.accentText
+                    : (t.accentBright !== undefined ? t.accentBright : t.active)
+                liveTheme.empty       = t.empty
                 liveTheme.warn        = t.warn
                 liveTheme.green       = t.green
                 t.destroy()
@@ -97,6 +105,10 @@ ShellRoot {
     CoreClient {
         id: coreClient
         onMessage: function(topic, data) {
+            if (topic === "theme" && data) {
+                root.applyThemeObject(data)
+                return
+            }
             if (topic !== "popup" || !data || data.action !== "close") return
             root.closeIfPopup(String(data.type || ""), String(data.screen || ""))
         }
@@ -126,27 +138,43 @@ ShellRoot {
         if (!raw || raw === root._lastThemeJson) return
         root._lastThemeJson = raw
         try {
-            var p = JSON.parse(raw)
-            var changed = 0
-            if (p.bgDark      !== undefined) { liveTheme.bgDark      = p.bgDark;      changed++ }
-            if (p.bgBar       !== undefined) { liveTheme.bgBar       = p.bgBar;       changed++ }
-            if (p.bgPopup     !== undefined) { liveTheme.bgPopup     = p.bgPopup;     changed++ }
-            if (p.bgPopupBlur !== undefined) { liveTheme.bgPopupBlur = p.bgPopupBlur; changed++ }
-            if (p.text        !== undefined) { liveTheme.text        = p.text;        changed++ }
-            if (p.textBright  !== undefined) { liveTheme.textBright  = p.textBright;  changed++ }
-            if (p.textMuted   !== undefined) { liveTheme.textMuted   = p.textMuted;   changed++ }
-            if (p.border      !== undefined) { liveTheme.border      = p.border;      changed++ }
-            if (p.hover       !== undefined) { liveTheme.hover       = p.hover;       changed++ }
-            if (p.active      !== undefined) { liveTheme.active      = p.active;      changed++ }
-            if (p.activeText  !== undefined) { liveTheme.activeText  = p.activeText;  changed++ }
-            if (p.empty       !== undefined) { liveTheme.empty       = p.empty;       changed++ }
-            if (p.warn        !== undefined) { liveTheme.warn        = p.warn;        changed++ }
-            if (p.green       !== undefined) { liveTheme.green       = p.green;       changed++ }
-            liveTheme.revision++
-            console.log("Theme updated (FileView):", changed, "props, rev:", liveTheme.revision)
+            root.applyThemeObject(JSON.parse(raw))
         } catch (e) {
             console.log("Theme parse error:", String(e))
         }
+    }
+
+    function applyThemeObject(p) {
+        if (!p) return
+        var changed = 0
+        if (p.bgDark      !== undefined) { liveTheme.bgDark      = p.bgDark;      changed++ }
+        if (p.bgBar       !== undefined) { liveTheme.bgBar       = p.bgBar;       changed++ }
+        if (p.bgPopup     !== undefined) { liveTheme.bgPopup     = p.bgPopup;     changed++ }
+        if (p.bgPopupBlur !== undefined) { liveTheme.bgPopupBlur = p.bgPopupBlur; changed++ }
+        if (p.text        !== undefined) { liveTheme.text        = p.text;        changed++ }
+        if (p.textBright  !== undefined) { liveTheme.textBright  = p.textBright;  changed++ }
+        if (p.textMuted   !== undefined) { liveTheme.textMuted   = p.textMuted;   changed++ }
+        if (p.border      !== undefined) { liveTheme.border      = p.border;      changed++ }
+        if (p.hover       !== undefined) { liveTheme.hover       = p.hover;       changed++ }
+        if (p.active      !== undefined) { liveTheme.active      = p.active;      changed++ }
+        if (p.activeText  !== undefined) { liveTheme.activeText  = p.activeText;  changed++ }
+        if (p.accentBright !== undefined) {
+            liveTheme.accentBright = p.accentBright
+            changed++
+        } else if (p.active !== undefined) {
+            liveTheme.accentBright = p.active
+        }
+        if (p.accentText !== undefined) {
+            liveTheme.accentText = p.accentText
+            changed++
+        } else if (p.accentBright !== undefined) {
+            liveTheme.accentText = p.accentBright
+        }
+        if (p.empty       !== undefined) { liveTheme.empty       = p.empty;       changed++ }
+        if (p.warn        !== undefined) { liveTheme.warn        = p.warn;        changed++ }
+        if (p.green       !== undefined) { liveTheme.green       = p.green;       changed++ }
+        liveTheme.revision++
+        console.log("Theme updated:", changed, "props, rev:", liveTheme.revision)
     }
 
     // Hibrit cam tema — büyük yüzeyler sabit #0A0A0C bandında kalır;
@@ -176,6 +204,8 @@ ShellRoot {
         readonly property color hover: _mix(liveTheme.active, 0.22)
         readonly property color active: liveTheme.active
         readonly property color activeText: "#08080A"
+        readonly property color accentBright: liveTheme.accentBright
+        readonly property color accentText: liveTheme.accentText
         readonly property color empty: _mix(liveTheme.active, 0.12)
         readonly property color warn: liveTheme.warn
         readonly property color green: liveTheme.green
