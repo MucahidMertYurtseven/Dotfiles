@@ -456,45 +456,49 @@ Item {
                     height: rowContent.implicitHeight + 2
                     property var line: modelData
                     readonly property bool isCurrentLine: index === lyricsList.currentIndex
-                    readonly property real itemTop: y - lyricsList.contentY
-                    readonly property real itemBottom: itemTop + height
-                    readonly property real itemCenterY: itemTop + height / 2
-                    readonly property real activeCenterY: lyricsList.height * 0.38 + 20
-                    readonly property real d: Math.max(0, Math.min(1,
-                        Math.abs(itemCenterY - activeCenterY)
-                        / Math.max(1, lyricsList.height * 0.48)))
-                    readonly property real blurAmount: isCurrentLine ? 0.0
-                        : d < 0.34 ? 0.22
-                        : d < 0.60 ? 0.48
-                        : 0.72
+                    readonly property int lineDistance: index - lyricsList.currentIndex
+                    readonly property bool isPastLine: lineDistance < 0
+                    readonly property int distAbs: Math.abs(lineDistance)
+                    readonly property real itemCenterY:
+                        (y - lyricsList.contentY) + height / 2
                     readonly property real edgeFade: {
-                        var topFade = Math.max(0, Math.min(1, itemCenterY / 22))
+                        var topFade = Math.max(0, Math.min(1, itemCenterY / 20))
                         var bottomFade = Math.max(0, Math.min(1,
-                            (lyricsList.height - itemCenterY) / 22))
+                            (lyricsList.height - itemCenterY) / 20))
                         var t = Math.min(topFade, bottomFade)
                         return t * t * (3 - 2 * t)
                     }
+                    readonly property real blurAmount: isCurrentLine ? 0.0
+                        : isPastLine ? (lineDistance === -1 ? 0.14 : 0.24)
+                        : distAbs === 1 ? 0.08
+                        : distAbs === 2 ? 0.15
+                        : distAbs === 3 ? 0.23
+                        : 0.30
                     readonly property real lineOpacity: isCurrentLine ? 1.0
-                        : d < 0.34 ? 0.42
-                        : d < 0.60 ? 0.20
-                        : 0.20 * edgeFade
-                    opacity: lineOpacity
+                        : isPastLine ? (lineDistance === -1 ? 0.26 : 0.14)
+                        : distAbs === 1 ? 0.78
+                        : distAbs === 2 ? 0.55
+                        : distAbs === 3 ? 0.32
+                        : 0.15
+                    opacity: lineOpacity * edgeFade
                     scale: 1.0
 
                     Item {
                         id: blurSource
                         anchors.fill: parent
-                        anchors.margins: -24
+                        anchors.margins: -28
                         visible: false
 
                         Item {
                             id: rowContent
-                            x: 24; y: 24
+                            x: 28; y: 28
                             width: lineItem.width
-                            implicitHeight: Math.max(30,
+                            readonly property real mainHeight: Math.max(30,
                                 wordsFlow.implicitHeight + 12,
                                 plainText.visible ? plainText.implicitHeight : 0,
                                 instrumentBase.visible ? instrumentBase.implicitHeight + 12 : 0)
+                            implicitHeight: mainHeight + (translationText.visible
+                                ? translationText.implicitHeight + 2 : 0)
                             height: implicitHeight
 
                             Flow {
@@ -525,7 +529,7 @@ Item {
                                         Text {
                                             id: wordText
                                             text: wordItem.cleanWord
-                                            color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#FFFFFFFF"
+                                            color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
                                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                                             font.pixelSize: 17
                                             font.weight: Font.Bold
@@ -562,7 +566,7 @@ Item {
                                 leftPadding: 4
                                 rightPadding: 16
                                 text: lineItem.line.text || ""
-                                color: lineItem.isCurrentLine ? root.activeFillColor : "#FFFFFFFF"
+                                color: lineItem.isCurrentLine ? root.activeFillColor : "#42FFFFFF"
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 font.pixelSize: 17
                                 font.weight: Font.Bold
@@ -575,7 +579,7 @@ Item {
                                 x: 4
                                 y: 6
                                 text: "♪"
-                                color: "#47FFFFFF"
+                                color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 font.pixelSize: 26
                                 font.weight: Font.Bold
@@ -598,6 +602,25 @@ Item {
                                     font.pixelSize: 26
                                     font.weight: Font.Bold
                                 }
+                            }
+
+                            Text {
+                                id: translationText
+                                visible: !lineItem.line.isInstrumental
+                                    && String(lineItem.line.translation || "").trim().length > 0
+                                x: 4
+                                y: rowContent.mainHeight + 2
+                                width: rowContent.width - 20
+                                text: lineItem.line.translation || ""
+                                color: "#FFFFFFFF"
+                                opacity: 0.55
+                                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
                             }
                             }
                         }

@@ -26,6 +26,8 @@ pub struct LyricLine {
     pub words: Vec<LyricWord>,
     #[serde(default)]
     pub is_instrumental: bool,
+    #[serde(default)]
+    pub translation: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -131,8 +133,15 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
 
         state.inflight.lock().unwrap().remove(&key);
         let _ = fs::create_dir_all(&cache);
-        if let Ok(bytes) = serde_json::to_vec(&data) {
-            let _ = fs::write(cache.join(format!("{key}.json")), bytes);
+        let usable = data.found
+            && data
+                .lines
+                .iter()
+                .any(|line| !line.is_instrumental && !line.text.trim().is_empty());
+        if usable {
+            if let Ok(bytes) = serde_json::to_vec(&data) {
+                let _ = fs::write(cache.join(format!("{key}.json")), bytes);
+            }
         }
         state.mem.lock().unwrap().insert(key.clone(), data.clone());
         publish(&hub, data, request_id).await;
@@ -380,13 +389,23 @@ fn fetch_lyrics(
 ) -> (bool, bool, Vec<LyricLine>) {
     // 1) ytm-rs yerel cache/verisi (YouTube Music rich/line lyrics)
     let mut resolved_video = video_id.clone();
-    let mut local_lines = fetch_ytm_local(title, artist, resolved_video.as_deref());
+    let mut local_lines = fetch_ytm_local(title, artist, resolved_video.as_deref(), duration);
+    if local_lines.is_none() && ytm_running() {
+        // ytm-rs yeni şarkıya geçtiğinde cache dosyası birkaç yüz ms sonra yazılabilir.
+        for _ in 0..3 {
+            std::thread::sleep(Duration::from_millis(350));
+            local_lines = fetch_ytm_local(title, artist, resolved_video.as_deref(), duration);
+            if local_lines.is_some() {
+                break;
+            }
+        }
+    }
     if local_lines.is_none() && resolved_video.is_none() {
         // Kuyrukta yoksa başlık + sanatçı ile video kimliğini çöz ve
         // aynı kimliğin yerel ytm-rs cache dosyasını doğrudan dene.
         resolved_video = search_video_id(agent, title, artist);
         if let Some(id) = resolved_video.as_deref() {
-            local_lines = fetch_ytm_local(title, artist, Some(id));
+            local_lines = fetch_ytm_local(title, artist, Some(id), duration);
         }
     }
     if let Some(lines) = local_lines {
@@ -503,6 +522,7 @@ fn parse_plain(raw: &str) -> Vec<LyricLine> {
             text,
             words: Vec::new(),
             is_instrumental: false,
+            translation: String::new(),
         })
         .collect()
 }
@@ -559,6 +579,7 @@ fn parse_lrc(raw: &str, duration_ms: u64) -> Vec<LyricLine> {
                 text: text.clone(),
                 words: timed,
                 is_instrumental: false,
+                translation: String::new(),
             });
         }
     }
@@ -566,10 +587,10 @@ fn parse_lrc(raw: &str, duration_ms: u64) -> Vec<LyricLine> {
     out.sort_by_key(|l| l.start_ms);
     let len = out.len();
     for i in 0..len {
+        let natural = natural_line_ms(&out[i].text);
         let next = if i + 1 < len {
             out[i + 1].start_ms
         } else {
-            let natural = natural_line_ms(&out[i].text);
             let target = out[i].start_ms.saturating_add(natural);
             if duration_ms > out[i].start_ms {
                 target.min(duration_ms)
@@ -578,7 +599,26 @@ fn parse_lrc(raw: &str, duration_ms: u64) -> Vec<LyricLine> {
             }
             .max(out[i].start_ms.saturating_add(1))
         };
-        let end = next.max(out[i].start_ms.saturating_add(1));
+        // Gerçek satır sonu yok. Uzun bir boşluk varsa satırı doğal vokal
+        // süresiyle sınırla; aradaki boşluk find_instrumentals'ta ♪ olur.
+        let end = if i + 1 < len && next.saturating_sub(out[i].start_ms)
+            > natural.saturating_add(3_500)
+        {
+            if let Some(last) = out[i].words.last() {
+                let vocal = last.start_ms.saturating_add(natural_word_ms(&last.word));
+                vocal
+                    .max(out[i].start_ms.saturating_add(1))
+                    .min(next)
+            } else {
+                out[i]
+                    .start_ms
+                    .saturating_add(natural)
+                    .max(out[i].start_ms.saturating_add(1))
+                    .min(next)
+            }
+        } else {
+            next.max(out[i].start_ms.saturating_add(1))
+        };
         out[i].end_ms = end;
         if out[i].words.is_empty() {
             out[i].words = distribute_words(&out[i].text, out[i].start_ms, end);
@@ -669,11 +709,27 @@ fn parse_ms_value(raw: &str) -> Option<u64> {
     }
 }
 
-fn fetch_ytm_local(title: &str, artist: &str, known_video_id: Option<&str>) -> Option<Vec<LyricLine>> {
+fn ytm_running() -> bool {
+    let Ok(entries) = fs::read_dir("/proc") else {
+        return false;
+    };
+    entries.flatten().any(|entry| {
+        fs::read_to_string(entry.path().join("comm"))
+            .map(|name| name.trim() == "ytm-rs")
+            .unwrap_or(false)
+    })
+}
+
+fn fetch_ytm_local(
+    title: &str,
+    artist: &str,
+    known_video_id: Option<&str>,
+    duration: f64,
+) -> Option<Vec<LyricLine>> {
     let home = PathBuf::from(std::env::var("HOME").ok()?);
     let video_id = known_video_id
         .map(|s| s.to_string())
-        .or_else(|| ytm_current_video_id(&home, title, artist))?;
+        .or_else(|| ytm_current_video_id(&home, title, artist, duration))?;
     let dir = home.join(".local/share/ytm-rs/lyrics_cache");
     let prefix = format!("{video_id}-");
     let mut best: Option<(usize, Vec<LyricLine>)> = None;
@@ -714,16 +770,33 @@ fn fetch_ytm_local(title: &str, artist: &str, known_video_id: Option<&str>) -> O
                         .sum()
                 })
                 .unwrap_or(0);
-            let score = raw_parts * 10 + lines.len();
+            let sync_rank = match source.get("sync").and_then(|v| v.as_str()) {
+                Some("Word") => 200_000,
+                Some("Line") => 100_000,
+                _ => 0,
+            };
+            let score = sync_rank + raw_parts * 10 + lines.len();
             if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
                 best = Some((score, lines));
             }
         }
     }
-    best.map(|(_, lines)| lines)
+    let lines = best.map(|(_, lines)| lines)?;
+    if !lines
+        .iter()
+        .any(|line| !line.is_instrumental && !line.text.trim().is_empty())
+    {
+        return None;
+    }
+    Some(lines)
 }
 
-fn ytm_current_video_id(home: &Path, title: &str, artist: &str) -> Option<String> {
+fn ytm_current_video_id(
+    home: &Path,
+    title: &str,
+    artist: &str,
+    duration: f64,
+) -> Option<String> {
     let raw = fs::read_to_string(home.join(".local/share/ytm-rs/app.ron")).ok()?;
     let key = raw.find("\"session\"")?;
     let colon = key + raw[key..].find(':')?;
@@ -778,6 +851,17 @@ fn ytm_current_video_id(home: &Path, title: &str, artist: &str) -> Option<String
     let mut chosen = queue.get(index).filter(|item| matches_item(item));
     if chosen.is_none() {
         chosen = queue.iter().find(|item| matches_item(item));
+    }
+    let wanted_duration = duration.max(0.0).round() as u64;
+    if chosen.is_none() && wanted_duration > 0 {
+        // MPRIS başlığı süslenmiş olabilir: kuyruk indeksinin süresi uyuyorsa
+        // oynatılan şarkı odur.
+        if let Some(item) = queue.get(index) {
+            let item_duration = item.get("duration").and_then(|v| v.as_u64()).unwrap_or(0);
+            if item_duration > 0 && item_duration.abs_diff(wanted_duration) <= 2 {
+                chosen = Some(item);
+            }
+        }
     }
     if chosen.is_none() && !wanted_title.is_empty() {
         // Sanatçı bilgisi eşleşmediyse, yalnızca tek bir başlık adayı varsa kullan.
@@ -851,6 +935,7 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
                     text: "♪".into(),
                     words: Vec::new(),
                     is_instrumental: true,
+                    translation: String::new(),
                 });
             }
             continue;
@@ -877,6 +962,7 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
             text: display,
             words,
             is_instrumental: false,
+            translation: ytm_translation(raw),
         });
     }
     lines.sort_by_key(|l| l.start_ms);
@@ -890,12 +976,17 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
         } else {
             lines[i].end_ms.max(lines[i].start_ms + 2500)
         };
+        let natural = natural_line_ms(&lines[i].text);
         let mut end = if lines[i].end_ms > lines[i].start_ms + 1 {
             lines[i].end_ms
         } else if i + 1 < len {
-            next
+            if next.saturating_sub(lines[i].start_ms) > natural.saturating_add(3_500) {
+                lines[i].start_ms.saturating_add(natural).min(next)
+            } else {
+                next
+            }
         } else {
-            lines[i].start_ms + natural_line_ms(&lines[i].text)
+            lines[i].start_ms + natural
         };
         end = end.max(lines[i].start_ms + 1);
         lines[i].end_ms = end;
@@ -910,6 +1001,43 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
         }
     }
     lines
+}
+
+fn ytm_translation(raw: &Value) -> String {
+    let mut text = String::new();
+    if let Some(arr) = raw.get("translations").and_then(|v| v.as_array()) {
+        for item in arr {
+            if let Some(pair) = item.as_array() {
+                if let Some(t) = pair.get(1).and_then(|v| v.as_str()) {
+                    if !t.trim().is_empty() {
+                        text = t.trim().to_string();
+                        break;
+                    }
+                }
+            } else if let Some(obj) = item.as_object() {
+                if let Some(t) = obj.get("text").and_then(|v| v.as_str()) {
+                    if !t.trim().is_empty() {
+                        text = t.trim().to_string();
+                        break;
+                    }
+                }
+            } else if let Some(t) = item.as_str() {
+                if !t.trim().is_empty() {
+                    text = t.trim().to_string();
+                    break;
+                }
+            }
+        }
+    }
+    if text.is_empty() {
+        text = raw
+            .get("romanization")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+    }
+    text
 }
 
 fn parse_ytm_parts(parts: Option<&Value>) -> Vec<LyricWord> {
@@ -1070,6 +1198,7 @@ fn parse_yrc(raw: &str) -> Vec<LyricLine> {
             text,
             words,
             is_instrumental: false,
+            translation: String::new(),
         });
     }
     lines.sort_by_key(|l| l.start_ms);
@@ -1196,6 +1325,11 @@ fn natural_line_ms(text: &str) -> u64 {
     (chars.saturating_mul(70) + words.saturating_mul(120) + 400).clamp(2_500, 6_500)
 }
 
+fn natural_word_ms(text: &str) -> u64 {
+    let chars = text.chars().count() as u64;
+    (chars.saturating_mul(55) + 180).clamp(350, 1_200)
+}
+
 fn insert_instrumentals(
     lines: Vec<LyricLine>,
     segments: Vec<InstrumentalSegment>,
@@ -1226,6 +1360,7 @@ fn insert_instrumentals(
                 text: "♪".into(),
                 words: Vec::new(),
                 is_instrumental: true,
+                translation: String::new(),
             });
         }
     }
@@ -1242,7 +1377,11 @@ fn find_instrumentals(lines: &[LyricLine], duration_ms: u64) -> Vec<Instrumental
         .iter()
         .filter(|line| !line.is_instrumental && !line.text.trim().is_empty())
         .collect();
-    if vocal.is_empty() {
+    if vocal.is_empty()
+        || !vocal
+            .iter()
+            .any(|line| line.end_ms > line.start_ms + 1)
+    {
         return Vec::new();
     }
     let mut out: Vec<InstrumentalSegment> = Vec::new();
@@ -1293,7 +1432,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v6|{}|{}|{}|{}|{}|{}",
+        "v7|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -1519,15 +1658,72 @@ mod tests {
     #[test]
     fn detects_intro_and_long_instrumental_gaps() {
         let lines = vec![
-            LyricLine { start_ms: 2_000, end_ms: 5_000, text: "a".into(), words: vec![LyricWord { word: "a".into(), start_ms: 2_000, end_ms: 3_000 }], is_instrumental: false },
-            LyricLine { start_ms: 5_000, end_ms: 8_000, text: "b".into(), words: vec![LyricWord { word: "b".into(), start_ms: 5_000, end_ms: 6_000 }], is_instrumental: false },
-            LyricLine { start_ms: 12_000, end_ms: 15_000, text: "c".into(), words: vec![LyricWord { word: "c".into(), start_ms: 12_000, end_ms: 13_000 }], is_instrumental: false },
+            LyricLine { start_ms: 2_000, end_ms: 5_000, text: "a".into(), words: vec![LyricWord { word: "a".into(), start_ms: 2_000, end_ms: 3_000 }], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 5_000, end_ms: 8_000, text: "b".into(), words: vec![LyricWord { word: "b".into(), start_ms: 5_000, end_ms: 6_000 }], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 12_000, end_ms: 15_000, text: "c".into(), words: vec![LyricWord { word: "c".into(), start_ms: 12_000, end_ms: 13_000 }], is_instrumental: false, translation: String::new() },
         ];
         let segs = find_instrumentals(&lines, 20_000);
         assert_eq!(segs.len(), 3);
         assert_eq!((segs[0].start_ms, segs[0].end_ms), (0, 2_000));
         assert_eq!((segs[1].start_ms, segs[1].end_ms), (8_000, 12_000));
         assert_eq!((segs[2].start_ms, segs[2].end_ms), (15_000, 20_000));
+    }
+
+    #[test]
+    fn caps_long_lrc_gap_and_adds_instrumental() {
+        let lines = parse_lrc("[00:12.00]Hello world\n[01:00.00]Next line\n", 70_000);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].end_ms < 20_000);
+        let segs = find_instrumentals(&lines, 70_000);
+        assert!(segs
+            .iter()
+            .any(|seg| seg.start_ms == lines[0].end_ms && seg.end_ms == 60_000));
+    }
+
+    #[test]
+    fn ytm_source_keeps_real_end_and_translation() {
+        let source = json!({
+            "sync": "Word",
+            "provider": "BLyricsRich",
+            "lines": [
+                {
+                    "start": 1_000,
+                    "dur": 4_000,
+                    "text": "Merhaba",
+                    "parts": [],
+                    "instrumental": false,
+                    "translations": [["en", "Hello"]],
+                    "romanization": null
+                },
+                {
+                    "start": 5_000,
+                    "dur": 3_000,
+                    "text": "Dünya",
+                    "parts": [],
+                    "instrumental": false,
+                    "translations": [],
+                    "romanization": "Dunya"
+                }
+            ]
+        });
+        let lines = parse_ytm_source(&source);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].end_ms, 5_000);
+        assert_eq!(lines[0].translation, "Hello");
+        assert_eq!(lines[1].translation, "Dunya");
+    }
+
+    #[test]
+    fn explicit_instrumental_blocks_duplicate_gap() {
+        let lines = vec![
+            LyricLine { start_ms: 2_000, end_ms: 5_000, text: "a".into(), words: vec![], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 5_000, end_ms: 12_000, text: "♪".into(), words: vec![], is_instrumental: true, translation: String::new() },
+            LyricLine { start_ms: 12_000, end_ms: 15_000, text: "b".into(), words: vec![], is_instrumental: false, translation: String::new() },
+        ];
+        let segs = find_instrumentals(&lines, 20_000);
+        assert!(!segs.iter().any(|seg| seg.start_ms == 5_000 && seg.end_ms == 12_000));
+        let merged = insert_instrumentals(lines, segs);
+        assert_eq!(merged.iter().filter(|line| line.is_instrumental).count(), 3);
     }
 
     #[test]
