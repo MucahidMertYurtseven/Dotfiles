@@ -1,6 +1,6 @@
 // ============================================================
-// DİNAMİK ADA — 580x340 medya kartı
-// Üst sahne 248 px: kapak + sözler; alt bar 52 px: kontroller.
+// DİNAMİK ADA — 560x316 medya kartı
+// Üst sahne 256 px: kapak + sözler; alt bar 44 px: kontroller.
 // ============================================================
 import QtQuick
 import QtQuick.Effects
@@ -372,18 +372,18 @@ Item {
     }
 
     // ============================================================
-    // ÜST SAHNE — 560x238
+    // ÜST SAHNE — 560x256
     // ============================================================
     Item {
         id: topStage
-        x: 0; y: 18
-        width: 560; height: 238
+        x: 0; y: 0
+        width: 560; height: 256
 
         // ---- sol blok: kapak + şarkı bilgisi ----
         Item {
             id: leftBlock
             x: root.syncedMode ? 0 : (topStage.width - width) / 2
-            y: 0
+            y: 18
             width: 280; height: 238
             Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
@@ -417,19 +417,20 @@ Item {
 
         // ---- sağ blok: kelime karaoke ----
         Item {
-            id: lyricsColumn
-            x: 280; y: 0
-            width: 280; height: 238
+            id: lyricsContainer
+            x: 280; y: 18
+            width: 280; height: 234
             opacity: root.syncedMode ? 1 : 0
             visible: opacity > 0
             enabled: root.syncedMode
             Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
+            // Keskin katman: maske dışında native metin, uzama yok
             ListView {
                 id: lyricsList
                 anchors.fill: parent
                 clip: true
-                spacing: 6
+                spacing: 8
                 rightMargin: 22
                 reuseItems: false
                 model: LyricsService.lines
@@ -438,12 +439,12 @@ Item {
                 highlightMoveDuration: 320
                 highlightMoveVelocity: -1
                 highlightRangeMode: ListView.StrictlyEnforceRange
-                preferredHighlightBegin: Math.round(lyricsList.height * 0.36)
-                preferredHighlightEnd: Math.round(lyricsList.height * 0.36) + 42
+                preferredHighlightBegin: Math.round(lyricsContainer.height * 0.40)
+                preferredHighlightEnd: Math.round(lyricsContainer.height * 0.40) + 46
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
 
-                highlight: Item { width: lyricsList.width; height: 42 }
+                highlight: Item { width: lyricsList.width; height: 46 }
                 Behavior on contentY {
                     NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
                 }
@@ -454,26 +455,12 @@ Item {
                     height: rowContent.implicitHeight + 10
                     property var line: modelData
                     property bool active: index === lyricsList.currentIndex
-                    readonly property real itemCenterY: (y - lyricsList.contentY) + height / 2
-                    readonly property real activeCenterY: lyricsList.height * 0.36 + 21
-                    readonly property real distRatio: Math.max(0, Math.min(1,
-                        Math.abs(itemCenterY - activeCenterY)
-                        / Math.max(1, lyricsList.height * 0.46)))
-                    readonly property real blurAmount: distRatio <= 0.52 ? 0
-                        : Math.min(0.36, (distRatio - 0.52) / 0.48 * 0.36)
-                    readonly property real lineOpacity: active ? 1
-                        : distRatio <= 0.52 ? 0.36
-                        : Math.max(0, 0.36 * (1 - (distRatio - 0.52) / 0.48))
-                    opacity: lineOpacity
-                    scale: 1.0
-                    transformOrigin: Item.Center
 
                     Item {
                         id: rowContent
                         width: parent.width
                         implicitHeight: Math.max(30, wordsFlow.implicitHeight + 8)
                         height: implicitHeight
-                        visible: lineItem.blurAmount <= 0.01
 
                         Flow {
                             id: wordsFlow
@@ -504,7 +491,7 @@ Item {
                                         text: wordItem.cleanWord
                                         color: lineItem.active ? "#4DFFFFFF" : "#FFFFFFFF"
                                         font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                        font.pixelSize: 17
+                                        font.pixelSize: 18
                                         font.weight: Font.Bold
                                         textFormat: Text.PlainText
                                         wrapMode: Text.NoWrap
@@ -517,7 +504,7 @@ Item {
                                             text: wordItem.cleanWord
                                             color: root.activeFillColor
                                             font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                            font.pixelSize: 17
+                                            font.pixelSize: 18
                                             font.weight: Font.Bold
                                             textFormat: Text.PlainText
                                             wrapMode: Text.NoWrap
@@ -536,7 +523,7 @@ Item {
                             text: lineItem.line.text || ""
                             color: lineItem.active ? root.activeFillColor : "#FFFFFFFF"
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
-                            font.pixelSize: 17
+                            font.pixelSize: 18
                             font.weight: Font.Bold
                             wrapMode: Text.Wrap
                         }
@@ -573,21 +560,74 @@ Item {
                         }
                     }
 
-                    MultiEffect {
-                        anchors.fill: parent
-                        source: rowContent
-                        visible: lineItem.blurAmount > 0.01
-                        blurEnabled: lineItem.blurAmount > 0.01
-                        blurMax: 24
-                        autoPaddingEnabled: false
-                        blur: lineItem.blurAmount
-                    }
-
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root.lineClicked(lineItem.line)
                     }
+                }
+            }
+
+            // Üst erime: blur'lu liste dokusu, bant olarak kırpılır
+            Item {
+                id: topBlurBand
+                x: 0; y: 0
+                width: parent.width
+                height: Math.round(parent.height * 0.20)
+                clip: true
+                MultiEffect {
+                    x: 0; y: 0
+                    width: lyricsList.width
+                    height: lyricsList.height
+                    source: lyricsList
+                    blurEnabled: true
+                    blur: 0.45
+                    blurMax: 24
+                    autoPaddingEnabled: false
+                }
+            }
+
+            // Alt erime: aynı blur dokusunun alt dilimi
+            Item {
+                id: bottomBlurBand
+                x: 0
+                y: parent.height - height
+                width: parent.width
+                height: Math.round(parent.height * 0.20)
+                clip: true
+                MultiEffect {
+                    x: 0
+                    y: -(lyricsList.height - parent.height)
+                    width: lyricsList.width
+                    height: lyricsList.height
+                    source: lyricsList
+                    blurEnabled: true
+                    blur: 0.45
+                    blurMax: 24
+                    autoPaddingEnabled: false
+                }
+            }
+
+            // Üst/alt gradyan karartma: kenarlarda tamamen söndürür
+            Rectangle {
+                x: 0; y: 0
+                width: parent.width
+                height: Math.round(parent.height * 0.30)
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: "#FF0A0A0C" }
+                    GradientStop { position: 1.0; color: "#000A0A0C" }
+                }
+            }
+            Rectangle {
+                x: 0
+                y: parent.height - height
+                width: parent.width
+                height: Math.round(parent.height * 0.30)
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: "#000A0A0C" }
+                    GradientStop { position: 1.0; color: "#FF0A0A0C" }
                 }
             }
         }
