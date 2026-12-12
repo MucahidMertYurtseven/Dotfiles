@@ -82,7 +82,8 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
     let art_url = args.get("artUrl").and_then(|v| v.as_str()).unwrap_or("");
     let duration = args.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
     let request_id = args.get("requestId").cloned().unwrap_or(Value::Null);
-    let key = track_key(title, artist, album, duration, art_url);
+    let video_id = video_id_from_args(args);
+    let key = track_key(title, artist, album, duration, art_url, video_id.as_deref());
 
     let cached = { state.mem.lock().unwrap().get(&key).cloned() };
     if let Some(data) = cached {
@@ -118,8 +119,11 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
         let album2 = album.clone();
         let art2 = art_url.clone();
         let art_dir = state.art_dir.clone();
+        let video2 = video_id.clone();
         let data = tokio::task::spawn_blocking(move || {
-            build_payload(&key2, &title2, &artist2, &album2, duration, &art2, &art_dir)
+            build_payload(
+                &key2, &title2, &artist2, &album2, duration, &art2, &art_dir, video2,
+            )
         })
         .await
         .unwrap_or_else(|_| empty_data(&key));
@@ -162,13 +166,15 @@ fn build_payload(
     duration: f64,
     art_url: &str,
     art_dir: &Path,
+    video_id: Option<String>,
 ) -> LyricsData {
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(3))
         .redirects(2)
         .build();
     let duration_ms = (duration.max(0.0) * 1000.0) as u64;
-    let (found, synced, lines) = fetch_lyrics(&agent, title, artist, album, duration, duration_ms);
+    let (found, synced, lines) =
+        fetch_lyrics(&agent, title, artist, album, duration, duration_ms, video_id);
     let art_path = cache_art(art_dir, art_url);
     let instrumental_segments = find_instrumentals(&lines);
     LyricsData {
@@ -182,6 +188,187 @@ fn build_payload(
     }
 }
 
+
+fn video_id_from_args(args: &Value) -> Option<String> {
+    for key in ["videoId", "trackUrl", "trackId"] {
+        if let Some(value) = args.get(key).and_then(|v| v.as_str()) {
+            if let Some(id) = extract_video_id(value) {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+fn extract_video_id(text: &str) -> Option<String> {
+    let text = text.trim();
+    if text.len() == 11
+        && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Some(text.to_string());
+    }
+    if let Some(idx) = text.find("v=") {
+        let rest = &text[idx + 2..];
+        let id: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        if id.len() == 11 {
+            return Some(id);
+        }
+    }
+    if let Some(idx) = text.find("youtu.be/") {
+        let rest = &text[idx + 9..];
+        let id: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        if id.len() == 11 {
+            return Some(id);
+        }
+    }
+    None
+}
+
+fn inner_context() -> Value {
+    json!({
+        "client": {
+            "clientName": "WEB_REMIX",
+            "clientVersion": "1.20241125.01.00",
+            "hl": "en",
+            "gl": "US"
+        }
+    })
+}
+
+fn inner_post(agent: &ureq::Agent, url: &str, body: &Value) -> Option<Value> {
+    let resp = agent
+        .post(url)
+        .set("Content-Type", "application/json")
+        .set("X-YouTube-Client-Name", "67")
+        .set("X-YouTube-Client-Version", "1.20241125.01.00")
+        .set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36")
+        .send_string(&body.to_string())
+        .ok()?;
+    serde_json::from_str(&resp.into_string().ok()?).ok()
+}
+
+fn search_video_id(agent: &ureq::Agent, title: &str, artist: &str) -> Option<String> {
+    let query = format!("{} {}", artist, title);
+    let body = json!({
+        "context": inner_context(),
+        "query": query.trim()
+    });
+    let value = inner_post(
+        agent,
+        "https://youtubei.googleapis.com/youtubei/v1/search?prettyPrint=false",
+        &body,
+    )?;
+    let mut official = Vec::new();
+    collect_video_ids(&value, &mut official, true);
+    if let Some(id) = official.into_iter().next() {
+        return Some(id);
+    }
+    let mut all = Vec::new();
+    collect_video_ids(&value, &mut all, false);
+    all.into_iter().next()
+}
+
+fn collect_video_ids(value: &Value, out: &mut Vec<String>, official_only: bool) {
+    if let Some(id) = value.get("videoId").and_then(|v| v.as_str()) {
+        let is_official = value
+            .pointer("/watchEndpointMusicSupportedConfigs/watchEndpointMusicConfig/musicVideoType")
+            .and_then(|v| v.as_str())
+            .map(|t| t == "MUSIC_VIDEO_TYPE_ATV" || t == "MUSIC_VIDEO_TYPE_OMV")
+            .unwrap_or(false);
+        if (!official_only || is_official)
+            && id.len() == 11
+            && !out.iter().any(|existing| existing == id)
+        {
+            out.push(id.to_string());
+        }
+    }
+    match value {
+        Value::Object(map) => {
+            for child in map.values() {
+                collect_video_ids(child, out, official_only);
+            }
+        }
+        Value::Array(items) => {
+            for child in items {
+                collect_video_ids(child, out, official_only);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn find_lyrics_browse_id(value: &Value) -> Option<String> {
+    if value.get("title").and_then(|v| v.as_str()) == Some("Lyrics") {
+        if let Some(id) = value
+            .pointer("/endpoint/browseEndpoint/browseId")
+            .and_then(|v| v.as_str())
+        {
+            return Some(id.to_string());
+        }
+    }
+    match value {
+        Value::Object(map) => map.values().find_map(find_lyrics_browse_id),
+        Value::Array(items) => items.iter().find_map(find_lyrics_browse_id),
+        _ => None,
+    }
+}
+
+fn find_description_text(value: &Value) -> Option<String> {
+    if let Some(desc) = value.get("musicDescriptionShelfRenderer") {
+        if let Some(runs) = desc.pointer("/description/runs").and_then(|v| v.as_array()) {
+            let mut text = String::new();
+            for run in runs {
+                if let Some(part) = run.get("text").and_then(|v| v.as_str()) {
+                    text.push_str(part);
+                }
+            }
+            if !text.trim().is_empty() {
+                return Some(text);
+            }
+        }
+    }
+    match value {
+        Value::Object(map) => map.values().find_map(find_description_text),
+        Value::Array(items) => items.iter().find_map(find_description_text),
+        _ => None,
+    }
+}
+
+fn inner_tube_plain(agent: &ureq::Agent, video_id: &str) -> Option<Vec<LyricLine>> {
+    let next_body = json!({
+        "context": inner_context(),
+        "videoId": video_id
+    });
+    let next = inner_post(
+        agent,
+        "https://youtubei.googleapis.com/youtubei/v1/next?prettyPrint=false",
+        &next_body,
+    )?;
+    let browse_id = find_lyrics_browse_id(&next)?;
+    let browse_body = json!({
+        "context": inner_context(),
+        "browseId": browse_id
+    });
+    let browse = inner_post(
+        agent,
+        "https://youtubei.googleapis.com/youtubei/v1/browse?prettyPrint=false",
+        &browse_body,
+    )?;
+    let text = find_description_text(&browse)?;
+    let lines = parse_plain(&text);
+    if lines.is_empty() {
+        None
+    } else {
+        Some(lines)
+    }
+}
+
 fn fetch_lyrics(
     agent: &ureq::Agent,
     title: &str,
@@ -189,9 +376,10 @@ fn fetch_lyrics(
     album: &str,
     duration: f64,
     duration_ms: u64,
+    video_id: Option<String>,
 ) -> (bool, bool, Vec<LyricLine>) {
     // 1) ytm-rs yerel cache/verisi (YouTube Music rich/line lyrics)
-    if let Some(lines) = fetch_ytm_local(title, artist) {
+    if let Some(lines) = fetch_ytm_local(title, artist, video_id.as_deref()) {
         if has_timing(&lines) {
             return (true, true, lines);
         }
@@ -264,6 +452,12 @@ fn fetch_lyrics(
         let lines = parse_lrc(&text, duration_ms);
         if !lines.is_empty() {
             return (true, true, lines);
+        }
+    }
+    let resolved_video = video_id.or_else(|| search_video_id(agent, title, artist));
+    if let Some(id) = resolved_video {
+        if let Some(lines) = inner_tube_plain(agent, &id) {
+            return (true, false, lines);
         }
     }
     if let Some(text) = plain {
@@ -405,10 +599,8 @@ fn distribute_words(text: &str, start: u64, end: u64) -> Vec<LyricWord> {
         .iter()
         .map(|word| syllable_count(word).max(1))
         .collect();
-    let total_syllables: usize = weights.iter().sum();
     let total_weight: usize = weights.iter().sum();
-    let raw_span = end.saturating_sub(start);
-    let vocal_span = raw_span.min((total_syllables as u64 * 230 + 350).max(1));
+    let vocal_span = end.saturating_sub(start).max(1);
     let mut cumulative = 0usize;
     let mut words = Vec::with_capacity(tokens.len());
     for (i, token) in tokens.iter().enumerate() {
@@ -458,9 +650,11 @@ fn parse_ms_value(raw: &str) -> Option<u64> {
     }
 }
 
-fn fetch_ytm_local(title: &str, artist: &str) -> Option<Vec<LyricLine>> {
+fn fetch_ytm_local(title: &str, artist: &str, known_video_id: Option<&str>) -> Option<Vec<LyricLine>> {
     let home = PathBuf::from(std::env::var("HOME").ok()?);
-    let video_id = ytm_current_video_id(&home, title, artist)?;
+    let video_id = known_video_id
+        .map(|s| s.to_string())
+        .or_else(|| ytm_current_video_id(&home, title, artist))?;
     let dir = home.join(".local/share/ytm-rs/lyrics_cache");
     let prefix = format!("{video_id}-");
     let mut best: Option<(usize, Vec<LyricLine>)> = None;
@@ -936,12 +1130,7 @@ fn find_instrumentals(lines: &[LyricLine]) -> Vec<InstrumentalSegment> {
     }
     for i in 0..lines.len().saturating_sub(1) {
         let line = &lines[i];
-        let vocal_end = line
-            .words
-            .last()
-            .map(|w| w.end_ms)
-            .unwrap_or(line.end_ms)
-            .max(line.start_ms);
+        let vocal_end = line.end_ms.max(line.start_ms);
         let next = lines[i + 1].start_ms;
         if next > vocal_end.saturating_add(3_500) {
             out.push(InstrumentalSegment {
@@ -953,14 +1142,22 @@ fn find_instrumentals(lines: &[LyricLine]) -> Vec<InstrumentalSegment> {
     out
 }
 
-fn track_key(title: &str, artist: &str, album: &str, duration: f64, art_url: &str) -> String {
+fn track_key(
+    title: &str,
+    artist: &str,
+    album: &str,
+    duration: f64,
+    art_url: &str,
+    video_id: Option<&str>,
+) -> String {
     hash_hex(&format!(
-        "v4|{}|{}|{}|{}|{}",
+        "v5|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
         duration.round() as i64,
-        art_url.trim()
+        art_url.trim(),
+        video_id.unwrap_or("")
     ))
 }
 
@@ -1158,12 +1355,10 @@ mod tests {
     }
 
     #[test]
-    fn vocal_cap_stops_words_before_long_instrumental() {
+    fn distributes_words_across_full_line_duration() {
         let words = distribute_words("one two three four", 1_000, 10_000);
         assert_eq!(words.len(), 4);
-        let cap = 7 * 230 + 350;
-        assert!(words.last().unwrap().end_ms <= 1_000 + cap);
-        assert!(words.last().unwrap().end_ms < 10_000);
+        assert_eq!(words.last().unwrap().end_ms, 10_000);
     }
 
     #[test]
@@ -1189,7 +1384,7 @@ mod tests {
         let segs = find_instrumentals(&lines);
         assert_eq!(segs.len(), 2);
         assert_eq!((segs[0].start_ms, segs[0].end_ms), (0, 2_000));
-        assert_eq!((segs[1].start_ms, segs[1].end_ms), (6_000, 12_000));
+        assert_eq!((segs[1].start_ms, segs[1].end_ms), (8_000, 12_000));
     }
 
     #[test]

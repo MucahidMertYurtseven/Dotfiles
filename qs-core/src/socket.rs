@@ -133,6 +133,8 @@ async fn handle_command(core: &Core, msg: &Value) {
         "theme_generate" => core.theme.generate(&args).await,
         "wifi_qr" => wifi::handle(&core.hub, &args).await,
         "audio_mute_toggle" => audio::toggle_mute(&core.hub).await,
+        "media_volume_get" => audio::media_volume_get(&core.hub, &args).await,
+        "media_volume_set" => audio::media_volume_set(&core.hub, &args).await,
         "alsa_mute_sync" => audio::sync_from_args(&args, &core.hub).await,
         _ => eprintln!("unknown command: {cmd}"),
     }

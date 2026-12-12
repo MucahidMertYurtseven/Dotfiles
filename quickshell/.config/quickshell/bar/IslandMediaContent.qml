@@ -57,6 +57,20 @@ Item {
     readonly property color text3: "#6F6F75"
     property color activeFillColor: "#FFFFFF"
 
+    property real appVolume: 1
+    property real _lastAppVolume: 1
+    property bool appVolumeReady: false
+    readonly property bool mprisVolume: hasPlayer && !!player.volumeSupported
+    readonly property string mediaAppKey: {
+        if (!root.player) return ""
+        var p = root.player
+        var parts = []
+        if (p.identity) parts.push(String(p.identity))
+        if (p.desktopEntry) parts.push(String(p.desktopEntry))
+        if (p.dbusName) parts.push(String(p.dbusName))
+        return parts.join("|")
+    }
+
     function pad(n) { return n < 10 ? "0" + n : "" + n }
     function formatTime(s) {
         if (s <= 0 || !isFinite(s)) return "0:00"
@@ -104,9 +118,43 @@ Item {
         if (!line) return
         seekRatio(line.startMs / 1000 / Math.max(1, length))
     }
+    function _loadAppVolume() {
+        if (!hasPlayer) {
+            appVolume = 1
+            appVolumeReady = false
+            return
+        }
+        if (mprisVolume) {
+            appVolume = Math.max(0, Math.min(1, player.volume))
+            _lastAppVolume = appVolume
+            appVolumeReady = true
+        } else {
+            core.send("media_volume_get", { app: mediaAppKey })
+        }
+    }
+    function _setAppVolume(v) {
+        var n = Math.max(0, Math.min(1, v))
+        appVolume = n
+        if (n > 0.001) _lastAppVolume = n
+        if (mprisVolume)
+            player.volume = n
+        core.send("media_volume_set", { app: mediaAppKey, volume: n })
+    }
+    function _toggleAppMute() {
+        if (appVolume > 0.001)
+            _setAppVolume(0)
+        else
+            _setAppVolume(_lastAppVolume > 0.001 ? _lastAppVolume : 1)
+    }
 
-    Component.onCompleted: _anchor()
-    onPlayerChanged: _anchor()
+    Component.onCompleted: {
+        _anchor()
+        _loadAppVolume()
+    }
+    onPlayerChanged: {
+        _anchor()
+        _loadAppVolume()
+    }
 
     FrameAnimation {
         running: root.playing
@@ -125,6 +173,24 @@ Item {
         function onPositionChanged() { root._anchor() }
         function onPlaybackStateChanged() { root._anchor() }
         function onRateChanged() { root._anchor() }
+        function onVolumeChanged() {
+            if (root.mprisVolume) {
+                root.appVolume = Math.max(0, Math.min(1, root.player.volume))
+                root._lastAppVolume = root.appVolume
+                root.appVolumeReady = true
+            }
+        }
+    }
+
+    CoreClient {
+        id: core
+        onMessage: function(topic, data) {
+            if (topic !== "mediaVolume" || !data) return
+            if (data.volume === null || data.volume === undefined) return
+            root.appVolume = Math.max(0, Math.min(1, data.volume))
+            if (root.appVolume > 0.001) root._lastAppVolume = root.appVolume
+            root.appVolumeReady = true
+        }
     }
 
     // ---- ortak parçalar ----------------------------------------
@@ -134,10 +200,16 @@ Item {
         property int iconSize: 16
         property bool active: false
         property bool available: true
+        property bool badge: false
         signal clicked()
         width: 30; height: 28
         scale: ctlMouse.containsMouse && ctl.available ? 1.08 : 1
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        Rectangle {
+            anchors.fill: parent
+            radius: 8
+            color: ctl.active ? "#26FFFFFF" : "transparent"
+        }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root.icons + ctl.iconFile
@@ -145,6 +217,25 @@ Item {
             iconColor: !ctl.available ? "#4A4A50"
                 : ctl.active ? "#FFFFFF"
                 : (ctlMouse.containsMouse ? "#FFFFFF" : "#D8D8DC")
+        }
+        Rectangle {
+            visible: ctl.active && !ctl.badge
+            width: 4; height: 4; radius: 2
+            color: "#FFFFFF"
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 1
+        }
+        Text {
+            visible: ctl.active && ctl.badge
+            text: "1"
+            color: "#FFFFFF"
+            font.pixelSize: 7
+            font.bold: true
+            font.family: root.theme ? root.theme.fontFamily : "Inter"
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 0
         }
         MouseArea {
             id: ctlMouse
@@ -232,7 +323,7 @@ Item {
     component AlbumCover: Item {
         id: coverRoot
         property string source: ""
-        width: 164; height: 164
+        width: 188; height: 188
 
         Image {
             id: coverImage
@@ -300,15 +391,15 @@ Item {
     // ============================================================
     Item {
         id: topStage
-        x: 20; y: 16
-        width: 540; height: 248
+        x: 0; y: 16
+        width: 580; height: 248
 
         // ---- sol blok: kapak + şarkı bilgisi ----
         Item {
             id: leftBlock
             x: root.syncedMode ? 0 : (topStage.width - width) / 2
             y: 0
-            width: 224; height: 248
+            width: 290; height: 248
             Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
             AlbumCover {
@@ -317,24 +408,24 @@ Item {
                 source: root.cover
             }
             Text {
-                x: 0; y: 176; width: parent.width; height: 20
+                x: 0; y: 200; width: parent.width; height: 20
                 text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
                 color: "#FFFFFF"
                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                 font.pixelSize: 15
                 font.weight: Font.Bold
-                horizontalAlignment: root.syncedMode ? Text.AlignLeft : Text.AlignHCenter
+                horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
             }
             Text {
-                x: 0; y: 198; width: parent.width; height: 16
+                x: 0; y: 222; width: parent.width; height: 16
                 text: root.hasPlayer
                     ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
                     : "Bir oynatıcı başlat"
                 color: root.text2
                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                 font.pixelSize: 12
-                horizontalAlignment: root.syncedMode ? Text.AlignLeft : Text.AlignHCenter
+                horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
             }
         }
@@ -342,8 +433,8 @@ Item {
         // ---- sağ blok: kelime karaoke ----
         Item {
             id: lyricsColumn
-            x: 224; y: 0
-            width: 316; height: 248
+            x: 290; y: 0
+            width: 290; height: 248
             opacity: root.syncedMode ? 1 : 0
             visible: opacity > 0
             enabled: root.syncedMode
@@ -376,82 +467,96 @@ Item {
                     height: Math.max(30, wordsFlow.implicitHeight + 8)
                     property var line: modelData
                     property bool active: index === lyricsList.currentIndex
-                    readonly property real viewY: y - lyricsList.contentY
-                    readonly property real edgeFade: {
-                        if (viewY < 68)
-                            return Math.max(0, Math.min(1, viewY / 68))
-                        if (viewY + height > lyricsList.height - 68)
-                            return Math.max(0, Math.min(1,
-                                (lyricsList.height - 68 - viewY) / Math.max(1, height)))
-                        return 1
-                    }
-                    opacity: (active ? (root.inInstrumental ? 0.0 : 1.0) : 0.28) * edgeFade
+                    readonly property int distance: Math.abs(index - lyricsList.currentIndex)
+                    readonly property real blurAmount: distance === 0 ? 0
+                        : distance === 1 ? 0.24
+                        : Math.min(0.85, 0.55 + (distance - 2) * 0.12)
+                    readonly property real lineOpacity: distance === 0
+                        ? (root.inInstrumental ? 0.0 : 1.0)
+                        : distance === 1 ? 0.45
+                        : Math.max(0.0, 0.25 - (distance - 2) * 0.05)
                     scale: active ? 1.03 : 1.0
                     transformOrigin: Item.Center
 
-                    Flow {
-                        id: wordsFlow
-                        x: 4
-                        width: parent.width - 8
-                        spacing: 4
-                        Repeater {
-                            model: lineItem.line.words || []
-                            delegate: Item {
-                                id: wordItem
-                                property var wordData: modelData
-                                property string cleanWord: String(wordData.word || "").trim()
-                                property bool activeLine: lineItem.active
-                                property real fill: {
-                                    if (!activeLine || cleanWord === "") return 0
-                                    var at = root.smoothPosMs
-                                    if (at <= wordData.startMs) return 0
-                                    if (at >= wordData.endMs) return 1
-                                    return (at - wordData.startMs)
-                                        / Math.max(1, wordData.endMs - wordData.startMs)
-                                }
-                                width: cleanWord === "" ? 0 : wordText.implicitWidth
-                                height: wordText.implicitHeight
-                                visible: cleanWord !== ""
+                    Item {
+                        id: lineContent
+                        width: parent.width
+                        height: Math.max(30, wordsFlow.implicitHeight + 8)
+                        visible: false
 
-                                Text {
-                                    id: wordText
-                                    text: wordItem.cleanWord
-                                    color: lineItem.active ? "#4DFFFFFF" : "#FFFFFFFF"
-                                    font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                    font.pixelSize: 17
-                                    font.weight: Font.Bold
-                                    textFormat: Text.PlainText
-                                    wrapMode: Text.NoWrap
-                                }
-                                Item {
-                                    width: wordText.implicitWidth * wordItem.fill
+                        Flow {
+                            id: wordsFlow
+                            x: 4
+                            width: parent.width - 8
+                            spacing: 4
+                            Repeater {
+                                model: lineItem.line.words || []
+                                delegate: Item {
+                                    id: wordItem
+                                    property var wordData: modelData
+                                    property string cleanWord: String(wordData.word || "").trim()
+                                    property bool activeLine: lineItem.active
+                                    property real fill: {
+                                        if (!activeLine || cleanWord === "") return 0
+                                        var at = root.smoothPosMs
+                                        if (at <= wordData.startMs) return 0
+                                        if (at >= wordData.endMs) return 1
+                                        return (at - wordData.startMs)
+                                            / Math.max(1, wordData.endMs - wordData.startMs)
+                                    }
+                                    width: cleanWord === "" ? 0 : wordText.implicitWidth
                                     height: wordText.implicitHeight
-                                    clip: true
+                                    visible: cleanWord !== ""
+
                                     Text {
+                                        id: wordText
                                         text: wordItem.cleanWord
-                                        color: root.activeFillColor
+                                        color: lineItem.active ? "#4DFFFFFF" : "#FFFFFFFF"
                                         font.family: root.theme ? root.theme.fontFamily : "Inter"
                                         font.pixelSize: 17
                                         font.weight: Font.Bold
                                         textFormat: Text.PlainText
                                         wrapMode: Text.NoWrap
                                     }
+                                    Item {
+                                        width: wordText.implicitWidth * wordItem.fill
+                                        height: wordText.implicitHeight
+                                        clip: true
+                                        Text {
+                                            text: wordItem.cleanWord
+                                            color: root.activeFillColor
+                                            font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                            font.pixelSize: 17
+                                            font.weight: Font.Bold
+                                            textFormat: Text.PlainText
+                                            wrapMode: Text.NoWrap
+                                        }
+                                    }
                                 }
                             }
                         }
+
+                        Text {
+                            visible: (lineItem.line.words || []).length === 0
+                            x: 4
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - 8
+                            text: lineItem.line.text || ""
+                            color: lineItem.active ? root.activeFillColor : "#FFFFFFFF"
+                            font.family: root.theme ? root.theme.fontFamily : "Inter"
+                            font.pixelSize: 17
+                            font.weight: Font.Bold
+                            wrapMode: Text.Wrap
+                        }
                     }
 
-                    Text {
-                        visible: (lineItem.line.words || []).length === 0
-                        x: 4
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 8
-                        text: lineItem.line.text || ""
-                        color: lineItem.active ? root.activeFillColor : "#FFFFFFFF"
-                        font.family: root.theme ? root.theme.fontFamily : "Inter"
-                        font.pixelSize: 17
-                        font.weight: Font.Bold
-                        wrapMode: Text.Wrap
+                    MultiEffect {
+                        anchors.fill: parent
+                        source: lineContent
+                        blurEnabled: true
+                        blur: lineItem.blurAmount
+                        blurMax: 32
+                        opacity: lineItem.lineOpacity
                     }
 
                     MouseArea {
@@ -496,16 +601,19 @@ Item {
     // ============================================================
     // ALT KONTROL BARI — 540x52
     // ============================================================
-    Rectangle {
-        x: 20; y: 272
-        width: 540; height: 52
-        radius: 14
-        color: "#121216"
-        border.color: "#1FFFFFFF"
-        border.width: 1
+    Item {
+        x: 0; y: 272
+        width: 580; height: 52
+
+        Rectangle {
+            anchors.top: parent.top
+            width: parent.width
+            height: 1
+            color: "#0FFFFFFF"
+        }
 
         Row {
-            x: 14
+            x: 34
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
             Ctl {
@@ -534,21 +642,13 @@ Item {
             Ctl {
                 iconFile: "repeat-symbolic.svg"; iconSize: 14
                 active: root.looping; available: root.loopAvailable
+                badge: root.loopState === MprisLoopState.Track
                 onClicked: root.cyclingLoop()
-                Text {
-                    visible: root.loopState === MprisLoopState.Track
-                    anchors.centerIn: parent
-                    text: "1"
-                    color: "#FFFFFF"
-                    font.pixelSize: 7
-                    font.bold: true
-                    font.family: root.theme ? root.theme.fontFamily : "Inter"
-                }
             }
         }
 
         Text {
-            x: 176
+            x: 196
             anchors.verticalCenter: parent.verticalCenter
             width: 38
             text: root.formatTime(root.smoothPosMs / 1000)
@@ -557,14 +657,14 @@ Item {
             font.pixelSize: 9
         }
         ProgressBar {
-            x: 218
+            x: 238
             anchors.verticalCenter: parent.verticalCenter
             width: 170
             value: root.progress
             onMoved: (v) => root.seekRatio(v)
         }
         Text {
-            x: 392
+            x: 412
             anchors.verticalCenter: parent.verticalCenter
             width: 48
             text: "-" + root.formatTime(Math.max(0, root.length - root.smoothPosMs / 1000))
@@ -575,26 +675,26 @@ Item {
         }
 
         Row {
-            x: 450
+            x: 470
             anchors.verticalCenter: parent.verticalCenter
             spacing: 6
             ColorizedIcon {
                 anchors.verticalCenter: parent.verticalCenter
-                source: root.icons + (AudioService.muted
+                source: root.icons + (root.appVolume <= 0.001
                     ? "audio-volume-muted-symbolic.svg" : "audio-volume-high-symbolic.svg")
                 iconSize: 12
                 iconColor: root.text2
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: AudioService.toggleMute()
+                    onClicked: root._toggleAppMute()
                 }
             }
             MiniSlider {
                 width: 62
                 anchors.verticalCenter: parent.verticalCenter
-                value: AudioService.muted ? 0 : AudioService.volume
-                onMoved: (v) => AudioService.setVolume(v)
+                value: root.appVolume
+                onMoved: (v) => root._setAppVolume(v)
             }
         }
     }

@@ -19,6 +19,9 @@ Item {
     readonly property string trackTitle: hasPlayer ? player.trackTitle : ""
     readonly property string trackArtist: hasPlayer ? player.trackArtist : ""
     readonly property string trackAlbum: hasPlayer ? (player.trackAlbum || "") : ""
+    readonly property var metadata: hasPlayer ? (player.metadata || ({})) : ({})
+    readonly property string trackUrl: String(metadata["xesam:url"] || "")
+    readonly property string trackId: String(metadata["mpris:trackid"] || "")
     readonly property bool isPlaying: hasPlayer ? player.isPlaying : false
     readonly property real position: hasPlayer ? player.position : 0
     readonly property real length: hasPlayer ? player.length : 0

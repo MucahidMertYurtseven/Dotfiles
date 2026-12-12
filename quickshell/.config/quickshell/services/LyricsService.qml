@@ -64,7 +64,10 @@ Item {
             artist: PlayerService.trackArtist || "",
             album: PlayerService.trackAlbum || "",
             duration: PlayerService.length || 0,
-            artUrl: PlayerService.artUrl || ""
+            artUrl: PlayerService.artUrl || "",
+            videoId: _videoId(),
+            trackUrl: PlayerService.trackUrl,
+            trackId: PlayerService.trackId
         })
         sent = core.send("art_cache", {
             requestId: requestSeq,
@@ -72,6 +75,21 @@ Item {
         }) && sent
         // Soket henüz bağlı değilse imzayı bırak; sonraki tick tekrar denesin.
         if (!sent) requestKey = ""
+    }
+
+    function _videoId() {
+        var candidates = [PlayerService.trackUrl, PlayerService.trackId,
+            PlayerService.player && PlayerService.player.metadata
+                ? String(PlayerService.player.metadata["xesam:url"] || "") : ""]
+        for (var i = 0; i < candidates.length; i++) {
+            var text = String(candidates[i] || "")
+            if (/^[A-Za-z0-9_-]{11}$/.test(text)) return text
+            var m = text.match(/[?&]v=([A-Za-z0-9_-]{11})/)
+            if (m) return m[1]
+            m = text.match(/youtu\.be\/([A-Za-z0-9_-]{11})/)
+            if (m) return m[1]
+        }
+        return ""
     }
 
     function lineIndexAt(ms) {
