@@ -492,7 +492,7 @@ Item {
                         Item {
                             id: rowContent
                             x: 28; y: 28
-                            width: lineItem.width
+                            width: lineItem.width - 14
                             readonly property real mainHeight: Math.max(30,
                                 wordsFlow.implicitHeight + 12,
                                 plainText.visible ? plainText.implicitHeight : 0,
@@ -503,9 +503,9 @@ Item {
 
                             Flow {
                                 id: wordsFlow
-                                x: 4
+                                x: 0
                                 y: 6
-                                width: parent.width - 20
+                                width: parent.width
                                 spacing: 4
                                 Repeater {
                                     model: lineItem.line.words || []
@@ -608,9 +608,9 @@ Item {
                                 id: translationText
                                 visible: !lineItem.line.isInstrumental
                                     && String(lineItem.line.translation || "").trim().length > 0
-                                x: 4
+                                x: 0
                                 y: rowContent.mainHeight + 2
-                                width: rowContent.width - 20
+                                width: rowContent.width
                                 text: lineItem.line.translation || ""
                                 color: "#FFFFFFFF"
                                 opacity: 0.55
