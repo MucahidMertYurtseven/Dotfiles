@@ -4,6 +4,7 @@
 // ============================================================
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Mpris
 import qs.services
@@ -240,7 +241,7 @@ Item {
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            height: progressBar.hovered ? 5 : 3
+            height: progressBar.hovered ? 6 : 4
             radius: height / 2
             color: "#33FFFFFF"
             Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
@@ -280,7 +281,7 @@ Item {
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            height: mini.hovered ? 5 : 3
+            height: mini.hovered ? 6 : 4
             radius: height / 2
             color: "#2EFFFFFF"
             Behavior on height { NumberAnimation { duration: 120 } }
@@ -307,7 +308,7 @@ Item {
     component AlbumCover: Item {
         id: coverRoot
         property string source: ""
-        width: 188; height: 188
+        width: 172; height: 172
 
         Image {
             id: coverImage
@@ -371,19 +372,19 @@ Item {
     }
 
     // ============================================================
-    // ÜST SAHNE — 580x260
+    // ÜST SAHNE — 560x238
     // ============================================================
     Item {
         id: topStage
-        x: 0; y: 16
-        width: 580; height: 260
+        x: 0; y: 18
+        width: 560; height: 238
 
         // ---- sol blok: kapak + şarkı bilgisi ----
         Item {
             id: leftBlock
             x: root.syncedMode ? 0 : (topStage.width - width) / 2
             y: 0
-            width: 290; height: 260
+            width: 280; height: 238
             Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
             AlbumCover {
@@ -392,7 +393,7 @@ Item {
                 source: root.cover
             }
             Text {
-                x: 0; y: 200; width: parent.width; height: 20
+                x: 0; y: 182; width: parent.width; height: 20
                 text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
                 color: "#FFFFFF"
                 font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -402,7 +403,7 @@ Item {
                 elide: Text.ElideRight
             }
             Text {
-                x: 0; y: 222; width: parent.width; height: 16
+                x: 0; y: 205; width: parent.width; height: 16
                 text: root.hasPlayer
                     ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
                     : "Bir oynatıcı başlat"
@@ -417,8 +418,8 @@ Item {
         // ---- sağ blok: kelime karaoke ----
         Item {
             id: lyricsColumn
-            x: 290; y: 0
-            width: 290; height: 260
+            x: 280; y: 0
+            width: 280; height: 238
             opacity: root.syncedMode ? 1 : 0
             visible: opacity > 0
             enabled: root.syncedMode
@@ -429,6 +430,7 @@ Item {
                 anchors.fill: parent
                 clip: true
                 spacing: 6
+                rightMargin: 22
                 reuseItems: false
                 model: LyricsService.lines
                 currentIndex: Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs))
@@ -436,12 +438,12 @@ Item {
                 highlightMoveDuration: 320
                 highlightMoveVelocity: -1
                 highlightRangeMode: ListView.StrictlyEnforceRange
-                preferredHighlightBegin: Math.round(lyricsList.height * 0.38)
-                preferredHighlightEnd: Math.round(lyricsList.height * 0.38) + 44
+                preferredHighlightBegin: Math.round(lyricsList.height * 0.36)
+                preferredHighlightEnd: Math.round(lyricsList.height * 0.36) + 42
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
 
-                highlight: Item { width: lyricsList.width; height: 44 }
+                highlight: Item { width: lyricsList.width; height: 42 }
                 Behavior on contentY {
                     NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
                 }
@@ -453,15 +455,17 @@ Item {
                     property var line: modelData
                     property bool active: index === lyricsList.currentIndex
                     readonly property real itemCenterY: (y - lyricsList.contentY) + height / 2
-                    readonly property real activeCenterY: lyricsList.height * 0.38 + 22
+                    readonly property real activeCenterY: lyricsList.height * 0.36 + 21
                     readonly property real distRatio: Math.max(0, Math.min(1,
                         Math.abs(itemCenterY - activeCenterY)
-                        / Math.max(1, lyricsList.height * 0.44)))
-                    readonly property real blurAmount: active ? 0
-                        : Math.min(0.95, 0.48 + Math.max(0, distRatio - 0.25) * 0.65)
+                        / Math.max(1, lyricsList.height * 0.46)))
+                    readonly property real blurAmount: distRatio <= 0.52 ? 0
+                        : Math.min(0.36, (distRatio - 0.52) / 0.48 * 0.36)
                     readonly property real lineOpacity: active ? 1
-                        : Math.max(0, 0.52 * (1 - Math.max(0, distRatio - 0.2) / 0.8))
-                    scale: active ? 1.03 : 1.0
+                        : distRatio <= 0.52 ? 0.36
+                        : Math.max(0, 0.36 * (1 - (distRatio - 0.52) / 0.48))
+                    opacity: lineOpacity
+                    scale: 1.0
                     transformOrigin: Item.Center
 
                     Item {
@@ -469,12 +473,12 @@ Item {
                         width: parent.width
                         implicitHeight: Math.max(30, wordsFlow.implicitHeight + 8)
                         height: implicitHeight
-                        visible: false
+                        visible: lineItem.blurAmount <= 0.01
 
                         Flow {
                             id: wordsFlow
                             x: 4
-                            width: parent.width - 8
+                            width: lyricsList.width - 22
                             spacing: 4
                             Repeater {
                                 model: lineItem.line.words || []
@@ -528,7 +532,7 @@ Item {
                                 && (lineItem.line.words || []).length === 0
                             x: 4
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - 8
+                            width: lyricsList.width - 22
                             text: lineItem.line.text || ""
                             color: lineItem.active ? root.activeFillColor : "#FFFFFFFF"
                             font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -572,11 +576,11 @@ Item {
                     MultiEffect {
                         anchors.fill: parent
                         source: rowContent
-                        blurEnabled: true
-                        blurMax: 64
-                        autoPaddingEnabled: true
+                        visible: lineItem.blurAmount > 0.01
+                        blurEnabled: lineItem.blurAmount > 0.01
+                        blurMax: 24
+                        autoPaddingEnabled: false
                         blur: lineItem.blurAmount
-                        opacity: lineItem.lineOpacity
                     }
 
                     MouseArea {
@@ -590,103 +594,100 @@ Item {
     }
 
     // ============================================================
-    // ALT KONTROL BARI — 580x40
+    // ALT KONTROL ŞERİDİ — 560x44, bottomMargin 8
     // ============================================================
     Item {
-        x: 0; y: 276
-        width: 580; height: 40
+        x: 0; y: 264
+        width: 560; height: 44
 
-        Rectangle {
-            anchors.top: parent.top
-            width: parent.width
-            height: 1
-            color: "#0FFFFFFF"
-        }
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            spacing: 12
 
-        Row {
-            x: 18
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-            Ctl {
-                iconFile: "shuffle-symbolic.svg"; iconSize: 14
-                active: root.shuffled; available: root.shuffleAvailable
-                onClicked: if (root.player) root.player.shuffle = !root.player.shuffle
-            }
-            Ctl {
-                iconFile: "media-skip-backward-symbolic.svg"; iconSize: 14
-                available: root.hasPlayer
-                onClicked: if (root.player) root.player.previous()
-            }
-            Ctl {
-                iconFile: root.playing
-                    ? "media-playback-pause-symbolic.svg"
-                    : "media-playback-start-symbolic.svg"
-                iconSize: 14
-                available: root.hasPlayer
-                onClicked: if (root.player) root.player.togglePlaying()
-            }
-            Ctl {
-                iconFile: "media-skip-forward-symbolic.svg"; iconSize: 14
-                available: root.hasPlayer
-                onClicked: if (root.player) root.player.next()
-            }
-            Ctl {
-                iconFile: "repeat-symbolic.svg"; iconSize: 14
-                active: root.looping; available: root.loopAvailable
-                badge: root.loopState === MprisLoopState.Track
-                onClicked: root.cyclingLoop()
-            }
-        }
-
-        Text {
-            x: 158
-            anchors.verticalCenter: parent.verticalCenter
-            width: 34
-            horizontalAlignment: Text.AlignRight
-            text: root.formatTime(root.smoothPosMs / 1000)
-            color: root.text3
-            font.family: root.theme ? root.theme.fontFamily : "Inter"
-            font.pixelSize: 9
-        }
-        ProgressBar {
-            x: 196
-            anchors.verticalCenter: parent.verticalCenter
-            width: 230
-            value: root.progress
-            onMoved: (v) => root.seekRatio(v)
-        }
-        Text {
-            x: 430
-            anchors.verticalCenter: parent.verticalCenter
-            width: 38
-            horizontalAlignment: Text.AlignLeft
-            text: "-" + root.formatTime(Math.max(0, root.length - root.smoothPosMs / 1000))
-            color: root.text3
-            font.family: root.theme ? root.theme.fontFamily : "Inter"
-            font.pixelSize: 9
-        }
-
-        Row {
-            x: 474
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
-            ColorizedIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                source: root.icons + (root.appVolume <= 0.001
-                    ? "audio-volume-muted-symbolic.svg" : "audio-volume-high-symbolic.svg")
-                iconSize: 14
-                iconColor: root.text2
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root._toggleAppMute()
+            Row {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 8
+                Ctl {
+                    iconFile: "shuffle-symbolic.svg"; iconSize: 15
+                    active: root.shuffled; available: root.shuffleAvailable
+                    onClicked: if (root.player) root.player.shuffle = !root.player.shuffle
+                }
+                Ctl {
+                    iconFile: "media-skip-backward-symbolic.svg"; iconSize: 16
+                    available: root.hasPlayer
+                    onClicked: if (root.player) root.player.previous()
+                }
+                Ctl {
+                    iconFile: root.playing
+                        ? "media-playback-pause-symbolic.svg"
+                        : "media-playback-start-symbolic.svg"
+                    iconSize: 20
+                    available: root.hasPlayer
+                    onClicked: if (root.player) root.player.togglePlaying()
+                }
+                Ctl {
+                    iconFile: "media-skip-forward-symbolic.svg"; iconSize: 16
+                    available: root.hasPlayer
+                    onClicked: if (root.player) root.player.next()
+                }
+                Ctl {
+                    iconFile: "repeat-symbolic.svg"; iconSize: 15
+                    active: root.looping; available: root.loopAvailable
+                    badge: root.loopState === MprisLoopState.Track
+                    onClicked: root.cyclingLoop()
                 }
             }
-            MiniSlider {
-                width: 68
-                anchors.verticalCenter: parent.verticalCenter
-                value: root.appVolume
-                onMoved: (v) => root._setAppVolume(v)
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 8
+                Text {
+                    Layout.preferredWidth: 34
+                    text: root.formatTime(root.smoothPosMs / 1000)
+                    color: root.text3
+                    horizontalAlignment: Text.AlignRight
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                    font.pixelSize: 11
+                }
+                ProgressBar {
+                    Layout.fillWidth: true
+                    value: root.progress
+                    onMoved: (v) => root.seekRatio(v)
+                }
+                Text {
+                    Layout.preferredWidth: 38
+                    text: "-" + root.formatTime(Math.max(0, root.length - root.smoothPosMs / 1000))
+                    color: root.text3
+                    horizontalAlignment: Text.AlignLeft
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                    font.pixelSize: 11
+                }
+            }
+
+            Row {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 6
+                ColorizedIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: root.icons + (root.appVolume <= 0.001
+                        ? "audio-volume-muted-symbolic.svg" : "audio-volume-high-symbolic.svg")
+                    iconSize: 15
+                    iconColor: root.text2
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root._toggleAppMute()
+                    }
+                }
+                MiniSlider {
+                    width: 64
+                    anchors.verticalCenter: parent.verticalCenter
+                    value: root.appVolume
+                    onMoved: (v) => root._setAppVolume(v)
+                }
             }
         }
     }

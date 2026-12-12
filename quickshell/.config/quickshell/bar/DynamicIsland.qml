@@ -49,14 +49,14 @@ Item {
 
     readonly property real targetWidth: {
         if (activeName === "calendar") return Math.min(maxWidth, calendarAddOpen ? 820 : 520)
-        if (activeName === "island-media") return Math.min(maxWidth, 580)
+        if (activeName === "island-media") return Math.min(maxWidth, 560)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         if (activeName === "island-weather") return Math.min(maxWidth, 620)
         return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
     }
     readonly property real targetHeight: {
         if (activeName === "calendar") return Math.min(maxHeight, 300)
-        if (activeName === "island-media") return Math.min(maxHeight, 340)
+        if (activeName === "island-media") return Math.min(maxHeight, 316)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
         if (activeName === "island-weather") return Math.min(maxHeight, 360)
         return 32
