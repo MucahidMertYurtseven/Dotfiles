@@ -23,16 +23,16 @@ const DEFAULT_PALETTE: &[(&str, &str)] = &[
     ("green", "#4ade80"),
 ];
 
-const L_BG_DARK: f64 = 0.14;
-const L_BG_POPUP: f64 = 0.18;
+const L_BG_DARK: f64 = 0.045;
+const L_BG_POPUP: f64 = 0.075;
 const L_BORDER: f64 = 0.34;
-const L_EMPTY: f64 = 0.34;
-const L_HOVER: f64 = 0.52;
-const L_TEXT_MUTED: f64 = 0.62;
-const L_ACTIVE: f64 = 0.76;
-const L_TEXT: f64 = 0.77;
-const L_TEXT_BRIGHT: f64 = 0.97;
-const L_ACTIVE_TEXT: f64 = 0.15;
+const L_EMPTY: f64 = 0.22;
+const L_HOVER: f64 = 0.36;
+const L_TEXT_MUTED: f64 = 0.66;
+const L_ACTIVE: f64 = 0.78;
+const L_TEXT: f64 = 0.84;
+const L_TEXT_BRIGHT: f64 = 0.98;
+const L_ACTIVE_TEXT: f64 = 0.12;
 
 #[derive(Clone)]
 pub struct Theme {
@@ -248,9 +248,9 @@ fn derive(source: (u8, u8, u8)) -> HashMap<String, String> {
 
     let mut p = HashMap::new();
     p.insert("bgDark".into(), hex(bg_r, bg_g, bg_b));
-    p.insert("bgBar".into(), argb(bg_r, bg_g, bg_b, 0.50));
+    p.insert("bgBar".into(), argb(bg_r, bg_g, bg_b, 0.85));
     p.insert("bgPopup".into(), hex(bp_r, bp_g, bp_b));
-    p.insert("bgPopupBlur".into(), argb(bg_r, bg_g, bg_b, 0.70));
+    p.insert("bgPopupBlur".into(), argb(bg_r, bg_g, bg_b, 0.90));
     p.insert("empty".into(), hex3(hsl_to_rgb(h, sat * 0.90, L_EMPTY)));
     p.insert("hover".into(), hex3(hsl_to_rgb(h, sat * 0.90, L_HOVER)));
     p.insert("textMuted".into(), hex3(hsl_to_rgb(h, sat * 0.70, L_TEXT_MUTED)));
@@ -259,7 +259,7 @@ fn derive(source: (u8, u8, u8)) -> HashMap<String, String> {
     p.insert("textBright".into(), hex3(hsl_to_rgb(h, sat * 0.04, L_TEXT_BRIGHT)));
     p.insert("activeText".into(), hex3(hsl_to_rgb(h, sat * 0.10, L_ACTIVE_TEXT)));
     let (br, bg, bb) = hsl_to_rgb(h, sat * 0.80, L_BORDER);
-    p.insert("border".into(), argb(br, bg, bb, 0.40));
+    p.insert("border".into(), argb(br, bg, bb, 0.35));
     p.insert("warn".into(), hex(wr, wg, wb));
     p.insert("green".into(), hex(gr, gg, gb));
     p

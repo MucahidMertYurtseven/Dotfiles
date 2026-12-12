@@ -29,7 +29,7 @@ impl Wallpaper {
         Self {
             hub,
             dirs: Arc::new(RwLock::new(dirs)),
-            thumb_dir: home.join(".cache/quickshell/wallpaper_picker/thumbs"),
+            thumb_dir: home.join(".cache/quickshell/wallpaper_picker/thumbs_16x9"),
             home,
         }
     }
@@ -120,7 +120,7 @@ fn scan(dirs: &[PathBuf], thumb_dir: &Path) -> Vec<serde_json::Value> {
             .unwrap_or(true);
         if stale {
             if let Ok(img) = image::open(&path) {
-                let img = img.resize_to_fill(300, 300, FilterType::Lanczos3);
+                let img = img.resize_to_fill(400, 225, FilterType::Lanczos3);
                 let _ = img.save(&thumb);
             }
         }

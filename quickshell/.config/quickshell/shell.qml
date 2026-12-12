@@ -106,12 +106,6 @@ ShellRoot {
     // inotifywait ile event-driven izleme: dosya değişince anında (≤10ms) tetiklenir,
     // polling yok, CPU yükü sıfır.
     property string _lastThemeJson: ""
-    property bool _preloadedWallpaper: false
-    Timer {
-        running: true
-        interval: 4000
-        onTriggered: root._preloadedWallpaper = true
-    }
 
     // Tema JSON dosyasını izle — qs-core theme modülü bu dosyayı yazar.
     // FileView inotify'ı kendi içinde kullanır; ayrı bir süreç/process yok.
@@ -323,7 +317,6 @@ ShellRoot {
             case "island-media": return 520
             case "launcher": return 420
             case "clipboard": return 600
-            case "wallpaper": return (scr ? scr.width : Screen.width) * 0.60
             default: return 1
         }
     }
@@ -343,7 +336,6 @@ ShellRoot {
             case "island-media": return 300
             case "launcher": return 460
             case "clipboard": return 430
-            case "wallpaper": return (scr ? scr.height : Screen.height) * 0.50
             default: return 1
         }
     }
@@ -582,7 +574,8 @@ ShellRoot {
             WlrLayershell.keyboardFocus: {
                 if (!island.expanded) return WlrKeyboardFocus.None
                 // Yazı gereken yüzler klavyeyi alır; pasif yüzler almaz
-                if (island.activeName === "launcher" || island.activeName === "calendar")
+                if (island.activeName === "launcher" || island.activeName === "calendar"
+                        || island.activeName === "wallpaper")
                     return WlrKeyboardFocus.Exclusive
                 return WlrKeyboardFocus.None
             }
@@ -675,16 +668,16 @@ ShellRoot {
             property real _ph: root.popupHeight(_type, modelData) || 1
             readonly property bool _inIsland: _type === "calendar"
                 || _type === "island-media" || _type === "launcher"
-                || _type === "island-weather"
+                || _type === "island-weather" || _type === "wallpaper"
             property real _left: {
                 if (_type === "" || _type === "calendar" || _type === "launcher"
-                        || _type === "clipboard" || _type === "wallpaper")
+                        || _type === "clipboard")
                     return Math.max(0, Math.floor((modelData.width - _pw) / 2))
                 return Math.max(0, modelData.width - _pw - 15)
             }
-            property real _top: _type === "wallpaper"
-                ? 48 + Math.max(0, (modelData.height - 48 - _ph) / 2)
-                : (_type === "calendar" || _type === "island-media" || _type === "launcher" ? -44 : 48)
+            property real _top: _type === "clipboard"
+                ? 10
+                : ((_type === "calendar" || _type === "island-media" || _type === "launcher") ? -44 : 48)
             readonly property var _hyprMon: {
                 var list = Hyprland.monitors.values
                 for (var i = 0; i < list.length; i++)
@@ -752,7 +745,7 @@ ShellRoot {
                 if (!visible) return WlrKeyboardFocus.None
                 if (_type === "clipboard")
                     return WlrKeyboardFocus.Exclusive
-                if (_type === "wifi" || _type === "wallpaper" || _type === "controlcenter")
+                if (_type === "wifi" || _type === "controlcenter")
                     return WlrKeyboardFocus.OnDemand
                 return WlrKeyboardFocus.None
             }
@@ -776,13 +769,7 @@ ShellRoot {
                         if (AppState.activePopup !== "") {
                             popupCloseAnim.stop()
                             popupItem.forceActiveFocus()
-                            // Wallpaper popup manages its own animation
-                            if (AppState.activePopup !== "wallpaper") {
-                                popupOpenAnim.restart()
-                            } else {
-                                popupItem.scale = 1
-                                popupItem.opacity = 1
-                            }
+                            popupOpenAnim.restart()
                         } else {
                             popupOpenAnim.stop()
                             popupCloseAnim.restart()
@@ -930,17 +917,6 @@ ShellRoot {
                         theme: glassTheme
                         open: true
                     }
-                }
-                Loader {
-                    id: wallpaperLoader
-                    anchors.fill: parent
-                    active: root._preloadedWallpaper || AppState.activePopup === "wallpaper"
-                    asynchronous: true
-                    sourceComponent: WallpaperPopup {
-                        visible: AppState.activePopup === "wallpaper" && AppState.popupScreen === modelData.name
-                        palette: liveTheme
-                    }
-                    onLoaded: wallpaperLoader.active = true
                 }
 
                 // ESC tuşu ile popup kapat

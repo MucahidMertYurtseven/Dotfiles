@@ -29,6 +29,7 @@ Item {
         || activeName === "island-media"
         || activeName === "launcher"
         || activeName === "island-weather"
+        || activeName === "wallpaper"
     readonly property bool calendarAddOpen: calendarLoader.item ? !!calendarLoader.item.addPanelOpen : false
 
     // Kapalıyken hangi yüz gösterilsin: 0 saat, 1 medya, 2 hava durumu
@@ -52,6 +53,7 @@ Item {
         if (activeName === "island-media") return Math.min(maxWidth, 560)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         if (activeName === "island-weather") return Math.min(maxWidth, 620)
+        if (activeName === "wallpaper") return Math.min(maxWidth, 700)
         return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
     }
     readonly property real targetHeight: {
@@ -59,6 +61,7 @@ Item {
         if (activeName === "island-media") return Math.min(maxHeight, 316)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
         if (activeName === "island-weather") return Math.min(maxHeight, 360)
+        if (activeName === "wallpaper") return Math.min(maxHeight, 164)
         return 32
     }
     property real cornerRadius: activeName === "calendar" ? 18 : (expanded ? 24 : 16)
@@ -68,22 +71,37 @@ Item {
     height: targetHeight
 
     // Tek morph animasyonu: genişlik / yükseklik / köşe yarıçapı
+    // Duvar kağıdı yüzü OutCubic ile açılır/kapanır; overshoot yok.
+    property bool _wallpaperAnim: false
+    Timer {
+        id: wallpaperAnimTimer
+        interval: 460
+        repeat: false
+        onTriggered: root._wallpaperAnim = false
+    }
+
     Behavior on width {
         NumberAnimation {
-            duration: root.activeName === "island-media" ? 220 : 400
-            easing.type: root.activeName === "island-media" ? Easing.OutCubic : Easing.OutBack
-            easing.overshoot: 1.15
+            duration: root._wallpaperAnim ? 400 : (root.activeName === "island-media" ? 220 : 400)
+            easing.type: root._wallpaperAnim ? Easing.OutCubic
+                : (root.activeName === "island-media" ? Easing.OutCubic : Easing.OutBack)
+            easing.overshoot: root._wallpaperAnim ? 1.0 : 1.15
         }
     }
     Behavior on height {
         NumberAnimation {
-            duration: root.activeName === "island-media" ? 220 : 400
-            easing.type: root.activeName === "island-media" ? Easing.OutCubic : Easing.OutBack
-            easing.overshoot: 1.15
+            duration: root._wallpaperAnim ? 400 : (root.activeName === "island-media" ? 220 : 400)
+            easing.type: root._wallpaperAnim ? Easing.OutCubic
+                : (root.activeName === "island-media" ? Easing.OutCubic : Easing.OutBack)
+            easing.overshoot: root._wallpaperAnim ? 1.0 : 1.15
         }
     }
     Behavior on cornerRadius {
-        NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+        NumberAnimation {
+            duration: 400
+            easing.type: root._wallpaperAnim ? Easing.OutCubic : Easing.OutBack
+            easing.overshoot: 1.15
+        }
     }
     Behavior on anchorShift {
         NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
@@ -363,6 +381,17 @@ Item {
                     }
                 }
 
+                Loader {
+                    id: wallpaperIslandLoader
+                    anchors.fill: parent
+                    active: root.expanded && root.activeName === "wallpaper"
+                    sourceComponent: IslandWallpaperContent {
+                        theme: root.theme
+                        active: root.expanded && root.activeName === "wallpaper"
+                        onCloseRequested: root.closeRequested()
+                    }
+                }
+
                 Timer {
                     id: launcherFocusTimer
                     interval: 260
@@ -382,7 +411,7 @@ Item {
     // Açılış tıklamasından sonra (içerik görünür olunca) aktifleşir.
     Rectangle {
         id: closeHandle
-        visible: root.expanded
+        visible: root.expanded && root.activeName !== "wallpaper"
         width: 44
         height: 4
         radius: 2
@@ -434,5 +463,12 @@ Item {
         if (activeName === "island-media") face = 1
         else if (activeName === "calendar") face = 0
         else if (activeName === "island-weather") face = 2
+
+        if (activeName === "wallpaper") {
+            wallpaperAnimTimer.stop()
+            _wallpaperAnim = true
+        } else {
+            wallpaperAnimTimer.restart()
+        }
     }
 }

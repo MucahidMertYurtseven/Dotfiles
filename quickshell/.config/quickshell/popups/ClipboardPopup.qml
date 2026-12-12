@@ -297,7 +297,7 @@ Item {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: modelData.preview
+                                    text: modelData.label
                                     color: root.selectedIndex === index ? root.brightColor : root.textColor
                                     font.pixelSize: 11
                                     font.family: root.fontFamily
@@ -437,6 +437,17 @@ Item {
                     visible: !root.current
                     text: "Önizleme\niçin öğe seç"
                     horizontalAlignment: Text.AlignHCenter
+                    color: root.mutedColor
+                    font.pixelSize: 10
+                    font.family: root.fontFamily
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: root.current !== null && root.current.kind === "image"
+                        && ClipboardService.previewImage === ""
+                        && !ClipboardService.previewLoading
+                    text: ClipboardService.previewText !== "" ? ClipboardService.previewText : "Önizleme yok"
                     color: root.mutedColor
                     font.pixelSize: 10
                     font.family: root.fontFamily

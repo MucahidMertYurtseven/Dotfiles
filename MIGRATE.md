@@ -124,7 +124,7 @@ Bilinçli olarak repoda olmayanlar: `user-dirs.dirs` (dile/makineye özgü),
 `~/Resimler/Wallpapers` içine **kopyalar** (`cp -rn`, mevcut dosyaların üzerine yazmaz) ve
 İngilizce XDG dizinlerinde `~/Resimler -> ~/Pictures` linkini kurar.
 
-`generate_theme.py`, `lock.sh` ve `WallpaperPopup.qml` bu dizini bekliyor; `dark_skulls.png`
+`generate_theme.py`, `lock.sh` ve `IslandWallpaperContent.qml` bu dizini bekliyor; `dark_skulls.png`
 fallback'i `2-blackfocusing/dark_skulls.png` olarak repodan gelir.
 
 Renkleri tazelemek için:

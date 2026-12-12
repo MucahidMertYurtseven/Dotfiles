@@ -97,10 +97,18 @@ Item {
             if (!/^[0-9]+$/.test(id))
                 continue
             var kind = kindOf(preview)
+            var label = preview
+            if (kind === "image") {
+                var m = /binary data.*?\b(png|jpe?g|webp|gif|bmp)\b\s+(\d+)x(\d+)/i.exec(preview)
+                label = m
+                    ? ("Görsel · " + m[1].toUpperCase() + " " + m[2] + "×" + m[3])
+                    : "Görsel"
+            }
             out.push({
                 id: id,
                 raw: line,
                 preview: preview,
+                label: label,
                 kind: kind,
                 color: kind === "color" ? colorOf(preview) : "transparent"
             })
