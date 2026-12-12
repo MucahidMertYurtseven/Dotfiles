@@ -34,7 +34,18 @@ Item {
 
     function clear() {
         requestKey = ""
-        requestSeq = 0
+        requestSeq = requestSeq + 1
+        found = false
+        synced = false
+        lines = []
+        instrumentalSegments = []
+        artPath = ""
+    }
+
+    // Şarkı geçişinde eski sözleri beklemeden bırak; uçuştaki cevabı geçersiz kıl.
+    function invalidate() {
+        requestKey = ""
+        requestSeq = requestSeq + 1
         found = false
         synced = false
         lines = []
@@ -50,9 +61,8 @@ Item {
         }
         if (sig === requestKey) return
         requestKey = sig
-        var nextId = Date.now()
-        if (nextId <= requestSeq) nextId = requestSeq + 1
-        requestSeq = nextId
+        requestSeq = requestSeq + 1
+        var nextId = requestSeq
         found = false
         synced = false
         lines = []
@@ -67,7 +77,11 @@ Item {
             artUrl: PlayerService.artUrl || "",
             videoId: _videoId(),
             trackUrl: PlayerService.trackUrl,
-            trackId: PlayerService.trackId
+            trackId: PlayerService.trackId,
+            playerApp: PlayerService.player
+                ? [PlayerService.player.identity, PlayerService.player.desktopEntry,
+                   PlayerService.player.dbusName].join(" ")
+                : ""
         })
         sent = core.send("art_cache", {
             requestId: requestSeq,
@@ -150,8 +164,11 @@ Item {
 
     Connections {
         target: PlayerService
+        function onTrackTitleChanged() { root.invalidate() }
+        function onTrackArtistChanged() { root.invalidate() }
         function onPlayerChanged() {
             root.positionMs = PlayerService.position * 1000
+            root.invalidate()
             root.request()
         }
     }

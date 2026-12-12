@@ -487,7 +487,7 @@ Item {
                             readonly property real mainHeight: Math.max(30,
                                 wordsFlow.implicitHeight + 12,
                                 plainText.visible ? plainText.implicitHeight : 0,
-                                instrumentBase.visible ? instrumentBase.implicitHeight + 12 : 0)
+                                instrumentBase.visible ? instrumentBase.implicitHeight + 16 : 0)
                             implicitHeight: mainHeight + (translationText.visible
                                 ? translationText.implicitHeight + 2 : 0)
                             height: implicitHeight
@@ -568,7 +568,7 @@ Item {
                                 id: instrumentBase
                                 visible: lineItem.line.isInstrumental === true
                                 x: 4
-                                y: 6
+                                y: 8
                                 text: "♪"
                                 color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -578,7 +578,7 @@ Item {
                             Item {
                                 visible: lineItem.line.isInstrumental === true
                                 x: 4
-                                y: 6
+                                y: 8
                                 width: instrumentBase.implicitWidth * (lineItem.isCurrentLine
                                     ? Math.max(0, Math.min(1,
                                         (root.smoothPosMs - lineItem.line.startMs)

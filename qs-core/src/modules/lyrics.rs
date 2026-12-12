@@ -86,6 +86,12 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
     let duration = args.get("duration").and_then(|v| v.as_f64()).unwrap_or(0.0);
     let request_id = args.get("requestId").cloned().unwrap_or(Value::Null);
     let video_id = video_id_from_args(args);
+    let player_app = args
+        .get("playerApp")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_lowercase();
+    let ytm_active = player_app.contains("ytm");
     let key = track_key(title, artist, album, duration, art_url, video_id.as_deref());
 
     let cached = { state.mem.lock().unwrap().get(&key).cloned() };
@@ -126,6 +132,7 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
         let data = tokio::task::spawn_blocking(move || {
             build_payload(
                 &key2, &title2, &artist2, &album2, duration, &art2, &art_dir, video2,
+                ytm_active,
             )
         })
         .await
@@ -176,6 +183,7 @@ fn build_payload(
     art_url: &str,
     art_dir: &Path,
     video_id: Option<String>,
+    ytm_active: bool,
 ) -> LyricsData {
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(3))
@@ -183,7 +191,7 @@ fn build_payload(
         .build();
     let duration_ms = (duration.max(0.0) * 1000.0) as u64;
     let (found, synced, lines) =
-        fetch_lyrics(&agent, title, artist, album, duration, duration_ms, video_id);
+        fetch_lyrics(&agent, title, artist, album, duration, duration_ms, video_id, ytm_active);
     let art_path = cache_art(art_dir, art_url);
     let segments = find_instrumentals(&lines, duration_ms);
     let lines = insert_instrumentals(lines, segments);
@@ -199,7 +207,7 @@ fn build_payload(
 
 
 fn video_id_from_args(args: &Value) -> Option<String> {
-    for key in ["videoId", "trackUrl", "trackId"] {
+    for key in ["videoId", "trackUrl", "trackId", "artUrl"] {
         if let Some(value) = args.get(key).and_then(|v| v.as_str()) {
             if let Some(id) = extract_video_id(value) {
                 return Some(id);
@@ -218,6 +226,16 @@ fn extract_video_id(text: &str) -> Option<String> {
     }
     if let Some(idx) = text.find("v=") {
         let rest = &text[idx + 2..];
+        let id: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+            .collect();
+        if id.len() == 11 {
+            return Some(id);
+        }
+    }
+    if let Some(idx) = text.find("/vi/") {
+        let rest = &text[idx + 4..];
         let id: String = rest
             .chars()
             .take_while(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
@@ -349,7 +367,34 @@ fn find_description_text(value: &Value) -> Option<String> {
     }
 }
 
-fn inner_tube_plain(agent: &ureq::Agent, video_id: &str) -> Option<Vec<LyricLine>> {
+fn inner_video_meta(agent: &ureq::Agent, video_id: &str) -> Option<(String, u64)> {
+    let body = json!({
+        "context": inner_context(),
+        "videoId": video_id,
+        "contentCheckOk": true,
+        "racyCheckOk": true
+    });
+    let value = inner_post(
+        agent,
+        "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+        &body,
+    )?;
+    let details = value.get("videoDetails")?;
+    let title = details.get("title")?.as_str()?.to_string();
+    let secs = details
+        .get("lengthSeconds")?
+        .as_str()?
+        .parse::<u64>()
+        .ok()?;
+    Some((title, secs))
+}
+
+fn inner_tube_plain(
+    agent: &ureq::Agent,
+    video_id: &str,
+    title: &str,
+    duration_ms: u64,
+) -> Option<Vec<LyricLine>> {
     let next_body = json!({
         "context": inner_context(),
         "videoId": video_id
@@ -359,6 +404,18 @@ fn inner_tube_plain(agent: &ureq::Agent, video_id: &str) -> Option<Vec<LyricLine
         "https://youtubei.googleapis.com/youtubei/v1/next?prettyPrint=false",
         &next_body,
     )?;
+    // `next` videoDetails taşımıyor; kimliği doğrulamak için player meta'sını oku.
+    let Some((candidate_title, candidate_secs)) = inner_video_meta(agent, video_id) else {
+        return None;
+    };
+    if !accept_candidate(
+        Some(&candidate_title),
+        Some(candidate_secs.saturating_mul(1000)),
+        title,
+        duration_ms,
+    ) {
+        return None;
+    }
     let browse_id = find_lyrics_browse_id(&next)?;
     let browse_body = json!({
         "context": inner_context(),
@@ -386,11 +443,12 @@ fn fetch_lyrics(
     duration: f64,
     duration_ms: u64,
     video_id: Option<String>,
+    ytm_active: bool,
 ) -> (bool, bool, Vec<LyricLine>) {
     // 1) ytm-rs yerel cache/verisi (YouTube Music rich/line lyrics)
     let mut resolved_video = video_id.clone();
     let mut local_lines = fetch_ytm_local(title, artist, resolved_video.as_deref(), duration);
-    if local_lines.is_none() && ytm_running() {
+    if local_lines.is_none() && ytm_active {
         // ytm-rs yeni şarkıya geçtiğinde cache dosyası birkaç yüz ms sonra yazılabilir.
         for _ in 0..3 {
             std::thread::sleep(Duration::from_millis(350));
@@ -414,7 +472,7 @@ fn fetch_lyrics(
         }
     }
     // 2) NetEase YRC (word-level timings)
-    if let Some(lines) = fetch_netease(agent, title, artist) {
+    if let Some(lines) = fetch_netease(agent, title, artist, duration_ms) {
         if !lines.is_empty() {
             return (true, true, lines);
         }
@@ -441,9 +499,11 @@ fn fetch_lyrics(
     {
         if let Ok(text) = resp.into_string() {
             if let Ok(value) = serde_json::from_str::<Value>(&text) {
-                let (s, p) = lyric_fields(&value);
-                synced = s;
-                plain = p;
+                if lrclib_candidate_ok(&value, title, duration_ms) {
+                    let (s, p) = lyric_fields(&value);
+                    synced = s;
+                    plain = p;
+                }
             }
         }
     }
@@ -460,6 +520,9 @@ fn fetch_lyrics(
                 if let Ok(value) = serde_json::from_str::<Value>(&text) {
                     if let Some(items) = value.as_array() {
                         for item in items {
+                            if !lrclib_candidate_ok(item, title, duration_ms) {
+                                continue;
+                            }
                             let (s, p) = lyric_fields(item);
                             if synced.is_none() && s.is_some() {
                                 synced = s;
@@ -485,7 +548,7 @@ fn fetch_lyrics(
     }
     let resolved_video = resolved_video.or_else(|| search_video_id(agent, title, artist));
     if let Some(id) = resolved_video {
-        if let Some(lines) = inner_tube_plain(agent, &id) {
+        if let Some(lines) = inner_tube_plain(agent, &id, title, duration_ms) {
             return (true, false, lines);
         }
     }
@@ -496,6 +559,16 @@ fn fetch_lyrics(
         }
     }
     (false, false, Vec::new())
+}
+
+fn lrclib_candidate_ok(value: &Value, title: &str, duration_ms: u64) -> bool {
+    let candidate_title = value.get("trackName").and_then(|v| v.as_str());
+    let candidate_duration = value
+        .get("duration")
+        .and_then(|v| v.as_f64())
+        .map(|s| (s * 1000.0) as u64)
+        .or_else(|| value.get("duration").and_then(|v| v.as_u64()));
+    accept_candidate(candidate_title, candidate_duration, title, duration_ms)
 }
 
 fn lyric_fields(value: &Value) -> (Option<String>, Option<String>) {
@@ -693,11 +766,79 @@ fn has_timing(lines: &[LyricLine]) -> bool {
     lines.iter().any(|line| line.end_ms > line.start_ms + 1)
 }
 
+fn turkish_lower(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            'İ' => out.push('i'),
+            'I' => out.push('ı'),
+            'Ş' => out.push('ş'),
+            'Ğ' => out.push('ğ'),
+            'Ü' => out.push('ü'),
+            'Ö' => out.push('ö'),
+            'Ç' => out.push('ç'),
+            _ => out.extend(c.to_lowercase()),
+        }
+    }
+    out
+}
+
+/// Başlık/sanatçı karşılaştırması: Türkçe İ/I, noktalama ve (feat. …)
+/// parantezleri eşleşmeyi bozmasın.
 fn normalize(text: &str) -> String {
-    text.to_lowercase()
-        .chars()
-        .filter(|c| c.is_alphanumeric())
-        .collect()
+    let lower = turkish_lower(text);
+    let mut cleaned = String::with_capacity(lower.len());
+    let mut depth = 0i32;
+    for c in lower.chars() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth = (depth - 1).max(0),
+            _ if depth > 0 => {}
+            _ => cleaned.push(c),
+        }
+    }
+    let mut cut = cleaned.len();
+    for marker in [" feat. ", " feat ", " ft. ", " ft ", " featuring "] {
+        if let Some(i) = cleaned.find(marker) {
+            cut = cut.min(i);
+        }
+    }
+    cleaned.truncate(cut);
+    cleaned.chars().filter(|c| c.is_alphanumeric()).collect()
+}
+
+const MAX_FALLBACK_DRIFT_MS: u64 = 8_000;
+
+fn title_matches_wanted(candidate: &str, wanted: &str) -> bool {
+    let c = normalize(candidate);
+    let w = normalize(wanted);
+    if c.is_empty() || w.is_empty() {
+        return true;
+    }
+    c.contains(&w) || w.contains(&c)
+}
+
+fn duration_matches_wanted(candidate_ms: u64, expected_ms: u64) -> bool {
+    candidate_ms == 0 || expected_ms == 0 || candidate_ms.abs_diff(expected_ms) <= MAX_FALLBACK_DRIFT_MS
+}
+
+fn accept_candidate(
+    candidate_title: Option<&str>,
+    candidate_duration_ms: Option<u64>,
+    wanted_title: &str,
+    expected_ms: u64,
+) -> bool {
+    if let Some(t) = candidate_title {
+        if !t.trim().is_empty() && !title_matches_wanted(t, wanted_title) {
+            return false;
+        }
+    }
+    if let Some(d) = candidate_duration_ms {
+        if d > 0 && !duration_matches_wanted(d, expected_ms) {
+            return false;
+        }
+    }
+    true
 }
 
 fn parse_ms_value(raw: &str) -> Option<u64> {
@@ -707,17 +848,6 @@ fn parse_ms_value(raw: &str) -> Option<u64> {
     } else {
         raw.parse::<u64>().ok()
     }
-}
-
-fn ytm_running() -> bool {
-    let Ok(entries) = fs::read_dir("/proc") else {
-        return false;
-    };
-    entries.flatten().any(|entry| {
-        fs::read_to_string(entry.path().join("comm"))
-            .map(|name| name.trim() == "ytm-rs")
-            .unwrap_or(false)
-    })
 }
 
 fn fetch_ytm_local(
@@ -846,26 +976,27 @@ fn ytm_current_video_id(
             })
             .unwrap_or(false)
     };
-    let matches_item = |item: &Value| title_matches(item) && artist_matches(item);
+    let wanted_duration = duration.max(0.0).round() as u64;
+    let duration_matches = |item: &Value| {
+        let item_duration = item.get("duration").and_then(|v| v.as_u64()).unwrap_or(0);
+        wanted_duration == 0
+            || item_duration == 0
+            || item_duration.abs_diff(wanted_duration) <= 3
+    };
+    let matches_item = |item: &Value| {
+        title_matches(item) && artist_matches(item) && duration_matches(item)
+    };
 
+    // Yalnızca başlık eşleşmesi olmadan session.index'ten videoId tahmin etme.
     let mut chosen = queue.get(index).filter(|item| matches_item(item));
     if chosen.is_none() {
         chosen = queue.iter().find(|item| matches_item(item));
     }
-    let wanted_duration = duration.max(0.0).round() as u64;
-    if chosen.is_none() && wanted_duration > 0 {
-        // MPRIS başlığı süslenmiş olabilir: kuyruk indeksinin süresi uyuyorsa
-        // oynatılan şarkı odur.
-        if let Some(item) = queue.get(index) {
-            let item_duration = item.get("duration").and_then(|v| v.as_u64()).unwrap_or(0);
-            if item_duration > 0 && item_duration.abs_diff(wanted_duration) <= 2 {
-                chosen = Some(item);
-            }
-        }
-    }
     if chosen.is_none() && !wanted_title.is_empty() {
-        // Sanatçı bilgisi eşleşmediyse, yalnızca tek bir başlık adayı varsa kullan.
-        let mut candidates = queue.iter().filter(|item| title_matches(item));
+        // Sanatçı bilgisi eşleşmediyse, yalnızca tek bir başlık+süre adayı varsa kullan.
+        let mut candidates = queue
+            .iter()
+            .filter(|item| title_matches(item) && duration_matches(item));
         if let Some(first) = candidates.next() {
             if candidates.next().is_none() {
                 chosen = Some(first);
@@ -1076,7 +1207,12 @@ fn parse_ytm_parts(parts: Option<&Value>) -> Vec<LyricWord> {
     words
 }
 
-fn fetch_netease(agent: &ureq::Agent, title: &str, artist: &str) -> Option<Vec<LyricLine>> {
+fn fetch_netease(
+    agent: &ureq::Agent,
+    title: &str,
+    artist: &str,
+    duration_ms: u64,
+) -> Option<Vec<LyricLine>> {
     if title.trim().is_empty() {
         return None;
     }
@@ -1090,14 +1226,11 @@ fn fetch_netease(agent: &ureq::Agent, title: &str, artist: &str) -> Option<Vec<L
         .get("result")
         .and_then(|v| v.get("songs"))
         .and_then(|v| v.as_array())?;
-    let wanted = normalize(title);
-    let song = songs
-        .iter()
-        .find(|song| {
-            let n = normalize(song.get("name").and_then(|v| v.as_str()).unwrap_or(""));
-            !wanted.is_empty() && (n.contains(&wanted) || wanted.contains(&n))
-        })
-        .or_else(|| songs.first())?;
+    let song = songs.iter().find(|song| {
+        let name = song.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let dur = song.get("duration").and_then(|v| v.as_u64()).unwrap_or(0);
+        accept_candidate(Some(name), (dur > 0).then_some(dur), title, duration_ms)
+    })?;
     let id = song.get("id").and_then(|v| v.as_i64())?;
     let lyric_url =
         format!("https://music.163.com/api/song/lyric?id={id}&lv=-1&kv=-1&tv=-1&yv=-1");
@@ -1432,7 +1565,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v7|{}|{}|{}|{}|{}|{}",
+        "v8|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -1724,6 +1857,24 @@ mod tests {
         assert!(!segs.iter().any(|seg| seg.start_ms == 5_000 && seg.end_ms == 12_000));
         let merged = insert_instrumentals(lines, segs);
         assert_eq!(merged.iter().filter(|line| line.is_instrumental).count(), 3);
+    }
+
+    #[test]
+    fn turkish_feat_and_video_id_normalization() {
+        assert_eq!(normalize("İSTANBUL (feat. X)"), "istanbul");
+        assert_eq!(normalize("I"), "ı");
+        assert_eq!(normalize("Şarkı"), "şarkı");
+        assert_eq!(
+            extract_video_id("https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg"),
+            Some("dQw4w9WgXcQ".to_string())
+        );
+    }
+
+    #[test]
+    fn rejects_wrong_title_or_duration() {
+        assert!(accept_candidate(Some("Doğru Şarkı"), Some(240_000), "Doğru Şarkı", 245_000));
+        assert!(!accept_candidate(Some("Başka Şarkı"), Some(240_000), "Doğru Şarkı", 245_000));
+        assert!(!accept_candidate(Some("Doğru Şarkı"), Some(300_000), "Doğru Şarkı", 245_000));
     }
 
     #[test]
