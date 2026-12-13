@@ -20,6 +20,7 @@ QtObject {
     property double popupOpenedAt: 0         // açılma zamanı (ms)
     property string controlCenterSection: "home" // hedef sayfa: home/wifi/bluetooth/notifications/battery/brightness/audio/power
     property string controlCenterPage: "home"    // o an gösterilen sayfa
+    property bool standalonePage: false          // üst bardan doğrudan açılan bağımsız sayfa
     property int controlCenterHeight: 256        // Kontrol Merkezi kapsül yüksekliği
     property bool controlCenterKeyboard: false   // Wi-Fi şifre alanı gibi yazı gerektiren durumlar
     property int controlCenterRequest: 0         // aynı bölüme tekrar tıklamada sayfa/odak tetikleyicisi

@@ -119,47 +119,31 @@ ShellRoot {
         power: "power"
     })
 
-    function openControlCenter(section, screenName, smartFirst) {
+    function openControlCenter(section, screenName, standalone) {
         var key = section || "home"
         if (key === "audio") key = "volume"
-        var mainGroup = ["wifi", "bluetooth", "battery", "brightness", "volume"].indexOf(key) >= 0
         var target = screenName
         if (!target)
             target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
         if (!target && Quickshell.screens.length > 0)
             target = Quickshell.screens[0].name
 
+        var isStandalone = standalone === true
         var activeHere = AppState.activePopup === "controlcenter"
             && AppState.popupScreen === target
-        var page = key
 
-        if (smartFirst) {
-            if (activeHere) {
-                if (mainGroup) {
-                    if (AppState.controlCenterPage === "home") {
-                        root.closeActivePopup()
-                        return
-                    }
-                    page = "home"
-                } else {
-                    if (AppState.controlCenterPage === key) {
-                        root.closeActivePopup()
-                        return
-                    }
-                    page = key
-                }
-            } else {
-                page = mainGroup ? "home" : key
-            }
-        } else if (activeHere && AppState.controlCenterPage === key) {
+        if (activeHere
+                && AppState.controlCenterPage === key
+                && AppState.standalonePage === isStandalone) {
             root.closeActivePopup()
             return
         }
 
-        AppState.controlCenterSection = page
-        AppState.controlCenterPage = page
+        AppState.controlCenterSection = key
+        AppState.controlCenterPage = key
+        AppState.standalonePage = isStandalone
         AppState.controlCenterRequest++
-        AppState.controlCenterHeight = AppState.controlCenterPageHeight(page)
+        AppState.controlCenterHeight = AppState.controlCenterPageHeight(key)
         if (activeHere)
             return
         root.openPopup("controlcenter", target)
@@ -422,8 +406,9 @@ ShellRoot {
                         onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name, true)
                         onBatteryClicked: root.openControlCenter("battery", modelData.name, true)
                         onBrightnessClicked: root.openControlCenter("brightness", modelData.name, true)
-                        onVolumeClicked: root.openControlCenter("audio", modelData.name, true)
+                        onVolumeClicked: root.openControlCenter("volume", modelData.name, true)
                         onPowerClicked: root.openControlCenter("power", modelData.name, true)
+                        onControlCenterClicked: root.openControlCenter("home", modelData.name, false)
                     }
                 }
             }

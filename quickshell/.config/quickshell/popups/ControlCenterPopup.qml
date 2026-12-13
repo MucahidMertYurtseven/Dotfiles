@@ -283,8 +283,20 @@ Item {
         property bool showValue: true
         property real valueRightMargin: 14
         property real valueWidth: 34
+        property bool holdWhileDragging: false
+        property real localValue: 0
+        property bool dragging: false
         readonly property real innerPad: 14
+        readonly property real displayValue: (holdWhileDragging && (dragging || holdTimer.running))
+            ? localValue : value
         signal moved(real v)
+        signal released(real v)
+
+        Timer {
+            id: holdTimer
+            interval: 400
+            repeat: false
+        }
 
         Rectangle {
             anchors.fill: parent
@@ -298,9 +310,13 @@ Item {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: Math.max(0, Math.min(parent.width, parent.width * Math.max(0, Math.min(1, cs.value))))
+            width: Math.max(0, Math.min(parent.width, parent.width * Math.max(0, Math.min(1, cs.displayValue))))
             radius: height / 2
             color: root.accent
+            Behavior on width {
+                enabled: !dragArea.pressed
+                NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+            }
         }
         ColorizedIcon {
             visible: cs.showIcon
@@ -319,7 +335,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: cs.valueRightMargin
             anchors.verticalCenter: parent.verticalCenter
-            text: "%" + Math.round(cs.value * 100)
+            text: "%" + Math.round(cs.displayValue * 100)
             color: "#E4E4E8"
             font.pixelSize: 10
             font.bold: true
@@ -348,7 +364,7 @@ Item {
                 width: cs.valueWidth
                 horizontalAlignment: Text.AlignRight
                 anchors.verticalCenter: parent.verticalCenter
-                text: "%" + Math.round(cs.value * 100)
+                text: "%" + Math.round(cs.displayValue * 100)
                 color: "#0A0A0C"
                 font.pixelSize: 10
                 font.bold: true
@@ -356,12 +372,33 @@ Item {
             }
         }
         MouseArea {
+            id: dragArea
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onPressed: (mouse) => cs.moved(Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))))
+            onPressed: (mouse) => {
+                var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width)))
+                cs.localValue = v
+                cs.dragging = true
+                cs.moved(v)
+            }
             onPositionChanged: (mouse) => {
-                if (pressed)
-                    cs.moved(Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))))
+                if (pressed) {
+                    var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width)))
+                    cs.localValue = v
+                    cs.moved(v)
+                }
+            }
+            onReleased: (mouse) => {
+                var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width)))
+                cs.localValue = v
+                cs.dragging = false
+                cs.released(v)
+                holdTimer.restart()
+            }
+            onCanceled: {
+                cs.dragging = false
+                cs.released(cs.localValue)
+                holdTimer.restart()
             }
         }
     }
@@ -502,10 +539,12 @@ Item {
         property string title: ""
         property string actionText: ""
         property bool actionEnabled: true
+        property bool showBack: true
         signal back()
         signal action()
         height: 30
         Rectangle {
+            visible: dh.showBack
             width: 24; height: 24; radius: 7
             anchors.verticalCenter: parent.verticalCenter
             color: backMouse.containsMouse ? root.hover : "transparent"
@@ -525,11 +564,11 @@ Item {
             }
         }
         Text {
-            x: 34
+            x: dh.showBack ? 34 : 0
             anchors.verticalCenter: parent.verticalCenter
             width: dh.actionText !== ""
-                ? dh.width - 34 - actionPill.width - 10
-                : dh.width - 34
+                ? dh.width - (dh.showBack ? 34 : 0) - actionPill.width - 10
+                : dh.width - (dh.showBack ? 34 : 0)
             text: dh.title
             color: root.brightColor
             font.pixelSize: 13
@@ -764,8 +803,10 @@ Item {
             x: 10; y: 164
             width: 242; height: 34
             value: BrightnessService.value
+            holdWhileDragging: true
             iconFile: "brightness-high-symbolic.svg"
             onMoved: (v) => BrightnessService.setValue(v)
+            onReleased: BrightnessService.flushValue()
         }
         Rectangle {
             x: 260; y: 164; width: 34; height: 34; radius: 17
@@ -836,6 +877,7 @@ Item {
                 : root.page === "battery" ? "Pil"
                 : root.page === "power" ? "Güç" : "Kontrol Merkezi"
             onBack: root._gotoPage("home")
+            showBack: !AppState.standalonePage
             actionText: root.page === "notifications" ? "Tümünü Temizle" : ""
             actionEnabled: root._notifCount > 0
             onAction: root.clearAll()
@@ -1774,11 +1816,18 @@ Item {
                         showIcon: false
                         showValue: false
                         value: BrightnessService.value
+                        holdWhileDragging: true
                         onMoved: (v) => {
                             if (root.brightSync && BrightnessService.externalAvailable)
                                 BrightnessService.setBoth(v)
                             else
                                 BrightnessService.setValue(v)
+                        }
+                        onReleased: {
+                            if (root.brightSync && BrightnessService.externalAvailable)
+                                BrightnessService.flushBoth()
+                            else
+                                BrightnessService.flushValue()
                         }
                     }
                 }
@@ -1832,9 +1881,14 @@ Item {
                         showValue: false
                         enabled: BrightnessService.externalAvailable
                         value: BrightnessService.externalValue
+                        holdWhileDragging: true
                         onMoved: (v) => {
                             if (root.brightSync) BrightnessService.setBoth(v)
                             else BrightnessService.setExternal(v)
+                        }
+                        onReleased: {
+                            if (root.brightSync) BrightnessService.flushBoth()
+                            else BrightnessService.flushExternal()
                         }
                     }
                 }

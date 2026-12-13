@@ -21,25 +21,66 @@ Item {
 
     readonly property bool hasExternal: externalAvailable
 
+    property real _pendingInternal: -1
+    property real _pendingExternal: -1
+    property bool _internalDirty: false
+    property bool _externalDirty: false
+
     function _clamp(v) { return Math.max(0.01, Math.min(1, v)) }
 
     function setValue(v) {
         var n = _clamp(v)
         value = n
-        core.send("brightness_set", { value: n })
+        _pendingInternal = n
+        _internalDirty = true
+        if (!internalTimer.running)
+            internalTimer.start()
     }
 
     function setExternal(v) {
         var n = _clamp(v)
         externalValue = n
-        core.send("brightness_external_set", { value: n })
+        _pendingExternal = n
+        _externalDirty = true
+        if (!externalTimer.running)
+            externalTimer.start()
     }
 
     function setBoth(v) {
         var n = _clamp(v)
         value = n
         externalValue = n
-        core.send("brightness_set", { value: n, external: externalAvailable, both: true })
+        _pendingInternal = n
+        _pendingExternal = n
+        _internalDirty = true
+        _externalDirty = true
+        if (!internalTimer.running)
+            internalTimer.start()
+        if (!externalTimer.running)
+            externalTimer.start()
+    }
+
+    function flushValue() {
+        internalTimer.stop()
+        if (_pendingInternal >= 0) {
+            core.send("brightness_set", { value: _pendingInternal })
+            _pendingInternal = -1
+            _internalDirty = false
+        }
+    }
+
+    function flushExternal() {
+        externalTimer.stop()
+        if (_pendingExternal >= 0) {
+            core.send("brightness_external_set", { value: _pendingExternal })
+            _pendingExternal = -1
+            _externalDirty = false
+        }
+    }
+
+    function flushBoth() {
+        flushValue()
+        flushExternal()
     }
 
     function step(delta) {
@@ -54,6 +95,36 @@ Item {
 
     function detectExternal() {
         core.send("brightness_external_detect", {})
+    }
+
+    Timer {
+        id: internalTimer
+        interval: 50
+        repeat: true
+        running: false
+        onTriggered: {
+            if (!root._internalDirty) {
+                internalTimer.stop()
+                return
+            }
+            root._internalDirty = false
+            core.send("brightness_set", { value: root._pendingInternal })
+        }
+    }
+
+    Timer {
+        id: externalTimer
+        interval: 150
+        repeat: true
+        running: false
+        onTriggered: {
+            if (!root._externalDirty) {
+                externalTimer.stop()
+                return
+            }
+            root._externalDirty = false
+            core.send("brightness_external_set", { value: root._pendingExternal })
+        }
     }
 
     CoreClient {

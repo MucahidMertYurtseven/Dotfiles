@@ -18,6 +18,7 @@ Item {
     signal batteryClicked()
     signal brightnessClicked()
     signal volumeClicked()
+    signal controlCenterClicked()
     signal powerClicked()
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
@@ -249,6 +250,13 @@ Item {
                 AudioService.setVolume(v)
                 AppState.showOsd("volume", v)
             }
+        }
+
+        CapsuleButton {
+            iconFile: "/usr/share/icons/Adwaita/symbolic/actions/view-grid-symbolic.svg"
+            iconSize: 16
+            iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
+            onClicked: root.controlCenterClicked()
         }
 
         Rectangle {

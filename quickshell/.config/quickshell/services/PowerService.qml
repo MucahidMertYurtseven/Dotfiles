@@ -4,6 +4,7 @@
 // ============================================================
 pragma Singleton
 import QtQuick
+import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.components
 
@@ -12,8 +13,11 @@ Item {
     visible: false
 
     property string mode: "Balanced"
-    property string optimisticMode: ""
-    readonly property string displayMode: optimisticMode !== "" ? optimisticMode : mode
+    property string pendingMode: ""
+    property string _verifyRaw: ""
+    property string _confirmedMode: ""
+    property double _confirmedAt: 0
+    readonly property string displayMode: pendingMode !== "" ? pendingMode : mode
     readonly property var modes: ["Performance", "Balanced", "Power Saver"]
     readonly property var profileOrder: ["Power Saver", "Balanced", "Performance"]
     property int sleepMinutes: 10
@@ -70,10 +74,32 @@ Item {
         return "battery-android-frame-2.svg"
     }
 
+    function _prettyProfile(raw) {
+        if (raw === "power-saver") return "Power Saver"
+        if (raw === "performance") return "Performance"
+        return "Balanced"
+    }
+
+    function _checkMode(raw) {
+        if (pendingMode === "") return
+        var p = _prettyProfile(String(raw || "").trim())
+        if (p === pendingMode) {
+            // qs-core sinyali gecikse bile UI hedefte kalsın; pendingMode
+            // yalnızca gerçek mode sinyali veya 2.5 sn timeout ile temizlenir.
+            mode = p
+            _confirmedMode = p
+            _confirmedAt = Date.now()
+            verifyTimer.stop()
+        } else if (pendingTimer.running) {
+            verifyTimer.restart()
+        }
+    }
+
     function setMode(m) {
         if (!m) return
-        optimisticMode = m
-        optimisticTimer.restart()
+        pendingMode = m
+        pendingTimer.restart()
+        verifyTimer.restart()
         core.send("power_profile_set", { profile: m })
     }
 
@@ -111,10 +137,24 @@ Item {
         onMessage: function(topic, data) {
             if (topic !== "power" || !data) return
             if (data.mode !== undefined) {
-                root.mode = data.mode
-                if (root.optimisticMode !== "" && data.mode === root.optimisticMode) {
-                    root.optimisticMode = ""
-                    optimisticTimer.stop()
+                if (root.pendingMode !== "") {
+                    if (data.mode === root.pendingMode) {
+                        root.mode = data.mode
+                        root._confirmedMode = data.mode
+                        root._confirmedAt = Date.now()
+                        root.pendingMode = ""
+                        pendingTimer.stop()
+                        verifyTimer.stop()
+                    }
+                    // Eski/gecikmeli mod paketlerini yok say.
+                } else if (root._confirmedMode !== ""
+                           && data.mode !== root._confirmedMode
+                           && Date.now() - root._confirmedAt < 1200) {
+                    // Onaydan hemen sonra gelen eski paket: yok say.
+                } else {
+                    root.mode = data.mode
+                    if (data.mode === root._confirmedMode)
+                        root._confirmedMode = ""
                 }
             }
             if (data.batteryHealth !== undefined && data.batteryHealth > 0)
@@ -135,11 +175,41 @@ Item {
         }
     }
 
+    Process {
+        id: modeVerifyProc
+        command: ["powerprofilesctl", "get"]
+        stdout: SplitParser {
+            onRead: function(line) { root._verifyRaw = line.trim() }
+        }
+        onExited: function(code) {
+            if (code === 0)
+                root._checkMode(root._verifyRaw)
+        }
+    }
+
     Timer {
-        id: optimisticTimer
-        interval: 2000
+        id: verifyTimer
+        interval: 300
         repeat: false
-        onTriggered: root.optimisticMode = ""
+        onTriggered: {
+            if (root.pendingMode !== "") {
+                root._verifyRaw = ""
+                modeVerifyProc.running = true
+            }
+        }
+    }
+
+    Timer {
+        id: pendingTimer
+        interval: 2500
+        repeat: false
+        onTriggered: {
+            if (root.pendingMode !== "") {
+                root._confirmedMode = root.mode
+                root._confirmedAt = Date.now()
+                root.pendingMode = ""
+            }
+        }
     }
 
     Timer {
