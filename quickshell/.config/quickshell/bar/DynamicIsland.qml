@@ -73,41 +73,34 @@ Item {
     width: targetWidth
     height: targetHeight
 
-    // Tek morph animasyonu: genişlik / yükseklik / köşe yarıçapı
-    // Duvar kağıdı ve pano yüzleri OutCubic ile açılır/kapanır; overshoot yok.
-    property bool _softMorph: false
-    Timer {
-        id: softMorphTimer
-        interval: 460
-        repeat: false
-        onTriggered: root._softMorph = false
-    }
-
+    // Tek morph animasyonu: tüm yüzler aynı ince Apple yayını kullanır.
     Behavior on width {
         NumberAnimation {
-            duration: root._softMorph ? 400 : (root.activeName === "island-media" ? 220 : 400)
-            easing.type: root._softMorph ? Easing.OutCubic
-                : (root.activeName === "island-media" ? Easing.OutCubic : Easing.OutBack)
-            easing.overshoot: root._softMorph ? 1.0 : 1.15
+            duration: 400
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.92
         }
     }
     Behavior on height {
         NumberAnimation {
-            duration: root._softMorph ? 400 : (root.activeName === "island-media" ? 220 : 400)
-            easing.type: root._softMorph ? Easing.OutCubic
-                : (root.activeName === "island-media" ? Easing.OutCubic : Easing.OutBack)
-            easing.overshoot: root._softMorph ? 1.0 : 1.15
+            duration: 400
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.92
         }
     }
     Behavior on cornerRadius {
         NumberAnimation {
             duration: 400
-            easing.type: root._softMorph ? Easing.OutCubic : Easing.OutBack
-            easing.overshoot: 1.15
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.92
         }
     }
     Behavior on anchorShift {
-        NumberAnimation { duration: 400; easing.type: Easing.OutBack; easing.overshoot: 1.15 }
+        NumberAnimation {
+            duration: 400
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.92
+        }
     }
 
     // Açık içerik 200 ms gecikmeyle belirsin
@@ -493,12 +486,5 @@ Item {
         if (activeName === "island-media") face = 1
         else if (activeName === "calendar") face = 0
         else if (activeName === "island-weather") face = 2
-
-        if (activeName === "wallpaper" || activeName === "clipboard") {
-            softMorphTimer.stop()
-            _softMorph = true
-        } else {
-            softMorphTimer.restart()
-        }
     }
 }
