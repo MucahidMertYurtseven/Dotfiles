@@ -30,7 +30,6 @@ pub struct Apps {
     pub home: PathBuf,
     pub favorites_path: PathBuf,
     pub index: Arc<RwLock<AppIndex>>,
-    pub watched_dirs: Arc<RwLock<Vec<PathBuf>>>,
     icons: Arc<std::sync::RwLock<HashMap<String, String>>>,
     reloading: Arc<std::sync::atomic::AtomicBool>,
 }
@@ -42,7 +41,6 @@ impl Apps {
             favorites_path: home.join(".config/quickshell/app_favorites.json"),
             home,
             index: Arc::new(RwLock::new(AppIndex::default())),
-            watched_dirs: Arc::new(RwLock::new(Vec::new())),
             icons: Arc::new(std::sync::RwLock::new(HashMap::new())),
             reloading: Arc::new(std::sync::atomic::AtomicBool::new(false)),
         }

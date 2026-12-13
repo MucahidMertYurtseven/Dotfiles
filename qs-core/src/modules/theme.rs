@@ -416,6 +416,3 @@ fn boost_source(r: u8, g: u8, b: u8) -> (u8, u8, u8) {
         hsl_to_rgb(h, s, 0.25)
     }
 }
-
-#[allow(dead_code)]
-fn _p(_p: &Path) {}

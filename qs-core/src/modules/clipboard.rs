@@ -1,6 +1,5 @@
 use crate::hub::Hub;
 use serde_json::{json, Value};
-use std::path::Path;
 use std::process::Stdio;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -427,14 +426,4 @@ pub async fn handle(hub: &Hub, cmd: &str, args: &Value) {
         "clipboard_copy" => copy(hub, args).await,
         _ => {}
     }
-}
-
-#[allow(dead_code)]
-fn _cache_path(id: &str) -> String {
-    format!("{CACHE_DIR}/{id}")
-}
-
-#[allow(dead_code)]
-fn _is_dir(p: &str) -> bool {
-    Path::new(p).is_dir()
 }

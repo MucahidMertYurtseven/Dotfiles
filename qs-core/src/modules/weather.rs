@@ -1,5 +1,5 @@
 use crate::hub::Hub;
-use chrono::{Datelike, Duration as CDuration, Timelike, Utc};
+use chrono::{Duration as CDuration, Timelike, Utc};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -539,10 +539,4 @@ pub async fn handle(weather: &Arc<Weather>, cmd: &str, args: &Value) {
         }
         _ => {}
     }
-}
-
-// chrono Datelike/Timelike kullanımı için küçük bir referans.
-#[allow(dead_code)]
-fn _date_parts(now: chrono::DateTime<Utc>) -> (i32, u32, u32) {
-    (now.year(), now.month(), now.day())
 }
