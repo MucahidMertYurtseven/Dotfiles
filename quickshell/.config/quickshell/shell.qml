@@ -19,196 +19,37 @@ import qs.components
 ShellRoot {
     id: root
 
-    // Canlı tema — JSON dosyası değişince güncellenir, reload olmaz
-    Item {
-        id: liveTheme
-
-        property color bgDark:      "#242424"
-        Behavior on bgDark      { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color bgBar:       "#40242424"
-        Behavior on bgBar       { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color bgPopup:     "#2e2e2e"
-        Behavior on bgPopup     { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color bgPopupBlur: "#99242424"
-        Behavior on bgPopupBlur { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color text:        "#c5c5c5"
-        Behavior on text        { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color textBright:  "#f7f7f7"
-        Behavior on textBright  { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color textMuted:   "#808080"
-        Behavior on textMuted   { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color border:      "#66343434"
-        Behavior on border      { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color hover:       "#626262"
-        Behavior on hover       { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color active:      "#b0b0b0"
-        Behavior on active      { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color activeText:  "#272727"
-        Behavior on activeText  { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color accentBright: "#c8d8ff"
-        Behavior on accentBright { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color accentText:   "#dbe6ff"
-        Behavior on accentText   { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color empty:       "#434343"
-        Behavior on empty       { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color warn:        "#f38ba8"
-        Behavior on warn        { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-        property color green:       "#4ade80"
-        Behavior on green       { ColorAnimation { duration: 1200; easing.type: Easing.OutQuart } }
-
-        readonly property color base:     liveTheme.bgDark
-        readonly property color mantle:   liveTheme.bgPopup
-        readonly property color surface1: liveTheme.empty
-        readonly property color surface2: liveTheme.hover
-
-        readonly property int barHeight:    50
-        readonly property int moduleRadius: 8
-        readonly property int moduleHeight: 16
-        readonly property int popupRadius:  12
-        readonly property int popupPad:     12
-        readonly property int popupWidth:   320
-
-        readonly property string fontFamily: "Inter"
-
-        Component.onCompleted: {
-            var comp = Qt.createComponent("./bar/Theme.qml")
-            if (comp.status === Component.Ready) {
-                var t = comp.createObject(null)
-                liveTheme.bgDark      = t.bgDark
-                liveTheme.bgBar       = t.bgBar
-                liveTheme.bgPopup     = t.bgPopup
-                liveTheme.bgPopupBlur = t.bgPopupBlur
-                liveTheme.text        = t.text
-                liveTheme.textBright  = t.textBright
-                liveTheme.textMuted   = t.textMuted
-                liveTheme.border      = t.border
-                liveTheme.hover       = t.hover
-                liveTheme.active      = t.active
-                liveTheme.activeText  = t.activeText
-                liveTheme.accentBright = t.accentBright !== undefined ? t.accentBright : t.active
-                liveTheme.accentText = t.accentText !== undefined
-                    ? t.accentText
-                    : (t.accentBright !== undefined ? t.accentBright : t.active)
-                liveTheme.empty       = t.empty
-                liveTheme.warn        = t.warn
-                liveTheme.green       = t.green
-                t.destroy()
-            }
-            // Başlangıçta her zaman en güncel JSON temasını oku
-            themeFile.reload()
-        }
-
-        property int revision: 0
-    }
-
     // qs-core input modülünden gelen dış tıklama/ESC kapatma olayı
     CoreClient {
         id: coreClient
         onMessage: function(topic, data) {
-            if (topic === "theme" && data) {
-                root.applyThemeObject(data)
-                return
-            }
             if (topic !== "popup" || !data || data.action !== "close") return
             root.closeIfPopup(String(data.type || ""), String(data.screen || ""))
         }
     }
 
-    // Tema JSON dosyasını izle — qs-core theme modülü bu dosyayı yazar
-    // inotifywait ile event-driven izleme: dosya değişince anında (≤10ms) tetiklenir,
-    // polling yok, CPU yükü sıfır.
-    property string _lastThemeJson: ""
-
-    // Tema JSON dosyasını izle — qs-core theme modülü bu dosyayı yazar.
-    // FileView inotify'ı kendi içinde kullanır; ayrı bir süreç/process yok.
-    FileView {
-        id: themeFile
-        path: "/tmp/qs_theme.json"
-        preload: true
-        watchChanges: true
-        onFileChanged: reload()
-        onTextChanged: root.applyThemeJson(text())
-        onLoadFailed: function(error) {
-            // İlk açılışta dosya henüz oluşmamış olabilir; sessizce bekle
-        }
-    }
-
-    function applyThemeJson(raw) {
-        raw = String(raw || "").trim()
-        if (!raw || raw === root._lastThemeJson) return
-        root._lastThemeJson = raw
-        try {
-            root.applyThemeObject(JSON.parse(raw))
-        } catch (e) {
-            console.log("Theme parse error:", String(e))
-        }
-    }
-
-    function applyThemeObject(p) {
-        if (!p) return
-        var changed = 0
-        if (p.bgDark      !== undefined) { liveTheme.bgDark      = p.bgDark;      changed++ }
-        if (p.bgBar       !== undefined) { liveTheme.bgBar       = p.bgBar;       changed++ }
-        if (p.bgPopup     !== undefined) { liveTheme.bgPopup     = p.bgPopup;     changed++ }
-        if (p.bgPopupBlur !== undefined) { liveTheme.bgPopupBlur = p.bgPopupBlur; changed++ }
-        if (p.text        !== undefined) { liveTheme.text        = p.text;        changed++ }
-        if (p.textBright  !== undefined) { liveTheme.textBright  = p.textBright;  changed++ }
-        if (p.textMuted   !== undefined) { liveTheme.textMuted   = p.textMuted;   changed++ }
-        if (p.border      !== undefined) { liveTheme.border      = p.border;      changed++ }
-        if (p.hover       !== undefined) { liveTheme.hover       = p.hover;       changed++ }
-        if (p.active      !== undefined) { liveTheme.active      = p.active;      changed++ }
-        if (p.activeText  !== undefined) { liveTheme.activeText  = p.activeText;  changed++ }
-        if (p.accentBright !== undefined) {
-            liveTheme.accentBright = p.accentBright
-            changed++
-        } else if (p.active !== undefined) {
-            liveTheme.accentBright = p.active
-        }
-        if (p.accentText !== undefined) {
-            liveTheme.accentText = p.accentText
-            changed++
-        } else if (p.accentBright !== undefined) {
-            liveTheme.accentText = p.accentBright
-        }
-        if (p.empty       !== undefined) { liveTheme.empty       = p.empty;       changed++ }
-        if (p.warn        !== undefined) { liveTheme.warn        = p.warn;        changed++ }
-        if (p.green       !== undefined) { liveTheme.green       = p.green;       changed++ }
-        liveTheme.revision++
-        console.log("Theme updated:", changed, "props, rev:", liveTheme.revision)
-    }
-
-    // Hibrit cam tema — büyük yüzeyler sabit #0A0A0C bandında kalır;
-    // active/border/hover vurguları duvar kağıdından canlı gelir.
-    // Böylece vurgu değişirken beyaz metin kontrastı korunur.
+    // Opak monokrom tema — duvar kağıdı renkleri arayüze yansımaz.
+    // theme_generate yalnızca Hyprland kenarlıkları ve SS aracı için çalışır.
     Item {
         id: glassTheme
         visible: false
 
-        function _mix(c, amount) {
-            var base = 0.07
-            return Qt.rgba(base + (c.r - base) * amount,
-                           base + (c.g - base) * amount,
-                           base + (c.b - base) * amount, 1.0)
-        }
-
         readonly property color bgDark: "#0A0A0C"
-        readonly property color bgBar: "#D90A0A0C"
-        readonly property color bgPopup: "#121216"
-        readonly property color bgPopupBlur: "#E60A0A0C"
-        readonly property color text: "#E8E8EC"
-        readonly property color textBright: "#FFFFFF"
-        readonly property color textMuted: "#9A9AA4"
-        readonly property color border: Qt.rgba(liveTheme.active.r,
-                                                liveTheme.active.g,
-                                                liveTheme.active.b, 0.30)
-        readonly property color hover: _mix(liveTheme.active, 0.22)
-        readonly property color active: liveTheme.active
-        readonly property color activeText: "#08080A"
-        readonly property color accentBright: liveTheme.accentBright
-        readonly property color accentText: liveTheme.accentText
-        readonly property color empty: _mix(liveTheme.active, 0.12)
-        readonly property color warn: liveTheme.warn
-        readonly property color green: liveTheme.green
+        readonly property color bgBar: "#0A0A0C"
+        readonly property color bgPopup: "#0A0A0C"
+        readonly property color bgPopupBlur: "#0A0A0C"
+        readonly property color text: "#D4D4DA"
+        readonly property color textBright: "#F0F0F4"
+        readonly property color textMuted: "#8E8E96"
+        readonly property color border: "#26262B"
+        readonly property color hover: "#1A1A1F"
+        readonly property color active: "#E4E4E8"
+        readonly property color activeText: "#0A0A0C"
+        readonly property color accentBright: "#E4E4E8"
+        readonly property color accentText: "#DCDCE2"
+        readonly property color empty: "#141418"
+        readonly property color warn: "#E4E4E8"
+        readonly property color green: "#E4E4E8"
         readonly property color base: bgDark
         readonly property color mantle: bgPopup
         readonly property color surface1: empty
@@ -219,7 +60,7 @@ ShellRoot {
         readonly property int popupRadius: 20
         readonly property int popupPad: 14
         readonly property int popupWidth: 320
-        readonly property string fontFamily: liveTheme.fontFamily
+        readonly property string fontFamily: "Inter"
     }
 
     // Aktif popup'ı kapat (AppState üzerinden)
@@ -1018,7 +859,7 @@ ShellRoot {
                     id: osdBg
                     anchors.fill: parent
                     radius: 12
-                    color: liveTheme ? liveTheme.bgPopupBlur : "#202020"
+                    color: glassTheme.bgPopup
                 }
 
                 // OSD içerik: ikon + yüzde
@@ -1048,7 +889,7 @@ ShellRoot {
                             return ""
                         }
                         iconSize: 22
-                        iconColor: liveTheme.text
+                        iconColor: glassTheme.text
                     }
 
                     Text {
@@ -1060,10 +901,10 @@ ShellRoot {
                             }
                             return ""
                         }
-                        color: liveTheme.text
+                        color: glassTheme.text
                         font.pixelSize: 18
                         font.bold: true
-                        font.family: liveTheme.fontFamily
+                        font.family: glassTheme.fontFamily
                     }
                 }
 

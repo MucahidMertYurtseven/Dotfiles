@@ -21,9 +21,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgBar : "#7f102935"
+        color: theme ? theme.bgBar : "#0A0A0C"
         radius: 14
-        border.color: theme ? theme.border : "#66376075"
+        border.color: theme ? theme.border : "#26262B"
         border.width: 1
         Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
@@ -44,8 +44,8 @@ Item {
                         : root._icon + "network-wireless-signal-none-symbolic.svg"
                     iconSize: 16
                     iconColor: NetworkService.wifiEnabled
-                        ? (NetworkService.connectedWifi ? (theme ? theme.green : "#78c293") : (theme ? theme.text : "#c2c5c6"))
-                        : (theme ? theme.textMuted : "#7fa8bc")
+                        ? (NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#c2c5c6"))
+                        : (theme ? theme.textMuted : "#8E8E96")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -55,7 +55,7 @@ Item {
 
             // Ayraç
             Item { width: 8; height: 32
-                Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: theme ? theme.border : "#66376075"; opacity: 0.5 }
+                Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: theme ? theme.border : "#26262B"; opacity: 0.5 }
             }
 
             // Bluetooth ikonu
@@ -70,8 +70,8 @@ Item {
                         : root._icon + "network-bluetooth-inactive-symbolic.svg"
                     iconSize: 18
                     iconColor: NetworkService.btEnabled
-                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.accentBright : "#a6ddd3"))
-                        : (theme ? theme.textMuted : "#7fa8bc")
+                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))
+                        : (theme ? theme.textMuted : "#8E8E96")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

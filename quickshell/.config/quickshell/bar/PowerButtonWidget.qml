@@ -19,9 +19,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgBar : "#7f102935"
+        color: theme ? theme.bgBar : "#0A0A0C"
         radius: 14
-        border.color: theme ? theme.border : "#66376075"
+        border.color: theme ? theme.border : "#26262B"
         border.width: 1
         Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
@@ -35,7 +35,7 @@ Item {
                 anchors.centerIn: parent
                 source: root._icon + "system-shutdown-symbolic.svg"
                 iconSize: 14
-                iconColor: theme ? theme.accentBright : "#a6cadd"
+                iconColor: theme ? theme.accentBright : "#E4E4E8"
             }
 
             MouseArea {

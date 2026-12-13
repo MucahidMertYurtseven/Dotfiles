@@ -179,7 +179,7 @@ Item {
         Layout.fillWidth: true
         implicitHeight: 38
         radius: 7
-        color: actionMouse.containsMouse ? "#18FFFFFF" : "transparent"
+        color: actionMouse.containsMouse ? theme ? theme.hover : "#1A1A1F" : "transparent"
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 8; anchors.rightMargin: 8
@@ -223,8 +223,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: theme ? theme.popupRadius : 12
-        color: "#E614171b"
-        border.color: theme ? theme.border : "#4dffffff"
+        color: theme ? theme.bgPopup : "#0A0A0C"
+        border.color: theme ? theme.border : theme ? theme.border : "#26262B"
         border.width: 1
     }
 
@@ -244,8 +244,8 @@ Item {
                 height: 24
                 radius: 7
                 color: root.tab === modelData.key
-                    ? "#24FFFFFF"
-                    : (tabMouse.containsMouse ? "#12FFFFFF" : "transparent")
+                    ? theme ? theme.empty : "#141418"
+                    : (tabMouse.containsMouse ? theme ? theme.hover : "#1A1A1F" : "transparent")
                 Behavior on color { ColorAnimation { duration: 160 } }
                 Text {
                     id: tabLabel
@@ -302,7 +302,7 @@ Item {
                             : root._icon + "network-wireless-signal-none-symbolic.svg"
                         iconSize: 18
                         iconColor: NetworkService.wifiEnabled
-                            ? (NetworkService.connectedWifi ? (theme ? theme.green : "#78c293") : (theme ? theme.text : "#c2c6c8"))
+                            ? (NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#c2c6c8"))
                             : (theme ? theme.textMuted : "#8d959c")
                     }
                     ColumnLayout {
@@ -332,7 +332,7 @@ Item {
                     }
                 }
 
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#22FFFFFF" }
+                Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#26262B" }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -340,12 +340,12 @@ Item {
                     Rectangle {
                         implicitWidth: scanText.implicitWidth + 10
                         implicitHeight: 20; radius: 5
-                        color: NetworkService.wifiScanning ? (theme ? theme.active : "#b0b0b0") : "#18FFFFFF"
+                        color: NetworkService.wifiScanning ? (theme ? theme.active : "#b0b0b0") : theme ? theme.hover : "#1A1A1F"
                         Text {
                             id: scanText
                             anchors.centerIn: parent
                             text: NetworkService.wifiScanning ? "Durdur" : "Tara"
-                            color: NetworkService.wifiScanning ? "#111111" : (theme ? theme.text : "#c2c6c8")
+                            color: NetworkService.wifiScanning ? "#0A0A0C" : (theme ? theme.text : "#c2c6c8")
                             font.pixelSize: 8
                             font.family: theme ? theme.fontFamily : "Inter"
                         }
@@ -365,7 +365,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: 38
                         radius: 6
-                        color: wifiRowMouse.containsMouse ? "#18FFFFFF" : "transparent"
+                        color: wifiRowMouse.containsMouse ? theme ? theme.hover : "#1A1A1F" : "transparent"
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 7; anchors.rightMargin: 7
@@ -373,7 +373,7 @@ Item {
                             ColorizedIcon {
                                 source: NetworkService.wifiSignalIcon(modelData.signalStrength, modelData.connected)
                                 iconSize: 15
-                                iconColor: modelData.connected ? (theme ? theme.green : "#78c293")
+                                iconColor: modelData.connected ? (theme ? theme.green : "#E4E4E8")
                                     : (theme ? theme.text : "#c2c6c8")
                             }
                             Text {
@@ -387,7 +387,7 @@ Item {
                             Text {
                                 text: modelData.connected ? "bağlı"
                                     : NetworkService.wifiIsSecured(modelData) ? "kilitli" : ""
-                                color: modelData.connected ? (theme ? theme.green : "#78c293")
+                                color: modelData.connected ? (theme ? theme.green : "#E4E4E8")
                                     : (theme ? theme.textMuted : "#8d959c")
                                 font.pixelSize: 8
                                 font.family: theme ? theme.fontFamily : "Inter"
@@ -424,8 +424,8 @@ Item {
                         placeholderTextColor: "#8d959c"
                         font.pixelSize: 10
                         background: Rectangle {
-                            radius: 6; color: "#22FFFFFF"
-                            border.color: "#33FFFFFF"; border.width: 1
+                            radius: 6; color: theme ? theme.border : "#26262B"
+                            border.color: theme ? theme.border : "#26262B"; border.width: 1
                         }
                         onAccepted: root._submitWifi()
                     }
@@ -434,7 +434,7 @@ Item {
                         color: theme ? theme.active : "#b0b0b0"
                         Text {
                             anchors.centerIn: parent; text: "Bağlan"
-                            color: "#111111"; font.pixelSize: 8; font.bold: true
+                            color: "#0A0A0C"; font.pixelSize: 8; font.bold: true
                             font.family: theme ? theme.fontFamily : "Inter"
                         }
                         MouseArea {
@@ -447,7 +447,7 @@ Item {
                 Text {
                     visible: root.wifiError !== ""
                     text: root.wifiError
-                    color: theme ? theme.warn : "#f38ba8"
+                    color: theme ? theme.warn : "#E4E4E8"
                     font.pixelSize: 8
                     wrapMode: Text.Wrap
                     font.family: theme ? theme.fontFamily : "Inter"
@@ -478,7 +478,7 @@ Item {
                             : root._icon + "network-bluetooth-inactive-symbolic.svg"
                         iconSize: 17
                         iconColor: NetworkService.btEnabled
-                            ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.active : "#a6cadd"))
+                            ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.active : "#E4E4E8"))
                             : (theme ? theme.textMuted : "#8d959c")
                     }
                     ColumnLayout {
@@ -506,19 +506,19 @@ Item {
                         }
                     }
                 }
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#22FFFFFF" }
+                Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#26262B" }
                 RowLayout {
                     Layout.fillWidth: true
                     Label { text: "CİHAZLAR" }
                     Rectangle {
                         implicitWidth: btScanText.implicitWidth + 10
                         implicitHeight: 20; radius: 5
-                        color: NetworkService.btDiscovering ? (theme ? theme.active : "#b0b0b0") : "#18FFFFFF"
+                        color: NetworkService.btDiscovering ? (theme ? theme.active : "#b0b0b0") : theme ? theme.hover : "#1A1A1F"
                         Text {
                             id: btScanText
                             anchors.centerIn: parent
                             text: NetworkService.btDiscovering ? "Durdur" : "Tara"
-                            color: NetworkService.btDiscovering ? "#111111" : (theme ? theme.text : "#c2c6c8")
+                            color: NetworkService.btDiscovering ? "#0A0A0C" : (theme ? theme.text : "#c2c6c8")
                             font.pixelSize: 8
                             font.family: theme ? theme.fontFamily : "Inter"
                         }
@@ -537,7 +537,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: 38
                         radius: 6
-                        color: btRowMouse.containsMouse || modelData.connected ? "#18FFFFFF" : "transparent"
+                        color: btRowMouse.containsMouse || modelData.connected ? theme ? theme.hover : "#1A1A1F" : "transparent"
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 7; anchors.rightMargin: 7
@@ -545,7 +545,7 @@ Item {
                             ColorizedIcon {
                                 source: NetworkService.btIconSource(modelData)
                                 iconSize: 15
-                                iconColor: modelData.connected ? (theme ? theme.green : "#78c293")
+                                iconColor: modelData.connected ? (theme ? theme.green : "#E4E4E8")
                                     : (theme ? theme.text : "#c2c6c8")
                             }
                             Text {
@@ -565,7 +565,7 @@ Item {
                             }
                             Text {
                                 text: modelData.connected ? "bağlı" : "bağlan"
-                                color: modelData.connected ? (theme ? theme.green : "#78c293")
+                                color: modelData.connected ? (theme ? theme.green : "#E4E4E8")
                                     : (theme ? theme.textMuted : "#8d959c")
                                 font.pixelSize: 8
                                 font.family: theme ? theme.fontFamily : "Inter"
@@ -618,7 +618,7 @@ Item {
                                 : AudioService.volume >= 0.5 ? root._icon + "audio-volume-high-symbolic.svg"
                                 : root._icon + "audio-volume-medium-symbolic.svg")
                         iconSize: 22
-                        iconColor: AudioService.muted ? (theme ? theme.warn : "#f38ba8") : (theme ? theme.text : "#c2c6c8")
+                        iconColor: AudioService.muted ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.text : "#c2c6c8")
                     }
                     Text {
                         Layout.fillWidth: true
@@ -629,7 +629,7 @@ Item {
                     }
                     Rectangle {
                         width: 44; height: 26; radius: 7
-                        color: AudioService.muted ? (theme ? theme.hover : "#626262") : "#18FFFFFF"
+                        color: AudioService.muted ? (theme ? theme.hover : "#626262") : theme ? theme.hover : "#1A1A1F"
                         ColorizedIcon {
                             anchors.centerIn: parent
                             source: AudioService.muted ? root._icon + "audio-volume-muted-symbolic.svg"
@@ -650,7 +650,7 @@ Item {
                     muted: AudioService.muted
                     onMoved: function(v) { AudioService.setVolume(v) }
                 }
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#22FFFFFF" }
+                Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#26262B" }
                 Label { text: "ÇIKIŞ CİHAZLARI" }
                 Flow {
                     Layout.fillWidth: true
@@ -732,7 +732,7 @@ Item {
                     ColorizedIcon {
                         source: root._icon + "computer-symbolic.svg"; iconSize: 16
                         iconColor: BrightnessService.externalAvailable
-                            ? (theme ? theme.active : "#a6cadd") : (theme ? theme.textMuted : "#8d959c")
+                            ? (theme ? theme.active : "#E4E4E8") : (theme ? theme.textMuted : "#8d959c")
                     }
                     Text {
                         Layout.fillWidth: true
@@ -766,7 +766,7 @@ Item {
                     visible: !BrightnessService.externalAvailable
                     text: BrightnessService.externalToolAvailable
                         ? "Harici monitör algılanamadı" : "Harici monitör için ddcutil gerekli"
-                    color: theme ? theme.warn : "#f38ba8"
+                    color: theme ? theme.warn : "#E4E4E8"
                     font.pixelSize: 8; wrapMode: Text.Wrap
                     font.family: theme ? theme.fontFamily : "Inter"
                 }
@@ -788,7 +788,7 @@ Item {
                     Layout.fillWidth: true; spacing: 8
                     ColorizedIcon {
                         source: root._icon + "battery-android-frame-6.svg"; iconSize: 22
-                        iconColor: theme ? theme.active : "#a6cadd"
+                        iconColor: theme ? theme.active : "#E4E4E8"
                     }
                     Text {
                         Layout.fillWidth: true
@@ -820,7 +820,7 @@ Item {
                         onToggled: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
                     }
                 }
-                Rectangle { Layout.fillWidth: true; height: 1; color: "#22FFFFFF" }
+                Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#26262B" }
                 Label { text: "GÜÇ MODU" }
                 RowLayout {
                     Layout.fillWidth: true; spacing: 3
@@ -828,13 +828,13 @@ Item {
                         model: PowerService.modes
                         delegate: Rectangle {
                             Layout.fillWidth: true; height: 26; radius: 6
-                            color: PowerService.mode === modelData ? "#E8FFFFFF" : "#16FFFFFF"
+                            color: PowerService.mode === modelData ? "#E4E4E8" : "#141418"
                             Text {
                                 anchors.centerIn: parent
                                 text: modelData === "Power Saver" ? "Tasarruf"
                                     : modelData === "Performance" ? "Performans"
                                     : modelData === "Balanced" ? "Dengeli" : modelData
-                                color: PowerService.mode === modelData ? "#111111" : (theme ? theme.text : "#c2c6c8")
+                                color: PowerService.mode === modelData ? "#0A0A0C" : (theme ? theme.text : "#c2c6c8")
                                 font.pixelSize: 8; font.bold: true
                                 font.family: theme ? theme.fontFamily : "Inter"
                             }
@@ -852,11 +852,11 @@ Item {
                         model: PowerService.sleepOptions
                         delegate: Rectangle {
                             Layout.fillWidth: true; height: 23; radius: 5
-                            color: PowerService.sleepMinutes === modelData ? "#E8FFFFFF" : "#16FFFFFF"
+                            color: PowerService.sleepMinutes === modelData ? "#E4E4E8" : "#141418"
                             Text {
                                 anchors.centerIn: parent
                                 text: modelData === 0 ? "Kapalı" : modelData + " dk"
-                                color: PowerService.sleepMinutes === modelData ? "#111111" : (theme ? theme.text : "#c2c6c8")
+                                color: PowerService.sleepMinutes === modelData ? "#0A0A0C" : (theme ? theme.text : "#c2c6c8")
                                 font.pixelSize: 7
                                 font.family: theme ? theme.fontFamily : "Inter"
                             }
@@ -906,7 +906,7 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: 44
                         radius: 6
-                        color: "#12FFFFFF"
+                        color: theme ? theme.hover : "#1A1A1F"
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 7; anchors.rightMargin: 5

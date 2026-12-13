@@ -34,9 +34,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2143630"
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#6637756a"; border.width: 1
+        border.color: theme ? theme.border : "#26262B"; border.width: 1
         clip: true
     }
 
@@ -57,8 +57,8 @@ Item {
                     : root._icon + "network-bluetooth-inactive-symbolic.svg"
                 iconSize: 17
                 iconColor: NetworkService.btEnabled
-                    ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#78c293") : (theme ? theme.active : "#a6ddd3"))
-                    : (theme ? theme.textMuted : "#7fbcb1")
+                    ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.active : "#E4E4E8"))
+                    : (theme ? theme.textMuted : "#8E8E96")
             }
 
             ColumnLayout {
@@ -72,7 +72,7 @@ Item {
                     }
                     color: NetworkService.btEnabled
                         ? (theme ? theme.textBright : "#f7f7f7")
-                        : (theme ? theme.textMuted : "#7fbcb1")
+                        : (theme ? theme.textMuted : "#8E8E96")
                     font.pixelSize: 13
                     font.bold: true
                     font.family: theme ? theme.fontFamily : "Inter"
@@ -85,7 +85,7 @@ Item {
                         var d = NetworkService.btConnectedDevice
                         return d ? (NetworkService.btDisplayName(d) + " bağlı") : ""
                     }
-                    color: theme ? theme.textMuted : "#7fbcb1"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 9
                     font.family: theme ? theme.fontFamily : "Inter"
                     elide: Text.ElideRight
@@ -97,8 +97,8 @@ Item {
             Rectangle {
                 width: 44; height: 24; radius: 12
                 color: NetworkService.btEnabled
-                    ? (theme ? theme.active : "#a6ddd3")
-                    : (theme ? theme.empty : "#33796d")
+                    ? (theme ? theme.active : "#E4E4E8")
+                    : (theme ? theme.empty : "#141418")
                 Rectangle {
                     x: NetworkService.btEnabled ? parent.width - width - 2 : 2; y: 2
                     width: 20; height: 20; radius: 10
@@ -119,7 +119,7 @@ Item {
         // Ayraç
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#6637756a"
+            color: theme ? theme.border : "#26262B"
             opacity: 0.6
         }
 
@@ -130,7 +130,7 @@ Item {
 
             Text {
                 text: NetworkService.btEnabled ? "Cihazlar" : "Bluetooth kapalı"
-                color: theme ? theme.textMuted : "#7fbcb1"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
@@ -141,7 +141,7 @@ Item {
                 implicitWidth: btScanText.implicitWidth + 12
                 implicitHeight: 20
                 radius: 5
-                color: NetworkService.btDiscovering ? (theme ? theme.active : "#a6ddd3") : (theme ? theme.hover : "#53b6a4")
+                color: NetworkService.btDiscovering ? (theme ? theme.active : "#E4E4E8") : (theme ? theme.hover : "#1A1A1F")
                 Text {
                     id: btScanText
                     anchors.centerIn: parent
@@ -196,7 +196,7 @@ Item {
                             implicitHeight: 44
                             radius: 6
                             color: (btDelegate.dev && btDelegate.dev.connected) || btHover.containsMouse
-                                ? (theme ? theme.hover : "#53b6a4")
+                                ? (theme ? theme.hover : "#1A1A1F")
                                 : "transparent"
 
                             MouseArea {
@@ -216,8 +216,8 @@ Item {
                                     source: NetworkService.btIconSource(btDelegate.dev)
                                     iconSize: 16
                                     iconColor: btDelegate.dev.connected
-                                        ? (theme ? theme.green : "#78c293")
-                                        : (btDelegate.dev.paired ? (theme ? theme.text : "#c2c6c5") : (theme ? theme.textMuted : "#7fbcb1"))
+                                        ? (theme ? theme.green : "#E4E4E8")
+                                        : (btDelegate.dev.paired ? (theme ? theme.text : "#c2c6c5") : (theme ? theme.textMuted : "#8E8E96"))
                                 }
 
                                 ColumnLayout {
@@ -248,22 +248,22 @@ Item {
                                                 return "Eşleştir"
                                             }
                                             color: (!btDelegate.dev.paired && !btDelegate.dev.connected)
-                                                ? (theme ? theme.active : "#a6ddd3")
-                                                : (theme ? theme.textMuted : "#7fbcb1")
+                                                ? (theme ? theme.active : "#E4E4E8")
+                                                : (theme ? theme.textMuted : "#8E8E96")
                                             font.pixelSize: 9
                                             font.family: theme ? theme.fontFamily : "Inter"
                                         }
                                         Text {
                                             visible: btDelegate._battery >= 0
                                             text: "· %" + btDelegate._battery
-                                            color: btDelegate._battery <= 20 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.textMuted : "#7fbcb1")
+                                            color: btDelegate._battery <= 20 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.textMuted : "#8E8E96")
                                             font.pixelSize: 9
                                             font.family: theme ? theme.fontFamily : "Inter"
                                         }
                                         Text {
                                             visible: btDelegate.dev.paired && !btDelegate.dev.connected
                                             text: "· Unut"
-                                            color: theme ? theme.textMuted : "#7fbcb1"
+                                            color: theme ? theme.textMuted : "#8E8E96"
                                             font.pixelSize: 9
                                             font.family: theme ? theme.fontFamily : "Inter"
                                             MouseArea {
@@ -278,7 +278,7 @@ Item {
                                 Text {
                                     visible: btDelegate.dev.connected
                                     text: "●"
-                                    color: theme ? theme.green : "#78c293"
+                                    color: theme ? theme.green : "#E4E4E8"
                                     font.pixelSize: 10
                                 }
                             }
@@ -291,7 +291,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     visible: NetworkService.btEnabled && NetworkService.btDevicesSorted.length === 0
                     text: NetworkService.btDiscovering ? "Cihazlar taranıyor…" : "Cihaz bulunamadı — Tara'ya bas"
-                    color: theme ? theme.textMuted : "#7fbcb1"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 11
                     font.family: theme ? theme.fontFamily : "Inter"
                     topPadding: 8
@@ -304,7 +304,7 @@ Item {
             Layout.fillWidth: true
             visible: NetworkService.btPairState === "failed" && NetworkService.btPairError.length > 0
             text: NetworkService.btPairError
-            color: theme ? theme.warn : "#d09caa"
+            color: theme ? theme.warn : "#E4E4E8"
             font.pixelSize: 10
             font.family: theme ? theme.fontFamily : "Inter"
             wrapMode: Text.WordWrap

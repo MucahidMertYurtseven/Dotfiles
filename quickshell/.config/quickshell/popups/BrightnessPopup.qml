@@ -21,9 +21,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2102935"
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#66376075"; border.width: 1
+        border.color: theme ? theme.border : "#26262B"; border.width: 1
     }
 
     ColumnLayout {
@@ -43,8 +43,8 @@ Item {
             Rectangle {
                 width: 34; height: 20; radius: 10
                 color: root.syncBoth
-                    ? (theme ? theme.active : "#a6cadd")
-                    : (theme ? theme.empty : "#336279")
+                    ? (theme ? theme.active : "#E4E4E8")
+                    : (theme ? theme.empty : "#141418")
                 Rectangle {
                     x: root.syncBoth ? parent.width - width - 2 : 2; y: 2
                     width: 16; height: 16; radius: 8
@@ -59,13 +59,13 @@ Item {
             }
             Text {
                 text: "Birlikte"
-                color: theme ? theme.textMuted : "#7fa8bc"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 8
                 font.family: theme ? theme.fontFamily : "Inter"
             }
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#66376075"; opacity: 0.55 }
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#26262B"; opacity: 0.55 }
 
         // Laptop
         RowLayout {
@@ -80,7 +80,7 @@ Item {
                         : "brightness-empty-symbolic.svg")
                 }
                 iconSize: 18
-                iconColor: theme ? theme.active : "#a6ddd3"
+                iconColor: theme ? theme.active : "#E4E4E8"
             }
             Text {
                 Layout.fillWidth: true
@@ -111,7 +111,7 @@ Item {
             }
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#66376075"; opacity: 0.55 }
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#26262B"; opacity: 0.55 }
 
         // Harici monitör
         RowLayout {
@@ -121,15 +121,15 @@ Item {
                 source: root._icon + "computer-symbolic.svg"
                 iconSize: 18
                 iconColor: BrightnessService.externalAvailable
-                    ? (theme ? theme.active : "#a6ddd3")
-                    : (theme ? theme.textMuted : "#7fa8bc")
+                    ? (theme ? theme.active : "#E4E4E8")
+                    : (theme ? theme.textMuted : "#8E8E96")
             }
             Text {
                 Layout.fillWidth: true
                 text: BrightnessService.externalName
                 color: BrightnessService.externalAvailable
                     ? (theme ? theme.text : "#c2c5c6")
-                    : (theme ? theme.textMuted : "#7fa8bc")
+                    : (theme ? theme.textMuted : "#8E8E96")
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
@@ -140,7 +140,7 @@ Item {
                     : "yok"
                 color: BrightnessService.externalAvailable
                     ? (theme ? theme.text : "#c2c5c6")
-                    : (theme ? theme.textMuted : "#7fa8bc")
+                    : (theme ? theme.textMuted : "#8E8E96")
                 font.pixelSize: 11
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "Inter"
@@ -167,7 +167,7 @@ Item {
             text: BrightnessService.externalToolAvailable
                 ? "Harici monitör algılanamadı"
                 : "Harici monitör için ddcutil gerekli"
-            color: theme ? theme.warn : "#d09caa"
+            color: theme ? theme.warn : "#E4E4E8"
             font.pixelSize: 9
             font.family: theme ? theme.fontFamily : "Inter"
             wrapMode: Text.Wrap

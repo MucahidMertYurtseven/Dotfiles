@@ -21,9 +21,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2102935"
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#66376075"; border.width: 1
+        border.color: theme ? theme.border : "#26262B"; border.width: 1
     }
 
     ColumnLayout {
@@ -43,7 +43,7 @@ Item {
             }
             Text {
                 text: AudioService.ready ? "PipeWire" : "Bağlanıyor…"
-                color: theme ? theme.textMuted : "#7fa8bc"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 9
                 font.family: theme ? theme.fontFamily : "Inter"
             }
@@ -52,7 +52,7 @@ Item {
         // Çıkış
         Text {
             text: "ÇIKIŞ"
-            color: theme ? theme.textMuted : "#7fa8bc"
+            color: theme ? theme.textMuted : "#8E8E96"
             font.pixelSize: 9
             font.family: theme ? theme.fontFamily : "Inter"
         }
@@ -84,7 +84,7 @@ Item {
                 }
                 iconSize: 20
                 iconColor: AudioService.muted
-                    ? (theme ? theme.warn : "#d09caa")
+                    ? (theme ? theme.warn : "#E4E4E8")
                     : (theme ? theme.text : "#c2c5c6")
             }
 
@@ -100,9 +100,9 @@ Item {
             Rectangle {
                 width: 38; height: 26; radius: 6
                 color: AudioService.muted
-                    ? (theme ? theme.hover : "#5394b6")
-                    : (theme ? theme.empty : "#336279")
-                border.color: theme ? theme.border : "#66376075"
+                    ? (theme ? theme.hover : "#1A1A1F")
+                    : (theme ? theme.empty : "#141418")
+                border.color: theme ? theme.border : "#26262B"
                 border.width: 1
                 ColorizedIcon {
                     anchors.centerIn: parent
@@ -111,7 +111,7 @@ Item {
                         : root._icon + "audio-volume-high-symbolic.svg"
                     iconSize: 14
                     iconColor: AudioService.muted
-                        ? (theme ? theme.warn : "#d09caa")
+                        ? (theme ? theme.warn : "#E4E4E8")
                         : (theme ? theme.text : "#c2c5c6")
                 }
                 MouseArea {
@@ -130,12 +130,12 @@ Item {
             onMoved: function(v) { AudioService.setVolume(v) }
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#66376075"; opacity: 0.55 }
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#26262B"; opacity: 0.55 }
 
         // Giriş / mikrofon
         Text {
             text: "GİRİŞ"
-            color: theme ? theme.textMuted : "#7fa8bc"
+            color: theme ? theme.textMuted : "#8E8E96"
             font.pixelSize: 9
             font.family: theme ? theme.fontFamily : "Inter"
         }
@@ -164,7 +164,7 @@ Item {
                     : root._icon + "microphone-sensitivity-high-symbolic.svg"
                 iconSize: 18
                 iconColor: AudioService.micMuted
-                    ? (theme ? theme.warn : "#d09caa")
+                    ? (theme ? theme.warn : "#E4E4E8")
                     : (theme ? theme.text : "#c2c5c6")
             }
 
@@ -179,9 +179,9 @@ Item {
             Rectangle {
                 width: 38; height: 26; radius: 6
                 color: AudioService.micMuted
-                    ? (theme ? theme.hover : "#5394b6")
-                    : (theme ? theme.empty : "#336279")
-                border.color: theme ? theme.border : "#66376075"
+                    ? (theme ? theme.hover : "#1A1A1F")
+                    : (theme ? theme.empty : "#141418")
+                border.color: theme ? theme.border : "#26262B"
                 border.width: 1
                 ColorizedIcon {
                     anchors.centerIn: parent
@@ -190,7 +190,7 @@ Item {
                         : root._icon + "microphone-sensitivity-high-symbolic.svg"
                     iconSize: 14
                     iconColor: AudioService.micMuted
-                        ? (theme ? theme.warn : "#d09caa")
+                        ? (theme ? theme.warn : "#E4E4E8")
                         : (theme ? theme.text : "#c2c5c6")
                 }
                 MouseArea {
@@ -209,21 +209,21 @@ Item {
             onMoved: function(v) { AudioService.setMicVolume(v) }
         }
 
-        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#66376075"; opacity: 0.55 }
+        Rectangle { Layout.fillWidth: true; height: 1; color: theme ? theme.border : "#26262B"; opacity: 0.55 }
 
         // Uygulama miksırı
         RowLayout {
             Layout.fillWidth: true
             Text {
                 text: "UYGULAMALAR"
-                color: theme ? theme.textMuted : "#7fa8bc"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 9
                 font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
             }
             Text {
                 text: AudioService.appStreams.length > 0 ? AudioService.appStreams.length + " aktif" : ""
-                color: theme ? theme.textMuted : "#7fa8bc"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 9
                 font.family: theme ? theme.fontFamily : "Inter"
             }
@@ -265,15 +265,15 @@ Item {
                                 text: appRow.node && appRow.node.audio
                                     ? (appRow.node.audio.muted ? "Sessiz" : Math.round(appRow.node.audio.volume * 100) + "%")
                                     : ""
-                                color: root.theme ? root.theme.textMuted : "#7fa8bc"
+                                color: root.theme ? root.theme.textMuted : "#8E8E96"
                                 font.pixelSize: 9
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                             }
                             Rectangle {
                                 width: 26; height: 22; radius: 5
                                 color: appRow.node && appRow.node.audio && appRow.node.audio.muted
-                                    ? (root.theme ? root.theme.hover : "#5394b6")
-                                    : (root.theme ? root.theme.empty : "#336279")
+                                    ? (root.theme ? root.theme.hover : "#1A1A1F")
+                                    : (root.theme ? root.theme.empty : "#141418")
                                 ColorizedIcon {
                                     anchors.centerIn: parent
                                     source: appRow.node && appRow.node.audio && appRow.node.audio.muted
@@ -281,7 +281,7 @@ Item {
                                         : root._icon + "audio-volume-high-symbolic.svg"
                                     iconSize: 12
                                     iconColor: appRow.node && appRow.node.audio && appRow.node.audio.muted
-                                        ? (root.theme ? root.theme.warn : "#d09caa")
+                                        ? (root.theme ? root.theme.warn : "#E4E4E8")
                                         : (root.theme ? root.theme.text : "#c2c5c6")
                                 }
                                 MouseArea {
@@ -306,7 +306,7 @@ Item {
                     width: parent.width
                     visible: AudioService.appStreams.length === 0
                     text: "Aktif uygulama sesi yok"
-                    color: root.theme ? root.theme.textMuted : "#7fa8bc"
+                    color: root.theme ? root.theme.textMuted : "#8E8E96"
                     font.pixelSize: 10
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
                     horizontalAlignment: Text.AlignHCenter

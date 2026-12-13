@@ -45,9 +45,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgBar : "#7f102935"
+        color: theme ? theme.bgBar : "#0A0A0C"
         radius: 14
-        border.color: theme ? theme.border : "#66376075"
+        border.color: theme ? theme.border : "#26262B"
         border.width: 1
         Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
@@ -78,15 +78,15 @@ Item {
                         }
                         iconSize: 20
                         iconColor: PowerService.chargeLimitReached
-                            ? (theme ? theme.green : "#7ee2a8")
-                            : (root._batPct <= 10 ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd"))
+                            ? (theme ? theme.green : "#E4E4E8")
+                            : (root._batPct <= 10 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))
                     }
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root._batPct + "%"
                         color: PowerService.chargeLimitReached
-                            ? (theme ? theme.green : "#7ee2a8")
+                            ? (theme ? theme.green : "#E4E4E8")
                             : (theme ? theme.text : "#c2c5c6")
                         font.pixelSize: 14
                         font.family: theme ? theme.fontFamily : "Inter"
@@ -102,7 +102,7 @@ Item {
 
             // Ayraç
             Item { width: 8; height: 32
-                Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: theme ? theme.border : "#66376075"; opacity: 0.5 }
+                Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: theme ? theme.border : "#26262B"; opacity: 0.5 }
             }
 
             // Parlaklık
@@ -118,7 +118,7 @@ Item {
                             : "brightness-empty-symbolic.svg")
                     }
                     iconSize: 18
-                    iconColor: theme ? theme.accentBright : "#a6cadd"
+                    iconColor: theme ? theme.accentBright : "#E4E4E8"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -134,7 +134,7 @@ Item {
 
             // Ayraç
             Item { width: 8; height: 32
-                Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: theme ? theme.border : "#66376075"; opacity: 0.5 }
+                Rectangle { anchors.centerIn: parent; width: 1; height: 18; color: theme ? theme.border : "#26262B"; opacity: 0.5 }
             }
 
             // Ses
@@ -147,7 +147,7 @@ Item {
                             : (AudioService.volume >= 0.50 ? root._icon + "audio-volume-high-symbolic.svg"
                                 : root._icon + "audio-volume-medium-symbolic.svg"))
                     iconSize: 20
-                    iconColor: AudioService.muted ? (theme ? theme.warn : "#d09caa") : (theme ? theme.accentBright : "#a6cadd")
+                    iconColor: AudioService.muted ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

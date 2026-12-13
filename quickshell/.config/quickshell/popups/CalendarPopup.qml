@@ -16,12 +16,12 @@ Item {
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
     readonly property string icons: Quickshell.shellDir + "/bar/icons/"
 
-    readonly property color surface: "#0B0B0B"
-    readonly property color raised: "#111111"
-    readonly property color raised2: "#161616"
-    readonly property color border: "#272727"
-    readonly property color borderSoft: "#1A1A1A"
-    readonly property color gridColor: "#171717"
+    readonly property color surface: "#0A0A0C"
+    readonly property color raised: "#101014"
+    readonly property color raised2: "#15151A"
+    readonly property color border: "#26262B"
+    readonly property color borderSoft: "#1A1A1F"
+    readonly property color gridColor: "#141418"
     readonly property color textMain: "#FFFFFF"
     readonly property color text2: "#8E8E8E"
     readonly property color text3: "#5F5F5F"
@@ -1508,13 +1508,13 @@ Item {
         Rectangle {
             x: 100; y: 260; width: 50; height: 24; radius: 6
             visible: root.editMode
-            color: root.deleteArmed ? "#2A1414" : root.raised
-            border.color: root.deleteArmed ? "#8A3A3A" : root.border
+            color: root.deleteArmed ? "#1A1A1F" : root.raised
+            border.color: root.deleteArmed ? "#E4E4E8" : root.border
             border.width: 1
             Text {
                 anchors.fill: parent
                 text: root.deleteArmed ? "Emin misin?" : "Sil"
-                color: root.deleteArmed ? "#E08A8A" : "#C98A8A"
+                color: root.deleteArmed ? "#E4E4E8" : "#E4E4E8"
                 font.family: root.fontFamily
                 font.pixelSize: 8
                 horizontalAlignment: Text.AlignHCenter

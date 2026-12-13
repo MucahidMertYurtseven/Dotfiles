@@ -26,9 +26,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2102935"
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#66376075"; border.width: 1
+        border.color: theme ? theme.border : "#26262B"; border.width: 1
     }
 
     ColumnLayout {
@@ -53,7 +53,7 @@ Item {
                 Text {
                     text: batteryPct + "%"
                     color: batteryPct < 20
-                        ? (theme ? theme.warn : "#d09caa")
+                        ? (theme ? theme.warn : "#E4E4E8")
                         : (theme ? theme.text : "#c2c5c6")
                     font.pixelSize: 22
                     font.bold: true
@@ -62,7 +62,7 @@ Item {
 
                 Text {
                     text: root._timeText()
-                    color: theme ? theme.textMuted : "#7fa8bc"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 9
                     font.family: theme ? theme.fontFamily : "Inter"
                     visible: text !== ""
@@ -71,7 +71,7 @@ Item {
                 Text {
                     visible: PowerService.health > 0
                     text: "Pil sağlığı: %" + Math.round(PowerService.health)
-                    color: theme ? theme.textMuted : "#7fa8bc"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 9
                     font.family: theme ? theme.fontFamily : "Inter"
                 }
@@ -89,7 +89,7 @@ Item {
         // Ayraç
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#66376075"
+            color: theme ? theme.border : "#26262B"
             opacity: 0.6
         }
 
@@ -102,10 +102,10 @@ Item {
                     ? "battery-limit-symbolic.svg" : "eco-symbolic.svg")
                 iconSize: 14
                 iconColor: PowerService.chargeLimitReached
-                    ? (theme ? theme.green : "#78c293")
+                    ? (theme ? theme.green : "#E4E4E8")
                     : (PowerService.chargeLimitEnabled
-                        ? (theme ? theme.active : "#a6cadd")
-                        : (theme ? theme.textMuted : "#7fa8bc"))
+                        ? (theme ? theme.active : "#E4E4E8")
+                        : (theme ? theme.textMuted : "#8E8E96"))
             }
             Text {
                 Layout.fillWidth: true
@@ -121,8 +121,8 @@ Item {
                     ? "kapalı"
                     : (PowerService.chargeLimitReached ? "kesildi" : "açık")
                 color: PowerService.chargeLimitReached
-                    ? (theme ? theme.green : "#78c293")
-                    : (theme ? theme.textMuted : "#7fa8bc")
+                    ? (theme ? theme.green : "#E4E4E8")
+                    : (theme ? theme.textMuted : "#8E8E96")
                 font.pixelSize: 9
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "Inter"
@@ -132,8 +132,8 @@ Item {
             Rectangle {
                 width: 38; height: 22; radius: 11
                 color: PowerService.chargeLimitEnabled
-                    ? (theme ? theme.active : "#a6cadd")
-                    : (theme ? theme.empty : "#336279")
+                    ? (theme ? theme.active : "#E4E4E8")
+                    : (theme ? theme.empty : "#141418")
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Rectangle {
                     x: PowerService.chargeLimitEnabled ? parent.width - width - 2 : 2
@@ -158,8 +158,8 @@ Item {
                 : ("Pil ömrü için şarj %" + PowerService.chargeThreshold
                     + "'te kesiliyor (yüksek doluluk yaşlanmayı hızlandırır).")
             color: PowerService.chargeLimitError.length > 0
-                ? (theme ? theme.warn : "#d09caa")
-                : (theme ? theme.textMuted : "#7fa8bc")
+                ? (theme ? theme.warn : "#E4E4E8")
+                : (theme ? theme.textMuted : "#8E8E96")
             font.pixelSize: 8
             font.family: theme ? theme.fontFamily : "Inter"
             wrapMode: Text.WordWrap
@@ -175,8 +175,8 @@ Item {
                 source: root._icon + "eco-symbolic.svg"
                 iconSize: 14
                 iconColor: PowerService.onBatteryPower
-                    ? (theme ? theme.green : "#78c293")
-                    : (theme ? theme.textMuted : "#7fa8bc")
+                    ? (theme ? theme.green : "#E4E4E8")
+                    : (theme ? theme.textMuted : "#8E8E96")
             }
             ColumnLayout {
                 Layout.fillWidth: true
@@ -189,7 +189,7 @@ Item {
                 }
                 Text {
                     text: PowerService.onBatteryPower ? "pilde · güç tasarrufu" : "prizde · dengeli"
-                    color: theme ? theme.textMuted : "#7fa8bc"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 8
                     font.family: theme ? theme.fontFamily : "Inter"
                 }
@@ -198,8 +198,8 @@ Item {
             Rectangle {
                 width: 38; height: 22; radius: 11
                 color: PowerService.autoBatterySaver
-                    ? (theme ? theme.active : "#a6cadd")
-                    : (theme ? theme.empty : "#336279")
+                    ? (theme ? theme.active : "#E4E4E8")
+                    : (theme ? theme.empty : "#141418")
                 Rectangle {
                     x: PowerService.autoBatterySaver ? parent.width - width - 2 : 2
                     y: 2; width: 18; height: 18; radius: 9
@@ -217,7 +217,7 @@ Item {
         // Güç modu seçici başlık
         Text {
             text: "Güç Modu"
-            color: theme ? theme.textMuted : "#7fa8bc"
+            color: theme ? theme.textMuted : "#8E8E96"
             font.pixelSize: 10
             font.family: theme ? theme.fontFamily : "Inter"
         }
@@ -239,8 +239,8 @@ Item {
                     implicitHeight: 32
                     radius: 6
                     color: modelData.key === root.mode
-                        ? (theme ? theme.active : "#a6cadd")
-                        : (ma.containsMouse ? (theme ? theme.hover : "#5394b6") : (theme ? theme.empty : "#336279"))
+                        ? (theme ? theme.active : "#E4E4E8")
+                        : (ma.containsMouse ? (theme ? theme.hover : "#1A1A1F") : (theme ? theme.empty : "#141418"))
                     Behavior on color { ColorAnimation { duration: 100 } }
 
                     ColorizedIcon {
@@ -288,7 +288,7 @@ Item {
                         text: modelData.label
                         color: modelData.key === root.mode
                             ? (theme ? theme.text : "#c2c5c6")
-                            : (theme ? theme.textMuted : "#7fa8bc")
+                            : (theme ? theme.textMuted : "#8E8E96")
                         font.pixelSize: 9
                         font.family: theme ? theme.fontFamily : "Inter"
                         font.bold: modelData.key === root.mode
@@ -299,7 +299,7 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#66376075"
+            color: theme ? theme.border : "#26262B"
             opacity: 0.6
         }
 
@@ -309,13 +309,13 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: "Uyku Zamanlayıcısı"
-                color: theme ? theme.textMuted : "#7fa8bc"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "Inter"
             }
             Text {
                 text: PowerService.sleepMinutes > 0 ? PowerService.sleepMinutes + " dk" : "Kapalı"
-                color: theme ? theme.textMuted : "#7fa8bc"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 9
                 font.family: theme ? theme.fontFamily : "Inter"
             }
@@ -331,8 +331,8 @@ Item {
                     implicitHeight: 24
                     radius: 5
                     color: PowerService.sleepMinutes === modelData
-                        ? (theme ? theme.active : "#a6cadd")
-                        : (theme ? theme.empty : "#336279")
+                        ? (theme ? theme.active : "#E4E4E8")
+                        : (theme ? theme.empty : "#141418")
                     Text {
                         anchors.centerIn: parent
                         text: modelData === 0 ? "Kapalı" : modelData + " dk"
@@ -355,7 +355,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 28
             radius: 6
-            color: theme ? theme.empty : "#336279"
+            color: theme ? theme.empty : "#141418"
             Text {
                 anchors.centerIn: parent
                 text: "Şimdi Uyku"
@@ -394,9 +394,9 @@ Item {
 
     // Şarj durumu rengi
     function _statusColor() {
-        if (PowerService.chargeLimitReached) return theme ? theme.green : "#78c293"
-        if (charging) return theme ? theme.green : "#78c293"
-        return theme ? theme.textMuted : "#7fa8bc"
+        if (PowerService.chargeLimitReached) return theme ? theme.green : "#E4E4E8"
+        if (charging) return theme ? theme.green : "#E4E4E8"
+        return theme ? theme.textMuted : "#8E8E96"
     }
 
     // Kalan süre metni

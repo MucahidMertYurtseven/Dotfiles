@@ -19,9 +19,9 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2102935"
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#66376075"
+        border.color: theme ? theme.border : "#26262B"
         border.width: 1
         clip: true
     }
@@ -120,7 +120,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 32
             radius: 6
-            color: theme ? theme.hover : "#5394b6"
+            color: theme ? theme.hover : "#1A1A1F"
 
             TextInput {
                 id: searchField
@@ -135,7 +135,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     x: 0
                     text: "Uygulama ara..."
-                    color: theme ? theme.textMuted : "#7fa8bc"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font: parent.font
                     visible: parent.text === ""
                 }
@@ -163,7 +163,7 @@ Item {
 
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#66376075"
+            color: theme ? theme.border : "#26262B"
             opacity: 0.6
         }
 
@@ -186,8 +186,8 @@ Item {
                 implicitHeight: 38
                 radius: 6
                 color: {
-                    if (index === root._selectedIndex) return theme ? theme.hover : "#5394b6"
-                    if (ma.containsMouse) return theme ? theme.hover : "#5394b6"
+                    if (index === root._selectedIndex) return theme ? theme.hover : "#1A1A1F"
+                    if (ma.containsMouse) return theme ? theme.hover : "#1A1A1F"
                     return "transparent"
                 }
 
@@ -255,7 +255,7 @@ Item {
                             var favSet = {}
                             for (var fi = 0; fi < root._favorites.length; fi++)
                                 favSet[root._favorites[fi]] = true
-                            return favSet[modelData.file] ? (theme ? theme.warn : "#d09caa") : (theme ? theme.textMuted : "#7fa8bc")
+                            return favSet[modelData.file] ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.textMuted : "#8E8E96")
                         }
                         font.pixelSize: 20
                         Layout.preferredWidth: 28
@@ -278,7 +278,7 @@ Item {
         Text {
             Layout.fillWidth: true
             text: root._filteredApps.length + " uygulama"
-            color: theme ? theme.textMuted : "#7fa8bc"
+            color: theme ? theme.textMuted : "#8E8E96"
             font.pixelSize: 10
             font.family: theme ? theme.fontFamily : "Inter"
             horizontalAlignment: Text.AlignHCenter

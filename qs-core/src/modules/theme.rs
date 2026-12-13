@@ -109,7 +109,9 @@ fn generate_blocking(home: &Path, args: &Value) -> Result<HashMap<String, String
         }
     };
 
-    let qml = theme_qml(&palette, &source_note);
+    // Quickshell QML temaları her zaman opak monokromdur; JSON paleti ise
+    // Hyprland/SS araçları için duvar kağıdından türetilmeye devam eder.
+    let qml = theme_qml(&mono_palette(), &source_note);
     if let Some(parent) = theme_next.parent() {
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
@@ -153,6 +155,32 @@ fn default_palette() -> HashMap<String, String> {
         .iter()
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .collect()
+}
+
+/// Quickshell arayüzü için sabit, tamamen opak monokrom palet.
+/// Duvar kağıdı rengi buraya asla karışmaz.
+fn mono_palette() -> HashMap<String, String> {
+    [
+        ("bgDark", "#0A0A0C"),
+        ("bgBar", "#0A0A0C"),
+        ("bgPopup", "#0A0A0C"),
+        ("bgPopupBlur", "#0A0A0C"),
+        ("text", "#D4D4DA"),
+        ("textBright", "#F0F0F4"),
+        ("textMuted", "#8E8E96"),
+        ("border", "#26262B"),
+        ("hover", "#1A1A1F"),
+        ("active", "#E4E4E8"),
+        ("activeText", "#0A0A0C"),
+        ("accentBright", "#E4E4E8"),
+        ("accentText", "#DCDCE2"),
+        ("empty", "#141418"),
+        ("warn", "#E4E4E8"),
+        ("green", "#E4E4E8"),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), v.to_string()))
+    .collect()
 }
 
 fn find_wallpaper(home: &Path) -> Option<PathBuf> {

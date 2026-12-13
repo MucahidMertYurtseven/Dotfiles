@@ -78,8 +78,8 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 12
-        color: theme ? theme.bgPopupBlur : "#b2102935"
-        border.color: theme ? theme.border : "#66376075"; border.width: 1
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
+        border.color: theme ? theme.border : "#26262B"; border.width: 1
     }
 
     // İçerik
@@ -91,9 +91,9 @@ Item {
         // Önem derecesi çizgisi
         Rectangle {
             width: 3; height: parent.height; radius: 1.5
-            color: urgency === 2 ? (theme ? theme.warn : "#d09caa")
+            color: urgency === 2 ? (theme ? theme.warn : "#E4E4E8")
                  : urgency === 1 ? (theme ? theme.text : "#c2c5c6")
-                 : (theme ? theme.textMuted : "#7fa8bc")
+                 : (theme ? theme.textMuted : "#8E8E96")
         }
 
         // Başlık + mesaj

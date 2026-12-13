@@ -19,9 +19,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2102935"
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#66376075"; border.width: 1
+        border.color: theme ? theme.border : "#26262B"; border.width: 1
     }
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
@@ -40,12 +40,12 @@ Item {
             ColorizedIcon {
                 source: root._icon + "system-shutdown-symbolic.svg"
                 iconSize: 16
-                iconColor: theme ? theme.textMuted : "#7fa8bc"
+                iconColor: theme ? theme.textMuted : "#8E8E96"
             }
 
             Text {
                 text: "Sistem"
-                color: theme ? theme.textMuted : "#7fa8bc"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "Inter"
                 font.bold: true
@@ -56,7 +56,7 @@ Item {
         // Ayraç
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#66376075"
+            color: theme ? theme.border : "#26262B"
             opacity: 0.6
         }
 
@@ -74,7 +74,7 @@ Item {
                 Layout.fillWidth: true
                 implicitHeight: 40
                 radius: 6
-                color: ma.containsMouse ? (theme ? theme.hover : "#5394b6") : "transparent"
+                color: ma.containsMouse ? (theme ? theme.hover : "#1A1A1F") : "transparent"
                 Behavior on color { ColorAnimation { duration: 100 } }
 
                 RowLayout {
@@ -101,7 +101,7 @@ Item {
 
                     Text {
                         text: "›"
-                        color: theme ? theme.textMuted : "#7fa8bc"
+                        color: theme ? theme.textMuted : "#8E8E96"
                         font.pixelSize: 18
                         font.family: theme ? theme.fontFamily : "Inter"
                         Layout.alignment: Qt.AlignVCenter

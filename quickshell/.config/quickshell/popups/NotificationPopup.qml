@@ -24,9 +24,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2102935"
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#66376075"; border.width: 1
+        border.color: theme ? theme.border : "#26262B"; border.width: 1
     }
 
     ColumnLayout {
@@ -46,7 +46,7 @@ Item {
                         : root._icon + "notifications-symbolic.svg"
                 iconSize: 18
                 iconColor: dnd
-                    ? (theme ? theme.warn : "#d09caa")
+                    ? (theme ? theme.warn : "#E4E4E8")
                     : (theme ? theme.text : "#c2c5c6")
             }
 
@@ -63,7 +63,7 @@ Item {
             // DND toggle düğmesi
             Rectangle {
                 width: 44; height: 24; radius: 12
-                color: dnd ? (theme ? theme.warn : "#d09caa") : (theme ? theme.empty : "#336279")
+                color: dnd ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.empty : "#141418")
                 Rectangle {
                     x: dnd ? parent.width - width - 2 : 2; y: 2
                     width: 20; height: 20; radius: 10
@@ -81,7 +81,7 @@ Item {
         // Ayraç çizgisi
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#66376075"
+            color: theme ? theme.border : "#26262B"
             opacity: 0.6
         }
 
@@ -110,7 +110,7 @@ Item {
                         implicitHeight: 54
                         radius: 6
                         color: ma.containsMouse
-                            ? (theme ? theme.hover : "#5394b6")
+                            ? (theme ? theme.hover : "#1A1A1F")
                             : "transparent"
 
                         RowLayout {
@@ -123,16 +123,16 @@ Item {
                             Rectangle {
                                 width: 3; height: 40; radius: 1.5
                                 Layout.alignment: Qt.AlignVCenter
-                                color: urgency === 2 ? (theme ? theme.warn : "#d09caa")
+                                color: urgency === 2 ? (theme ? theme.warn : "#E4E4E8")
                                      : urgency === 1 ? (theme ? theme.text : "#c2c5c6")
-                                     : (theme ? theme.textMuted : "#7fa8bc")
+                                     : (theme ? theme.textMuted : "#8E8E96")
                             }
 
                             // Bildirim görseli / uygulama ikonu
                             Rectangle {
                                 width: 38; height: 38; radius: 6
                                 Layout.alignment: Qt.AlignVCenter
-                                color: theme ? theme.empty : "#336279"
+                                color: theme ? theme.empty : "#141418"
                                 clip: true
                                 visible: (model.image || "") !== "" || (model.appIcon || "") !== ""
 
@@ -181,7 +181,7 @@ Item {
                             // Silme butonu (hover'da görünür)
                             Rectangle {
                                 width: 22; height: 22; radius: 5
-                                color: theme ? theme.hover : "#5394b6"
+                                color: theme ? theme.hover : "#1A1A1F"
                                 visible: ma.containsMouse
                                 Layout.alignment: Qt.AlignVCenter
 
@@ -234,7 +234,7 @@ Item {
                     source: dnd ? root._icon + "notifications-disabled-symbolic.svg"
                         : root._icon + "notifications-symbolic.svg"
                     iconSize: 34
-                    iconColor: theme ? theme.textMuted : "#7fa8bc"
+                    iconColor: theme ? theme.textMuted : "#8E8E96"
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -250,7 +250,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     text: dnd ? "Bildirimler sessize alındı."
                         : "Yeni bildirimler burada görünecek."
-                    color: theme ? theme.textMuted : "#7fa8bc"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 9
                     font.family: theme ? theme.fontFamily : "Inter"
                     wrapMode: Text.WordWrap
@@ -264,7 +264,7 @@ Item {
             Layout.preferredHeight: 28
             visible: notificationModel ? notificationModel.count > 0 : false
             color: clearAllFooter.containsMouse
-                ? (theme ? theme.hover : "#5394b6")
+                ? (theme ? theme.hover : "#1A1A1F")
                 : "transparent"
             radius: 6
 
@@ -273,7 +273,7 @@ Item {
                 text: "Tümünü Temizle"
                 color: clearAllFooter.containsMouse
                     ? (theme ? theme.textBright : "#f7f7f7")
-                    : (theme ? theme.textMuted : "#7fa8bc")
+                    : (theme ? theme.textMuted : "#8E8E96")
                 font.pixelSize: 11
                 font.bold: true
                 font.family: theme ? theme.fontFamily : "Inter"

@@ -24,7 +24,7 @@ Item {
     implicitWidth: 620
     implicitHeight: 360
 
-    readonly property color _card: Qt.rgba(1, 1, 1, 0.045)
+    readonly property color _card: theme ? theme.empty : "#141418"
     readonly property color _line: theme ? theme.border : "#2a2a2a"
     readonly property color _text: theme ? theme.text : "#e6e6e6"
     readonly property color _bright: theme ? theme.textBright : "#ffffff"
@@ -144,7 +144,7 @@ Item {
                             Rectangle {
                                 anchors.centerIn: parent
                                 width: 56; height: 56; radius: 28
-                                color: Qt.rgba(1, 1, 1, 0.045)
+                                color: theme ? theme.empty : "#141418"
                             }
                             Image {
                                 anchors.centerIn: parent
@@ -283,7 +283,7 @@ Item {
                                 Layout.fillWidth: true
                                 height: 4
                                 radius: 2
-                                color: Qt.rgba(1, 1, 1, 0.10)
+                                color: theme ? theme.empty : "#141418"
 
                                 // Günün min–max aralığı; tüm 3 güne göre ölçekli.
                                 Rectangle {
@@ -329,7 +329,7 @@ Item {
                     property string unit: ""
                     property string desc: ""
                     property real barProgress: -1
-                    property color barColor: root.theme ? root.theme.green : "#7ee2a8"
+                    property color barColor: root.theme ? root.theme.green : "#E4E4E8"
                     property bool compass: false
                     property real compassAngle: 0
                     property string compassLabel: ""
@@ -445,7 +445,7 @@ Item {
                                 width: parent.width
                                 height: 4
                                 radius: 2
-                                color: Qt.rgba(1, 1, 1, 0.08)
+                                color: theme ? theme.empty : "#141418"
 
                                 Rectangle {
                                     width: parent.width * Math.max(0, Math.min(1, barProgress / 100))
@@ -487,8 +487,8 @@ Item {
                     desc: WeatherService.uvDesc
                     barProgress: Math.min(100, (parseInt(WeatherService.uvIndex) || 0) / 11 * 100)
                     barColor: (parseInt(WeatherService.uvIndex) || 0) > 5
-                        ? (root.theme ? root.theme.warn : "#ff9aa2")
-                        : (root.theme ? root.theme.green : "#7ee2a8")
+                        ? (root.theme ? root.theme.warn : "#E4E4E8")
+                        : (root.theme ? root.theme.green : "#E4E4E8")
                 }
                 Detail {
                     icon: "air"

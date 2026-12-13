@@ -109,9 +109,9 @@ Item {
     // Popup arkaplanı
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#b2143630"
+        color: theme ? theme.bgPopupBlur : "#0A0A0C"
         radius: theme ? theme.popupRadius : 12
-        border.color: theme ? theme.border : "#6637756a"; border.width: 1
+        border.color: theme ? theme.border : "#26262B"; border.width: 1
         clip: true
     }
 
@@ -132,8 +132,8 @@ Item {
                     : root._icon + "network-wireless-signal-none-symbolic.svg"
                 iconSize: 18
                 iconColor: NetworkService.wifiEnabled
-                    ? (NetworkService.connectedWifi ? (theme ? theme.green : "#78c293") : (theme ? theme.text : "#c2c6c5"))
-                    : (theme ? theme.textMuted : "#7fbcb1")
+                    ? (NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#c2c6c5"))
+                    : (theme ? theme.textMuted : "#8E8E96")
             }
 
             ColumnLayout {
@@ -149,7 +149,7 @@ Item {
                     }
                     color: NetworkService.wifiEnabled
                         ? (theme ? theme.textBright : "#f7f7f7")
-                        : (theme ? theme.textMuted : "#7fbcb1")
+                        : (theme ? theme.textMuted : "#8E8E96")
                     font.pixelSize: 13
                     font.bold: true
                     font.family: theme ? theme.fontFamily : "Inter"
@@ -165,7 +165,7 @@ Item {
                         var sec = NetworkService.wifiSecurityText(NetworkService.connectedWifi)
                         return sec + " · %" + pct
                     }
-                    color: theme ? theme.textMuted : "#7fbcb1"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 9
                     font.family: theme ? theme.fontFamily : "Inter"
                 }
@@ -175,8 +175,8 @@ Item {
             Rectangle {
                 width: 44; height: 24; radius: 12
                 color: NetworkService.wifiEnabled
-                    ? (theme ? theme.active : "#a6ddd3")
-                    : (theme ? theme.empty : "#33796d")
+                    ? (theme ? theme.active : "#E4E4E8")
+                    : (theme ? theme.empty : "#141418")
                 Rectangle {
                     x: NetworkService.wifiEnabled ? parent.width - width - 2 : 2; y: 2
                     width: 20; height: 20; radius: 10
@@ -194,7 +194,7 @@ Item {
         // Ayraç
         Rectangle {
             Layout.fillWidth: true; height: 1
-            color: theme ? theme.border : "#6637756a"
+            color: theme ? theme.border : "#26262B"
             opacity: 0.6
         }
 
@@ -205,7 +205,7 @@ Item {
 
             Text {
                 text: NetworkService.wifiEnabled ? "Ağlar" : "Wi-Fi kapalı"
-                color: theme ? theme.textMuted : "#7fbcb1"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "Inter"
                 Layout.fillWidth: true
@@ -216,7 +216,7 @@ Item {
                 implicitWidth: qrText.implicitWidth + 12
                 implicitHeight: 20
                 radius: 5
-                color: theme ? theme.hover : "#53b6a4"
+                color: theme ? theme.hover : "#1A1A1F"
                 Text {
                     id: qrText
                     anchors.centerIn: parent
@@ -237,7 +237,7 @@ Item {
                 implicitWidth: disconnectText.implicitWidth + 12
                 implicitHeight: 20
                 radius: 5
-                color: theme ? theme.empty : "#336279"
+                color: theme ? theme.empty : "#141418"
                 Text {
                     id: disconnectText
                     anchors.centerIn: parent
@@ -258,7 +258,7 @@ Item {
                 implicitWidth: scanText.implicitWidth + 12
                 implicitHeight: 20
                 radius: 5
-                color: theme ? theme.hover : "#53b6a4"
+                color: theme ? theme.hover : "#1A1A1F"
                 Text {
                     id: scanText
                     anchors.centerIn: parent
@@ -280,7 +280,7 @@ Item {
             Layout.fillWidth: true
             visible: root._error !== ""
             text: root._error
-            color: theme ? theme.warn : "#d09caa"
+            color: theme ? theme.warn : "#E4E4E8"
             font.pixelSize: 10
             font.family: theme ? theme.fontFamily : "Inter"
             wrapMode: Text.Wrap
@@ -318,7 +318,7 @@ Item {
                             implicitHeight: 38
                             radius: 6
                             color: (netDelegate.net && netDelegate.net.connected) || netHover.containsMouse
-                                ? (theme ? theme.hover : "#53b6a4")
+                                ? (theme ? theme.hover : "#1A1A1F")
                                 : "transparent"
 
                             MouseArea {
@@ -338,7 +338,7 @@ Item {
                                     source: NetworkService.wifiSignalIcon(netDelegate.net.signalStrength, netDelegate.net.connected)
                                     iconSize: 16
                                     iconColor: netDelegate.net.connected
-                                        ? (theme ? theme.green : "#78c293")
+                                        ? (theme ? theme.green : "#E4E4E8")
                                         : (theme ? theme.text : "#c2c6c5")
                                 }
 
@@ -357,7 +357,7 @@ Item {
                                     }
                                     Text {
                                         text: NetworkService.wifiSecurityText(netDelegate.net)
-                                        color: theme ? theme.textMuted : "#7fbcb1"
+                                        color: theme ? theme.textMuted : "#8E8E96"
                                         font.pixelSize: 9
                                         font.family: theme ? theme.fontFamily : "Inter"
                                     }
@@ -366,14 +366,14 @@ Item {
                                 Text {
                                     visible: netDelegate.net.connected
                                     text: "●"
-                                    color: theme ? theme.green : "#78c293"
+                                    color: theme ? theme.green : "#E4E4E8"
                                     font.pixelSize: 10
                                 }
 
                                 Text {
                                     visible: netDelegate.net.known && !netDelegate.net.connected
                                     text: "Unut"
-                                    color: theme ? theme.textMuted : "#7fbcb1"
+                                    color: theme ? theme.textMuted : "#8E8E96"
                                     font.pixelSize: 9
                                     font.family: theme ? theme.fontFamily : "Inter"
                                     MouseArea {
@@ -400,7 +400,7 @@ Item {
                     horizontalAlignment: Text.AlignHCenter
                     visible: NetworkService.wifiEnabled && NetworkService.wifiNetworksSorted.length === 0
                     text: NetworkService.wifiScanning ? "Ağlar taranıyor…" : "Ağ bulunamadı"
-                    color: theme ? theme.textMuted : "#7fbcb1"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 11
                     font.family: theme ? theme.fontFamily : "Inter"
                     topPadding: 8
@@ -418,8 +418,8 @@ Item {
         height: 126
         anchors.centerIn: parent
         radius: 10
-        color: theme ? theme.bgPopup : "#143545"
-        border.color: theme ? theme.border : "#66376075"
+        color: theme ? theme.bgPopup : "#0A0A0C"
+        border.color: theme ? theme.border : "#26262B"
         border.width: 1
 
         ColumnLayout {
@@ -439,7 +439,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: root._pendingNetwork ? root._pendingNetwork.name : ""
-                color: theme ? theme.textMuted : "#7fbcb1"
+                color: theme ? theme.textMuted : "#8E8E96"
                 font.pixelSize: 10
                 font.family: theme ? theme.fontFamily : "Inter"
                 elide: Text.ElideRight
@@ -451,7 +451,7 @@ Item {
                 Layout.preferredHeight: 28
                 echoMode: TextInput.Password
                 color: theme ? theme.text : "#c2c6c5"
-                selectionColor: theme ? theme.active : "#a6ddd3"
+                selectionColor: theme ? theme.active : "#E4E4E8"
                 selectedTextColor: theme ? theme.activeText : "#272727"
                 font.pixelSize: 13
                 font.family: theme ? theme.fontFamily : "Inter"
@@ -462,7 +462,7 @@ Item {
                     anchors.fill: parent
                     z: -1
                     radius: 5
-                    color: theme ? theme.empty : "#336279"
+                    color: theme ? theme.empty : "#141418"
                 }
             }
 
@@ -473,7 +473,7 @@ Item {
 
                 Rectangle {
                     implicitWidth: 64; implicitHeight: 24; radius: 5
-                    color: theme ? theme.empty : "#336279"
+                    color: theme ? theme.empty : "#141418"
                     Text {
                         anchors.centerIn: parent
                         text: "İptal"
@@ -490,7 +490,7 @@ Item {
 
                 Rectangle {
                     implicitWidth: 72; implicitHeight: 24; radius: 5
-                    color: theme ? theme.active : "#a6ddd3"
+                    color: theme ? theme.active : "#E4E4E8"
                     Text {
                         anchors.centerIn: parent
                         text: "Bağlan"
@@ -517,8 +517,8 @@ Item {
         height: 266
         anchors.centerIn: parent
         radius: 10
-        color: theme ? theme.bgPopup : "#143545"
-        border.color: theme ? theme.border : "#66376075"
+        color: theme ? theme.bgPopup : "#0A0A0C"
+        border.color: theme ? theme.border : "#26262B"
         border.width: 1
 
         ColumnLayout {
@@ -538,7 +538,7 @@ Item {
                 }
                 Text {
                     text: "×"
-                    color: theme ? theme.textMuted : "#7fbcb1"
+                    color: theme ? theme.textMuted : "#8E8E96"
                     font.pixelSize: 16
                     MouseArea {
                         anchors.fill: parent
@@ -579,7 +579,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 visible: root._qrError !== ""
                 text: root._qrError
-                color: theme ? theme.warn : "#d09caa"
+                color: theme ? theme.warn : "#E4E4E8"
                 font.pixelSize: 9
                 font.family: theme ? theme.fontFamily : "Inter"
             }

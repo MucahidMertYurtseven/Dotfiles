@@ -27,9 +27,9 @@ Rectangle {
     height: 32
     width: wsRow.width + 24
     Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-    color: theme ? theme.bgBar : "#7f102935"
+    color: theme ? theme.bgBar : "#0A0A0C"
     radius: 14
-    border.color: theme ? theme.border : "#66376075"
+    border.color: theme ? theme.border : "#26262B"
     border.width: 1
     Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
@@ -52,10 +52,10 @@ Rectangle {
                 height: 10
                 radius: 5
                 color: isUrgent
-                    ? (theme ? theme.warn : "#d09caa")
+                    ? (theme ? theme.warn : "#E4E4E8")
                     : isActive
                         ? (theme ? theme.accentBright : "#ffffff")
-                        : (theme ? theme.hover : "#5394b6")
+                        : (theme ? theme.hover : "#1A1A1F")
 
                 Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 Behavior on color { ColorAnimation { duration: 200 } }

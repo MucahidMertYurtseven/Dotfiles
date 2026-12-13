@@ -22,9 +22,9 @@ Item {
         implicitHeight: root.islandMode
             ? 360
             : Math.min(650, mainLayout.implicitHeight + 0)
-        color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#b2102935")
+        color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#0A0A0C")
         radius: root.islandMode ? 0 : (theme ? theme.popupRadius : 24)
-        border.color: theme ? theme.border : "#66376075"
+        border.color: theme ? theme.border : "#26262B"
         border.width: root.islandMode ? 0 : 1
         clip: true
 
