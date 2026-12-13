@@ -211,7 +211,7 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 520
-            case "controlcenter": return 344
+            case "controlcenter": return 312
             case "island-media": return 520
             case "launcher": return 420
             default: return 1
@@ -222,7 +222,7 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 300
-            case "controlcenter": return 410
+            case "controlcenter": return 390
             case "island-media": return 300
             case "launcher": return 460
             default: return 1
@@ -591,7 +591,7 @@ ShellRoot {
                 var oh = _ph
                 if (popupWindow._type === "controlcenter") {
                     ox = 4
-                    ow = 336
+                    ow = 304
                     oh = AppState.controlCenterHeight
                 }
                 coreClient.send("rect_update", {

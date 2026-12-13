@@ -26,7 +26,7 @@ Item {
     readonly property color hover: theme ? theme.hover : "#1A1A1F"
     readonly property color border: theme ? theme.border : "#26262B"
     readonly property color accent: theme ? theme.accentBright : "#E4E4E8"
-    readonly property color textColor: theme ? theme.text : "#D4D4DA"
+    readonly property color textColor: "#E4E4E8"
     readonly property color brightColor: theme ? theme.textBright : "#F0F0F4"
     readonly property color mutedColor: "#9A9AA2"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
@@ -146,10 +146,14 @@ Item {
         _cancelWifiPassword()
     }
 
-    function _power(action) {        if (action === "reboot" || action === "poweroff") {
+    function _power(action) {
+        if (action === "logout" || action === "reboot" || action === "poweroff") {
             if (armedAction === action) {
                 armedAction = ""
-                Quickshell.execDetached(["systemctl", action === "reboot" ? "reboot" : "poweroff"])
+                if (action === "logout")
+                    Quickshell.execDetached(["hyprctl", "dispatch", "exit"])
+                else
+                    Quickshell.execDetached(["systemctl", action === "reboot" ? "reboot" : "poweroff"])
             } else {
                 armedAction = action
                 powerArmTimer.restart()
@@ -277,6 +281,8 @@ Item {
         property string iconFile: ""
         property bool showIcon: true
         property bool showValue: true
+        property real valueRightMargin: 14
+        property real valueWidth: 34
         readonly property real innerPad: 14
         signal moved(real v)
 
@@ -303,17 +309,19 @@ Item {
             source: cs.showIcon && cs.iconFile !== ""
                 ? (cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile)
                 : ""
-            iconSize: 16
+            iconSize: 14
             iconColor: "#E4E4E8"
         }
         Text {
             visible: cs.showValue
+            width: cs.valueWidth
+            horizontalAlignment: Text.AlignRight
             anchors.right: parent.right
-            anchors.rightMargin: cs.innerPad
+            anchors.rightMargin: cs.valueRightMargin
             anchors.verticalCenter: parent.verticalCenter
             text: "%" + Math.round(cs.value * 100)
             color: "#E4E4E8"
-            font.pixelSize: 11
+            font.pixelSize: 10
             font.bold: true
             font.family: root.fontFamily
         }
@@ -331,16 +339,18 @@ Item {
                 source: cs.showIcon && cs.iconFile !== ""
                     ? (cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile)
                     : ""
-                iconSize: 16
+                iconSize: 14
                 iconColor: "#0A0A0C"
             }
             Text {
                 visible: cs.showValue
-                x: cs.width - cs.innerPad - implicitWidth
+                x: cs.width - cs.valueRightMargin - cs.valueWidth
+                width: cs.valueWidth
+                horizontalAlignment: Text.AlignRight
                 anchors.verticalCenter: parent.verticalCenter
                 text: "%" + Math.round(cs.value * 100)
                 color: "#0A0A0C"
-                font.pixelSize: 11
+                font.pixelSize: 10
                 font.bold: true
                 font.family: root.fontFamily
             }
@@ -364,8 +374,8 @@ Item {
         property bool active: false
         signal toggled()
         signal opened()
-        height: 52
-        radius: 10
+        height: 42
+        radius: 8
         color: rowMouse.containsMouse ? root.hover : "transparent"
 
         MouseArea {
@@ -378,15 +388,15 @@ Item {
 
         Rectangle {
             id: badge
-            x: 6
+            x: 4
             anchors.verticalCenter: parent.verticalCenter
-            width: 32; height: 32; radius: 16
+            width: 26; height: 26; radius: 13
             color: row.active ? root.accent : "#1F1F24"
 
             ColorizedIcon {
                 anchors.centerIn: parent
                 source: row.iconFile.indexOf("/") >= 0 ? row.iconFile : root._icon + row.iconFile
-                iconSize: 16
+                iconSize: 13
                 iconColor: row.active ? "#0A0A0C" : root.mutedColor
             }
 
@@ -398,15 +408,15 @@ Item {
         }
 
         Column {
-            x: 46
+            x: 38
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 64
-            spacing: 1
+            width: parent.width - 52
+            spacing: 0
             Text {
                 width: parent.width
                 text: row.title
                 color: root.brightColor
-                font.pixelSize: 12
+                font.pixelSize: 11
                 font.bold: true
                 font.family: root.fontFamily
                 elide: Text.ElideRight
@@ -415,7 +425,7 @@ Item {
                 width: parent.width
                 text: row.status
                 color: root.mutedColor
-                font.pixelSize: 11
+                font.pixelSize: 10
                 font.family: root.fontFamily
                 elide: Text.ElideRight
             }
@@ -423,11 +433,11 @@ Item {
 
         Text {
             anchors.right: parent.right
-            anchors.rightMargin: 8
+            anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
             text: "›"
             color: root.mutedColor
-            font.pixelSize: 14
+            font.pixelSize: 13
             font.family: root.fontFamily
         }
     }
@@ -437,21 +447,21 @@ Item {
         property string iconFile: ""
         property string primary: ""
         property string caption: ""
-        property int primarySize: 12
+        property int primarySize: 11
         signal clicked()
-        width: 62; height: 81
-        radius: 20
+        width: 64; height: 64
+        radius: 16
         color: tileMouse.containsMouse ? root.hover : root.card
         border.color: root.border
         border.width: 1
 
         Column {
             anchors.centerIn: parent
-            spacing: 2
+            spacing: 1
             ColorizedIcon {
                 anchors.horizontalCenter: parent.horizontalCenter
                 source: tile.iconFile.indexOf("/") >= 0 ? tile.iconFile : root._icon + tile.iconFile
-                iconSize: 16
+                iconSize: 14
                 iconColor: root.accent
             }
             Text {
@@ -468,11 +478,11 @@ Item {
             Text {
                 visible: tile.caption !== ""
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: tile.width - 8
+                width: tile.width - 6
                 horizontalAlignment: Text.AlignHCenter
                 text: tile.caption
                 color: root.mutedColor
-                font.pixelSize: 11
+                font.pixelSize: 10
                 font.family: root.fontFamily
                 elide: Text.ElideRight
             }
@@ -565,23 +575,23 @@ Item {
         property string action: ""
         property bool armed: false
         Layout.fillWidth: true
-        Layout.preferredHeight: 50
-        radius: 16
+        Layout.preferredHeight: 40
+        radius: 14
         color: pr.armed ? root.accent : (prMouse.containsMouse ? root.hover : root.card)
         border.color: pr.armed ? root.accent : root.border
         border.width: 1
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 12
-            spacing: 10
+            anchors.leftMargin: 6
+            anchors.rightMargin: 10
+            spacing: 8
             Rectangle {
-                width: 34; height: 34; radius: 17
+                width: 26; height: 26; radius: 13
                 color: pr.armed ? "#0A0A0C" : "#1F1F24"
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: root._icon + pr.iconFile
-                    iconSize: 16
+                    source: pr.iconFile.indexOf("/") >= 0 ? pr.iconFile : root._icon + pr.iconFile
+                    iconSize: 14
                     iconColor: pr.armed ? root.accent : root.textColor
                 }
             }
@@ -589,7 +599,7 @@ Item {
                 Layout.fillWidth: true
                 text: pr.labelText
                 color: pr.armed ? "#0A0A0C" : root.textColor
-                font.pixelSize: 13
+                font.pixelSize: 12
                 font.bold: pr.armed
                 font.family: root.fontFamily
                 elide: Text.ElideRight
@@ -598,7 +608,7 @@ Item {
                 visible: pr.armed
                 text: "Emin misin?"
                 color: "#0A0A0C"
-                font.pixelSize: 11
+                font.pixelSize: 10
                 font.bold: true
                 font.family: root.fontFamily
             }
@@ -617,9 +627,9 @@ Item {
         id: capsule
         x: 4
         y: 0
-        width: 336
+        width: 304
         height: root.pageHeight
-        radius: 26
+        radius: 20
         color: "#0A0A0C"
         border.color: root.border
         border.width: 1
@@ -648,15 +658,15 @@ Item {
 
         // Üst sol: Wi-Fi / Bluetooth / Rahatsız Etme
         Rectangle {
-            x: 12; y: 12; width: 174; height: 168
-            radius: 22
+            x: 10; y: 12; width: 140; height: 136
+            radius: 16
             color: root.card
             border.color: root.border
             border.width: 1
 
             Column {
-                x: 6; y: 6
-                width: parent.width - 12
+                x: 5; y: 5
+                width: parent.width - 10
                 spacing: 0
 
                 BentoRow {
@@ -708,19 +718,19 @@ Item {
             }
         }
 
-        // Üst sağ: 2x2 pil / profil / bildirim / güç
+        // Üst sağ: 2x2 tam kare
         Column {
-            x: 194; y: 12
-            width: 130
-            spacing: 6
+            x: 158; y: 12
+            width: 136
+            spacing: 8
 
             Row {
-                spacing: 6
+                spacing: 8
                 BentoTile {
                     iconFile: PowerService.batteryIcon
                     primary: PowerService.batteryPercentText
                     caption: PowerService.onBatteryPower ? "Pilde" : "Prizde"
-                    primarySize: 13
+                    primarySize: 12
                     onClicked: root._gotoPage("battery")
                 }
                 BentoTile {
@@ -731,19 +741,19 @@ Item {
                 }
             }
             Row {
-                spacing: 6
+                spacing: 8
                 BentoTile {
                     iconFile: AppState.notifIcon
                     primary: AppState.dndEnabled
                         ? "Sessiz"
                         : (AppState.notifCount > 0 ? AppState.notifCount + " Yeni" : "Temiz")
-                    primarySize: 12
+                    primarySize: 11
                     onClicked: root._gotoPage("notifications")
                 }
                 BentoTile {
                     iconFile: "system-shutdown-symbolic.svg"
                     primary: "Güç"
-                    primarySize: 12
+                    primarySize: 11
                     onClicked: root._gotoPage("power")
                 }
             }
@@ -751,14 +761,14 @@ Item {
 
         // Parlaklık
         CapsuleSlider {
-            x: 12; y: 192
-            width: 258; height: 44
+            x: 10; y: 164
+            width: 242; height: 34
             value: BrightnessService.value
             iconFile: "brightness-high-symbolic.svg"
             onMoved: (v) => BrightnessService.setValue(v)
         }
         Rectangle {
-            x: 280; y: 192; width: 44; height: 44; radius: 22
+            x: 260; y: 164; width: 34; height: 34; radius: 17
             color: brightDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
@@ -766,7 +776,7 @@ Item {
                 anchors.centerIn: parent
                 text: "›"
                 color: root.textColor
-                font.pixelSize: 18
+                font.pixelSize: 16
                 font.family: root.fontFamily
             }
             MouseArea {
@@ -780,14 +790,14 @@ Item {
 
         // Ses
         CapsuleSlider {
-            x: 12; y: 246
-            width: 258; height: 44
+            x: 10; y: 206
+            width: 242; height: 34
             value: AudioService.volume
             iconFile: "audio-volume-high-symbolic.svg"
             onMoved: (v) => AudioService.setVolume(v)
         }
         Rectangle {
-            x: 280; y: 246; width: 44; height: 44; radius: 22
+            x: 260; y: 206; width: 34; height: 34; radius: 17
             color: volumeDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
@@ -795,7 +805,7 @@ Item {
                 anchors.centerIn: parent
                 text: "›"
                 color: root.textColor
-                font.pixelSize: 18
+                font.pixelSize: 16
                 font.family: root.fontFamily
             }
             MouseArea {
@@ -817,7 +827,7 @@ Item {
         visible: root.page !== "home"
 
         DetailHeader {
-            x: 12; y: 12; width: 312
+            x: 10; y: 12; width: 284
             title: root.page === "wifi" ? "Wi-Fi"
                 : root.page === "bluetooth" ? "Bluetooth"
                 : root.page === "notifications" ? "Bildirimler"
@@ -838,10 +848,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
             anchors.topMargin: 52
-            anchors.bottomMargin: 12
+            anchors.bottomMargin: 10
             spacing: 8
 
             RowLayout {
@@ -853,7 +863,7 @@ Item {
                             ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
                             : root._icon + "network-wireless-signal-none-symbolic.svg")
                         : root._icon + "network-wireless-signal-none-symbolic.svg"
-                    iconSize: 18
+                    iconSize: 16
                     iconColor: NetworkService.wifiEnabled ? root.accent : root.mutedColor
                 }
                 Text {
@@ -862,7 +872,7 @@ Item {
                         ? (NetworkService.connectedSsid || "Ağ seçilmedi")
                         : "Wi-Fi Kapalı"
                     color: root.brightColor
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     font.bold: true
                     font.family: root.fontFamily
                     elide: Text.ElideRight
@@ -882,15 +892,15 @@ Item {
                     Layout.fillWidth: true
                     text: "AĞLAR"
                     color: root.mutedColor
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.bold: true
                     font.letterSpacing: 0.4
                     font.family: root.fontFamily
                 }
                 Rectangle {
-                    implicitWidth: scanWifiText.implicitWidth + 20
-                    implicitHeight: 24
-                    radius: 12
+                    implicitWidth: scanWifiText.implicitWidth + 16
+                    implicitHeight: 22
+                    radius: 11
                     color: NetworkService.wifiScanning ? root.accent : "#1F1F24"
                     border.color: root.border
                     border.width: 1
@@ -899,7 +909,7 @@ Item {
                         anchors.centerIn: parent
                         text: NetworkService.wifiScanning ? "Durdur" : "Tara"
                         color: NetworkService.wifiScanning ? "#0A0A0C" : root.textColor
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         font.family: root.fontFamily
                     }
                     MouseArea {
@@ -932,62 +942,91 @@ Item {
                     delegate: Rectangle {
                         id: wifiRow
                         width: wifiList.width
-                        height: 54
-                        radius: 16
+                        height: 52
+                        radius: 14
                         color: wifiRowMouse.containsMouse ? root.hover : root.card
                         border.color: root.border
                         border.width: 1
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
                             spacing: 8
                             ColorizedIcon {
                                 source: NetworkService.wifiSignalIcon(modelData.signalStrength, modelData.connected)
                                 iconSize: 16
                                 iconColor: modelData.connected ? root.accent : root.textColor
                             }
-                            Text {
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: modelData.name || "?"
-                                color: root.textColor
-                                font.pixelSize: 12
-                                font.family: root.fontFamily
-                                elide: Text.ElideRight
+                                spacing: 1
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.name || "?"
+                                    color: root.textColor
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    font.family: root.fontFamily
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: modelData.connected ? "Bağlı"
+                                        : NetworkService.wifiIsSecured(modelData) ? "Kilitli" : "Açık"
+                                    color: modelData.connected ? root.accent : root.mutedColor
+                                    font.pixelSize: 10
+                                    font.family: root.fontFamily
+                                }
                             }
-                            Text {
-                                text: modelData.connected ? "bağlı"
-                                    : NetworkService.wifiIsSecured(modelData) ? "kilitli" : "açık"
-                                color: modelData.connected ? root.accent : root.mutedColor
-                                font.pixelSize: 11
-                                font.family: root.fontFamily
-                            }
-                            Text {
-                                text: modelData.connected ? "Kes"
-                                    : modelData.known ? "Unut" : ""
-                                color: root.mutedColor
-                                font.pixelSize: 11
-                                font.family: root.fontFamily
+                            Rectangle {
+                                height: 24
+                                radius: 12
+                                width: wifiAction.implicitWidth + 16
+                                color: "#1F1F24"
+                                border.color: root.border
+                                border.width: 1
+                                Text {
+                                    id: wifiAction
+                                    anchors.centerIn: parent
+                                    text: modelData.connected ? "Kes" : "Bağlan"
+                                    color: root.textColor
+                                    font.pixelSize: 10
+                                    font.family: root.fontFamily
+                                }
                                 MouseArea {
                                     anchors.fill: parent
-                                    anchors.margins: -4
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
                                         if (modelData.connected)
                                             NetworkService.disconnectWifi()
                                         else
-                                            NetworkService.forgetWifi(modelData)
+                                            root._wifiClick(modelData)
                                     }
+                                }
+                            }
+                            ColorizedIcon {
+                                visible: modelData.known
+                                source: "/usr/share/icons/Adwaita/symbolic/places/user-trash-symbolic.svg"
+                                iconSize: 12
+                                iconColor: root.mutedColor
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: NetworkService.forgetWifi(modelData)
                                 }
                             }
                         }
                         MouseArea {
                             id: wifiRowMouse
                             anchors.fill: parent
-                            anchors.rightMargin: 46
+                            anchors.rightMargin: 86
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root._wifiClick(modelData)
+                            onClicked: {
+                                if (!modelData.connected)
+                                    root._wifiClick(modelData)
+                            }
                         }
                     }
                 }
@@ -997,7 +1036,7 @@ Item {
                     visible: wifiList.count === 0
                     text: NetworkService.wifiScanning ? "Ağ taranıyor…" : "Ağ bulunamadı"
                     color: root.mutedColor
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.family: root.fontFamily
                 }
             }
@@ -1005,20 +1044,20 @@ Item {
             RowLayout {
                 visible: root.wifiPasswordMode
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: 5
                 TextField {
                     id: wifiPassword
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 34
-                    leftPadding: 10; rightPadding: 10
+                    Layout.preferredHeight: 30
+                    leftPadding: 8; rightPadding: 8
                     placeholderText: "Wi-Fi şifresi"
                     echoMode: TextInput.Password
                     color: root.brightColor
                     placeholderTextColor: root.mutedColor
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.family: root.fontFamily
                     background: Rectangle {
-                        radius: 8
+                        radius: 7
                         color: "#1F1F24"
                         border.color: wifiPassword.activeFocus ? root.accent : root.border
                         border.width: 1
@@ -1026,13 +1065,13 @@ Item {
                     onAccepted: root._submitWifi()
                 }
                 Rectangle {
-                    width: 58; height: 34; radius: 8
+                    width: 54; height: 30; radius: 7
                     color: root.accent
                     Text {
                         anchors.centerIn: parent
                         text: "Bağlan"
                         color: "#0A0A0C"
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         font.bold: true
                         font.family: root.fontFamily
                     }
@@ -1043,7 +1082,7 @@ Item {
                     }
                 }
                 Rectangle {
-                    width: 34; height: 34; radius: 8
+                    width: 30; height: 30; radius: 7
                     color: "#1F1F24"
                     border.color: root.border
                     border.width: 1
@@ -1051,7 +1090,7 @@ Item {
                         anchors.centerIn: parent
                         text: "×"
                         color: root.textColor
-                        font.pixelSize: 14
+                        font.pixelSize: 13
                         font.family: root.fontFamily
                     }
                     MouseArea {
@@ -1067,7 +1106,7 @@ Item {
                 Layout.fillWidth: true
                 text: root.wifiError
                 color: root.mutedColor
-                font.pixelSize: 11
+                font.pixelSize: 10
                 wrapMode: Text.Wrap
                 font.family: root.fontFamily
             }
@@ -1080,10 +1119,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
             anchors.topMargin: 52
-            anchors.bottomMargin: 12
+            anchors.bottomMargin: 10
             spacing: 8
 
             RowLayout {
@@ -1095,7 +1134,7 @@ Item {
                             ? root._icon + "network-bluetooth-connected-symbolic.svg"
                             : root._icon + "network-bluetooth-activated-symbolic.svg")
                         : root._icon + "network-bluetooth-inactive-symbolic.svg"
-                    iconSize: 18
+                    iconSize: 16
                     iconColor: NetworkService.btEnabled ? root.accent : root.mutedColor
                 }
                 Text {
@@ -1106,7 +1145,7 @@ Item {
                             : "Bluetooth Açık")
                         : "Bluetooth Kapalı"
                     color: root.brightColor
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     font.bold: true
                     font.family: root.fontFamily
                     elide: Text.ElideRight
@@ -1123,15 +1162,15 @@ Item {
                     Layout.fillWidth: true
                     text: "CİHAZLAR"
                     color: root.mutedColor
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.bold: true
                     font.letterSpacing: 0.4
                     font.family: root.fontFamily
                 }
                 Rectangle {
-                    implicitWidth: scanBtText.implicitWidth + 20
-                    implicitHeight: 24
-                    radius: 12
+                    implicitWidth: scanBtText.implicitWidth + 16
+                    implicitHeight: 22
+                    radius: 11
                     color: NetworkService.btDiscovering ? root.accent : "#1F1F24"
                     border.color: root.border
                     border.width: 1
@@ -1140,7 +1179,7 @@ Item {
                         anchors.centerIn: parent
                         text: NetworkService.btDiscovering ? "Durdur" : "Tara"
                         color: NetworkService.btDiscovering ? "#0A0A0C" : root.textColor
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         font.family: root.fontFamily
                     }
                     MouseArea {
@@ -1173,60 +1212,72 @@ Item {
                     delegate: Rectangle {
                         id: btRow
                         width: btList.width
-                        height: 54
-                        radius: 16
+                        height: 52
+                        radius: 14
                         color: btRowMouse.containsMouse ? root.hover : root.card
                         border.color: root.border
                         border.width: 1
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.leftMargin: 10
+                            anchors.rightMargin: 10
                             spacing: 8
                             ColorizedIcon {
                                 source: NetworkService.btIconSource(modelData)
                                 iconSize: 16
                                 iconColor: modelData.connected ? root.accent : root.textColor
                             }
-                            Text {
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: NetworkService.btDisplayName(modelData)
-                                color: root.textColor
-                                font.pixelSize: 12
-                                font.family: root.fontFamily
-                                elide: Text.ElideRight
+                                spacing: 1
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: NetworkService.btDisplayName(modelData)
+                                    color: root.textColor
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    font.family: root.fontFamily
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: {
+                                        var pct = NetworkService.btBatteryPct(modelData)
+                                        if (modelData.connected)
+                                            return pct >= 0 ? "Bağlı · %" + pct : "Bağlı"
+                                        return modelData.paired ? "Eşleşmiş" : "Eşleşmemiş"
+                                    }
+                                    color: modelData.connected ? root.accent : root.mutedColor
+                                    font.pixelSize: 10
+                                    font.family: root.fontFamily
+                                }
                             }
-                            Text {
-                                visible: NetworkService.btBatteryPct(modelData) >= 0
-                                text: "%" + Math.max(0, NetworkService.btBatteryPct(modelData))
-                                color: root.mutedColor
-                                font.pixelSize: 11
-                                font.family: root.fontFamily
-                            }
-                            Text {
-                                text: modelData.connected ? "bağlı" : "bağlan"
-                                color: modelData.connected ? root.accent : root.mutedColor
-                                font.pixelSize: 11
-                                font.family: root.fontFamily
-                            }
-                            Text {
-                                visible: modelData.connected
-                                text: "Kes"
-                                color: root.mutedColor
-                                font.pixelSize: 11
-                                font.family: root.fontFamily
+                            Rectangle {
+                                height: 24
+                                radius: 12
+                                width: btAction.implicitWidth + 16
+                                color: "#1F1F24"
+                                border.color: root.border
+                                border.width: 1
+                                Text {
+                                    id: btAction
+                                    anchors.centerIn: parent
+                                    text: modelData.connected ? "Kes" : "Bağlan"
+                                    color: root.textColor
+                                    font.pixelSize: 10
+                                    font.family: root.fontFamily
+                                }
                                 MouseArea {
                                     anchors.fill: parent
-                                    anchors.margins: -4
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: NetworkService.connectBt(modelData)
                                 }
                             }
-                            Text {
-                                text: modelData.paired ? "Unut" : ""
-                                color: root.mutedColor
-                                font.pixelSize: 11
-                                font.family: root.fontFamily
+                            ColorizedIcon {
+                                visible: modelData.paired
+                                source: "/usr/share/icons/Adwaita/symbolic/places/user-trash-symbolic.svg"
+                                iconSize: 12
+                                iconColor: root.mutedColor
                                 MouseArea {
                                     anchors.fill: parent
                                     anchors.margins: -4
@@ -1238,7 +1289,7 @@ Item {
                         MouseArea {
                             id: btRowMouse
                             anchors.fill: parent
-                            anchors.rightMargin: modelData.connected ? 76 : 40
+                            anchors.rightMargin: 86
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
@@ -1254,7 +1305,7 @@ Item {
                     visible: btList.count === 0
                     text: NetworkService.btDiscovering ? "Cihaz taranıyor…" : "Cihaz bulunamadı"
                     color: root.mutedColor
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.family: root.fontFamily
                 }
             }
@@ -1267,8 +1318,8 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
             anchors.topMargin: 52
             anchors.bottomMargin: 12
             spacing: 8
@@ -1276,15 +1327,15 @@ Item {
             // Rahatsız Etme kapsülü
             Rectangle {
                 Layout.fillWidth: true
-                height: 44
-                radius: 16
+                height: 40
+                radius: 14
                 color: root.card
                 border.color: root.border
                 border.width: 1
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
+                    anchors.leftMargin: 10
                     anchors.rightMargin: 10
                     spacing: 8
                     ColorizedIcon {
@@ -1298,7 +1349,7 @@ Item {
                         Layout.fillWidth: true
                         text: "Rahatsız Etme"
                         color: root.textColor
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                         font.family: root.fontFamily
                     }
                     Toggle {
@@ -1347,7 +1398,7 @@ Item {
                     visible: root._notifCount === 0
                     text: "Bildirim yok"
                     color: root.mutedColor
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.family: root.fontFamily
                 }
             }
@@ -1360,29 +1411,29 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
             anchors.topMargin: 52
-            anchors.bottomMargin: 12
+            anchors.bottomMargin: 10
             spacing: 8
 
             // Çıkış kartı
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 116
-                radius: 18
+                Layout.preferredHeight: 88
+                radius: 16
                 color: root.card
                 border.color: root.border
                 border.width: 1
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 6
+                    anchors.margins: 8
+                    spacing: 3
 
                     Text {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 20
+                        Layout.preferredHeight: 16
                         text: root._shortDeviceName(AudioService.defaultOutput, false)
                         color: root.brightColor
                         font.pixelSize: 12
@@ -1394,19 +1445,20 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 38
-                        spacing: 8
+                        Layout.preferredHeight: 28
+                        spacing: 6
 
                         CapsuleSlider {
                             Layout.fillWidth: true
-                            height: 38
+                            height: 28
+                            valueRightMargin: 12
                             value: AudioService.volume
                             iconFile: "audio-volume-high-symbolic.svg"
                             onMoved: (v) => AudioService.setVolume(v)
                         }
 
                         Rectangle {
-                            width: 38; height: 38; radius: 19
+                            width: 28; height: 28; radius: 14
                             color: AudioService.muted ? root.accent : "#1F1F24"
                             border.color: AudioService.muted ? root.accent : root.border
                             border.width: 1
@@ -1415,7 +1467,7 @@ Item {
                                 source: AudioService.muted
                                     ? root._icon + "audio-volume-muted-symbolic.svg"
                                     : root._icon + "audio-volume-high-symbolic.svg"
-                                iconSize: 16
+                                iconSize: 14
                                 iconColor: AudioService.muted ? "#0A0A0C" : root.textColor
                             }
                             MouseArea {
@@ -1428,7 +1480,7 @@ Item {
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 26
+                        Layout.preferredHeight: 22
                         Flickable {
                             anchors.fill: parent
                             contentWidth: outRow.width
@@ -1437,13 +1489,13 @@ Item {
                             boundsBehavior: Flickable.StopAtBounds
                             Row {
                                 id: outRow
-                                spacing: 6
+                                spacing: 5
                                 Repeater {
                                     model: AudioService.outputDevices
                                     delegate: Rectangle {
-                                        height: 26
-                                        radius: 13
-                                        width: chipLabel.implicitWidth + 20
+                                        height: 22
+                                        radius: 11
+                                        width: chipLabel.implicitWidth + 16
                                         color: AudioService.defaultOutput === modelData
                                             ? root.accent : "#1F1F24"
                                         border.color: root.border
@@ -1454,7 +1506,7 @@ Item {
                                             text: root._shortDeviceName(modelData, false)
                                             color: AudioService.defaultOutput === modelData
                                                 ? "#0A0A0C" : root.textColor
-                                            font.pixelSize: 11
+                                            font.pixelSize: 10
                                             font.family: root.fontFamily
                                         }
                                         MouseArea {
@@ -1473,20 +1525,20 @@ Item {
             // Giriş kartı
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 116
-                radius: 18
+                Layout.preferredHeight: 88
+                radius: 16
                 color: root.card
                 border.color: root.border
                 border.width: 1
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 6
+                    anchors.margins: 8
+                    spacing: 3
 
                     Text {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 20
+                        Layout.preferredHeight: 16
                         text: root._shortDeviceName(AudioService.defaultInput, true)
                         color: root.brightColor
                         font.pixelSize: 12
@@ -1498,19 +1550,20 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 38
-                        spacing: 8
+                        Layout.preferredHeight: 28
+                        spacing: 6
 
                         CapsuleSlider {
                             Layout.fillWidth: true
-                            height: 38
+                            height: 28
+                            valueRightMargin: 12
                             value: AudioService.micVolume
                             iconFile: "microphone-sensitivity-high-symbolic.svg"
                             onMoved: (v) => AudioService.setMicVolume(v)
                         }
 
                         Rectangle {
-                            width: 38; height: 38; radius: 19
+                            width: 28; height: 28; radius: 14
                             color: AudioService.micMuted ? root.accent : "#1F1F24"
                             border.color: AudioService.micMuted ? root.accent : root.border
                             border.width: 1
@@ -1519,7 +1572,7 @@ Item {
                                 source: AudioService.micMuted
                                     ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
                                     : root._icon + "microphone-sensitivity-high-symbolic.svg"
-                                iconSize: 16
+                                iconSize: 14
                                 iconColor: AudioService.micMuted ? "#0A0A0C" : root.textColor
                             }
                             MouseArea {
@@ -1532,7 +1585,7 @@ Item {
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 26
+                        Layout.preferredHeight: 22
                         Flickable {
                             anchors.fill: parent
                             contentWidth: inRow.width
@@ -1541,13 +1594,13 @@ Item {
                             boundsBehavior: Flickable.StopAtBounds
                             Row {
                                 id: inRow
-                                spacing: 6
+                                spacing: 5
                                 Repeater {
                                     model: AudioService.inputDevices
                                     delegate: Rectangle {
-                                        height: 26
-                                        radius: 13
-                                        width: chipLabel2.implicitWidth + 20
+                                        height: 22
+                                        radius: 11
+                                        width: chipLabel2.implicitWidth + 16
                                         color: AudioService.defaultInput === modelData
                                             ? root.accent : "#1F1F24"
                                         border.color: root.border
@@ -1558,7 +1611,7 @@ Item {
                                             text: root._shortDeviceName(modelData, true)
                                             color: AudioService.defaultInput === modelData
                                                 ? "#0A0A0C" : root.textColor
-                                            font.pixelSize: 11
+                                            font.pixelSize: 10
                                             font.family: root.fontFamily
                                         }
                                         MouseArea {
@@ -1578,7 +1631,7 @@ Item {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 18
+                radius: 16
                 color: root.card
                 border.color: root.border
                 border.width: 1
@@ -1586,7 +1639,7 @@ Item {
                 ListView {
                     id: appList
                     anchors.fill: parent
-                    anchors.margins: 10
+                    anchors.margins: 8
                     clip: true
                     spacing: 4
                     model: AudioService.appStreams
@@ -1601,21 +1654,22 @@ Item {
                     }
                     delegate: Item {
                         width: appList.width
-                        height: 32
+                        height: 28
                         Text {
-                            width: 78
+                            width: 76
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData ? String(modelData.name) : ""
                             color: root.textColor
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             font.family: root.fontFamily
                             elide: Text.ElideRight
                         }
                         CapsuleSlider {
-                            x: 86
-                            width: parent.width - 86
-                            height: 32
+                            x: 82
+                            width: parent.width - 82
+                            height: 28
                             showIcon: false
+                            valueRightMargin: 12
                             value: modelData && modelData.audio ? modelData.audio.volume : 0
                             onMoved: (v) => AudioService.setAppVolume(modelData, v)
                         }
@@ -1627,7 +1681,7 @@ Item {
                     visible: AudioService.appStreams.length === 0
                     text: "Aktif uygulama sesi yok"
                     color: root.mutedColor
-                    font.pixelSize: 11
+                    font.pixelSize: 10
                     font.family: root.fontFamily
                 }
             }
@@ -1640,30 +1694,30 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
             anchors.topMargin: 52
-            anchors.bottomMargin: 12
-            spacing: 8
+            anchors.bottomMargin: 4
+            spacing: 4
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 44
-                radius: 16
+                height: 36
+                radius: 14
                 color: root.card
                 border.color: root.border
                 border.width: 1
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 12
-                    anchors.rightMargin: 10
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 8
                     spacing: 8
                     Text {
                         Layout.fillWidth: true
                         text: "Tüm Ekranları Birlikte Ayarla"
                         color: root.brightColor
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                         font.family: root.fontFamily
                         elide: Text.ElideRight
                     }
@@ -1676,31 +1730,31 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 88
-                radius: 18
+                height: 72
+                radius: 16
                 color: root.card
                 border.color: root.border
                 border.width: 1
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 8
+                    anchors.margins: 10
+                    spacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 20
-                        spacing: 8
+                        Layout.preferredHeight: 18
+                        spacing: 7
                         ColorizedIcon {
                             source: root._icon + "computer-symbolic.svg"
-                            iconSize: 16
+                            iconSize: 14
                             iconColor: root.accent
                         }
                         Text {
                             Layout.fillWidth: true
                             text: "Dahili Ekran"
                             color: root.brightColor
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             font.bold: true
                             font.family: root.fontFamily
                             elide: Text.ElideRight
@@ -1708,7 +1762,7 @@ Item {
                         Text {
                             text: "%" + Math.round(BrightnessService.value * 100)
                             color: root.brightColor
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             font.bold: true
                             font.family: root.fontFamily
                         }
@@ -1716,7 +1770,7 @@ Item {
 
                     CapsuleSlider {
                         Layout.fillWidth: true
-                        height: 36
+                        height: 28
                         showIcon: false
                         showValue: false
                         value: BrightnessService.value
@@ -1732,31 +1786,31 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 88
-                radius: 18
+                height: 72
+                radius: 16
                 color: root.card
                 border.color: root.border
                 border.width: 1
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 8
+                    anchors.margins: 10
+                    spacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 20
-                        spacing: 8
+                        Layout.preferredHeight: 18
+                        spacing: 7
                         ColorizedIcon {
                             source: root._icon + "computer-symbolic.svg"
-                            iconSize: 16
+                            iconSize: 14
                             iconColor: BrightnessService.externalAvailable ? root.accent : root.mutedColor
                         }
                         Text {
                             Layout.fillWidth: true
                             text: BrightnessService.externalName || "Harici Monitör"
                             color: BrightnessService.externalAvailable ? root.brightColor : root.mutedColor
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             font.bold: true
                             font.family: root.fontFamily
                             elide: Text.ElideRight
@@ -1765,7 +1819,7 @@ Item {
                             text: BrightnessService.externalAvailable
                                 ? "%" + Math.round(BrightnessService.externalValue * 100) : "—"
                             color: BrightnessService.externalAvailable ? root.brightColor : root.mutedColor
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             font.bold: true
                             font.family: root.fontFamily
                         }
@@ -1773,7 +1827,7 @@ Item {
 
                     CapsuleSlider {
                         Layout.fillWidth: true
-                        height: 36
+                        height: 28
                         showIcon: false
                         showValue: false
                         enabled: BrightnessService.externalAvailable
@@ -1794,31 +1848,31 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
             anchors.topMargin: 52
-            anchors.bottomMargin: 12
-            spacing: 7
+            anchors.bottomMargin: 10
+            spacing: 4
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                spacing: 8
                 ColorizedIcon {
                     source: root._icon + PowerService.batteryIcon
-                    iconSize: 28
+                    iconSize: 22
                     iconColor: root.accent
                 }
                 Text {
                     text: PowerService.batteryPercentText
                     color: root.brightColor
-                    font.pixelSize: 26
+                    font.pixelSize: 20
                     font.bold: true
                     font.family: root.fontFamily
                 }
                 Rectangle {
-                    width: statusLabel.implicitWidth + 18
-                    height: 22
-                    radius: 11
+                    width: statusLabel.implicitWidth + 16
+                    height: 20
+                    radius: 10
                     color: "#1F1F24"
                     border.color: root.border
                     border.width: 1
@@ -1827,62 +1881,63 @@ Item {
                         anchors.centerIn: parent
                         text: PowerService.onBatteryPower ? "Pilde" : "Prizde"
                         color: root.textColor
-                        font.pixelSize: 11
+                        font.pixelSize: 10
                         font.family: root.fontFamily
                     }
                 }
                 Item { Layout.fillWidth: true }
             }
 
-            Rectangle {
-                Layout.fillWidth: true
-                height: 6
-                radius: 3
-                color: "#1F1F24"
-                Rectangle {
-                    width: parent.width * Math.max(0, Math.min(1, PowerService.battery?.percentage || 0))
-                    height: parent.height
-                    radius: 3
-                    color: root.accent
-                }
-            }
-
             Text {
                 Layout.fillWidth: true
                 text: "GÜÇ PROFİLİ"
                 color: root.mutedColor
-                font.pixelSize: 11
+                font.pixelSize: 10
                 font.bold: true
                 font.letterSpacing: 0.4
                 font.family: root.fontFamily
             }
 
-            Rectangle {
+            Item {
+                id: segment
                 Layout.fillWidth: true
-                height: 34
-                radius: 17
-                color: root.card
-                border.color: root.border
-                border.width: 1
+                height: 32
+                readonly property real segW: (width - 12) / 3
+                readonly property int idx: Math.max(0, PowerService.profileOrder.indexOf(PowerService.displayMode))
 
-                RowLayout {
+                Rectangle {
                     anchors.fill: parent
-                    anchors.margins: 3
+                    radius: 16
+                    color: root.card
+                }
+
+                Rectangle {
+                    x: 3 + segment.idx * (segment.segW + 3)
+                    y: 3
+                    width: segment.segW
+                    height: 26
+                    radius: 13
+                    color: root.accent
+                    Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                }
+
+                Row {
+                    x: 3
+                    y: 3
                     spacing: 3
                     Repeater {
                         model: PowerService.profileOrder
-                        delegate: Rectangle {
-                            Layout.fillWidth: true
-                            height: 28
-                            radius: 14
-                            color: PowerService.mode === modelData ? root.accent : "transparent"
+                        delegate: Item {
+                            width: segment.segW
+                            height: 26
                             Text {
                                 anchors.centerIn: parent
                                 text: PowerService.profileLabel(modelData)
-                                color: PowerService.mode === modelData ? "#0A0A0C" : root.textColor
-                                font.pixelSize: 11
+                                color: PowerService.displayMode === modelData ? "#0A0A0C" : root.textColor
+                                font.pixelSize: 10
                                 font.bold: true
                                 font.family: root.fontFamily
+                                Behavior on color { ColorAnimation { duration: 150 } }
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -1892,12 +1947,20 @@ Item {
                         }
                     }
                 }
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 16
+                    color: "transparent"
+                    border.color: root.border
+                    border.width: 1
+                }
             }
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 46
-                radius: 16
+                height: 48
+                radius: 14
                 color: root.card
                 border.color: root.border
                 border.width: 1
@@ -1906,18 +1969,18 @@ Item {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
-                    anchors.topMargin: 8
-                    anchors.bottomMargin: 8
+                    anchors.topMargin: 10
+                    anchors.bottomMargin: 10
                     spacing: 8
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 1
+                        spacing: 0
                         Text {
                             text: PowerService.chargeLimitEnabled
                                 ? "Şarj Sınırı (%" + PowerService.chargeThreshold + ")"
                                 : "Şarj Sınırı"
                             color: root.textColor
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             font.bold: true
                             font.family: root.fontFamily
                         }
@@ -1927,7 +1990,7 @@ Item {
                                 ? "Pil %" + PowerService.chargeThreshold + "'de şarjı durdurur"
                                 : "Kapalı — pil tam şarj olur"
                             color: root.mutedColor
-                            font.pixelSize: 11
+                            font.pixelSize: 10
                             font.family: root.fontFamily
                             elide: Text.ElideRight
                         }
@@ -1941,8 +2004,8 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 58
-                radius: 16
+                height: 60
+                radius: 14
                 color: root.card
                 border.color: root.border
                 border.width: 1
@@ -1951,16 +2014,16 @@ Item {
                     anchors.fill: parent
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
-                    anchors.topMargin: 8
-                    anchors.bottomMargin: 8
+                    anchors.topMargin: 10
+                    anchors.bottomMargin: 10
                     spacing: 8
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 1
+                        spacing: 0
                         Text {
                             text: "Pilde Otomatik Tasarruf"
                             color: root.textColor
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             font.bold: true
                             font.family: root.fontFamily
                         }
@@ -1968,7 +2031,7 @@ Item {
                             Layout.fillWidth: true
                             text: "Pilden çıkınca otomatik Tasarruf moduna geçer"
                             color: root.mutedColor
-                            font.pixelSize: 11
+                            font.pixelSize: 10
                             font.family: root.fontFamily
                             wrapMode: Text.WordWrap
                             maximumLineCount: 2
@@ -1983,8 +2046,8 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 70
-                radius: 16
+                height: 64
+                radius: 14
                 color: root.card
                 border.color: root.border
                 border.width: 1
@@ -1992,17 +2055,17 @@ Item {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 10
-                    spacing: 6
+                    spacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 20
+                        Layout.preferredHeight: 18
                         spacing: 8
                         Text {
                             Layout.fillWidth: true
                             text: "Uyku Zamanlayıcı"
                             color: root.textColor
-                            font.pixelSize: 12
+                            font.pixelSize: 11
                             font.family: root.fontFamily
                             elide: Text.ElideRight
                         }
@@ -2010,21 +2073,21 @@ Item {
                             text: PowerService.sleepMinutes === 0
                                 ? "Kapalı" : PowerService.sleepMinutes + " dk"
                             color: root.mutedColor
-                            font.pixelSize: 12
+                            font.pixelSize: 10
                             font.family: root.fontFamily
                         }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 24
-                        spacing: 4
+                        Layout.preferredHeight: 22
+                        spacing: 3
                         Repeater {
                             model: PowerService.sleepOptions
                             delegate: Rectangle {
                                 Layout.fillWidth: true
-                                height: 24
-                                radius: 12
+                                height: 22
+                                radius: 11
                                 color: PowerService.sleepMinutes === modelData ? root.accent : "#1F1F24"
                                 border.color: root.border
                                 border.width: 1
@@ -2032,7 +2095,7 @@ Item {
                                     anchors.centerIn: parent
                                     text: modelData === 0 ? "Kapalı" : modelData
                                     color: PowerService.sleepMinutes === modelData ? "#0A0A0C" : root.textColor
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                     font.family: root.fontFamily
                                 }
                                 MouseArea {
@@ -2054,11 +2117,11 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 12
-            anchors.rightMargin: 12
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
             anchors.topMargin: 52
-            anchors.bottomMargin: 12
-            spacing: 8
+            anchors.bottomMargin: 10
+            spacing: 5
 
             PowerRow {
                 iconFile: "system-lock-screen-symbolic.svg"
@@ -2069,6 +2132,12 @@ Item {
                 iconFile: "system-suspend-symbolic.svg"
                 labelText: "Uyku Modu"
                 action: "suspend"
+            }
+            PowerRow {
+                iconFile: "/usr/share/icons/Adwaita/symbolic/actions/system-log-out-symbolic.svg"
+                labelText: "Oturumu Kapat"
+                action: "logout"
+                armed: root.armedAction === "logout"
             }
             PowerRow {
                 iconFile: "system-reboot-symbolic.svg"

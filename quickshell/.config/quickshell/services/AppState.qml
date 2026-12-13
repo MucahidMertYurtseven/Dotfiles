@@ -20,18 +20,19 @@ QtObject {
     property double popupOpenedAt: 0         // açılma zamanı (ms)
     property string controlCenterSection: "home" // hedef sayfa: home/wifi/bluetooth/notifications/battery/brightness/audio/power
     property string controlCenterPage: "home"    // o an gösterilen sayfa
-    property int controlCenterHeight: 302        // Kontrol Merkezi kapsül yüksekliği
+    property int controlCenterHeight: 256        // Kontrol Merkezi kapsül yüksekliği
     property bool controlCenterKeyboard: false   // Wi-Fi şifre alanı gibi yazı gerektiren durumlar
     property int controlCenterRequest: 0         // aynı bölüme tekrar tıklamada sayfa/odak tetikleyicisi
 
     // Tek kaynak: Kontrol Merkezi kapsül yükseklikleri.
     function controlCenterPageHeight(page) {
         switch (page) {
-            case "home": return 302
-            case "power": return 292
-            case "battery": return 372
-            case "brightness": return 300
-            default: return 400
+            case "home": return 256
+            case "power": return 284
+            case "battery": return 324
+            case "brightness": return 244
+            case "volume": return 340
+            default: return 360
         }
     }
 

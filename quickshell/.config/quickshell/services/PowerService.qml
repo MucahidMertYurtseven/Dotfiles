@@ -12,17 +12,19 @@ Item {
     visible: false
 
     property string mode: "Balanced"
+    property string optimisticMode: ""
+    readonly property string displayMode: optimisticMode !== "" ? optimisticMode : mode
     readonly property var modes: ["Performance", "Balanced", "Power Saver"]
     readonly property var profileOrder: ["Power Saver", "Balanced", "Performance"]
     property int sleepMinutes: 10
     readonly property var sleepOptions: [5, 10, 15, 30, 60, 0]
 
-    readonly property string modeLabel: mode === "Power Saver"
+    readonly property string modeLabel: displayMode === "Power Saver"
         ? "Tasarruf"
-        : mode === "Performance" ? "Performans" : "Dengeli"
-    readonly property string modeIcon: mode === "Power Saver"
+        : displayMode === "Performance" ? "Performans" : "Dengeli"
+    readonly property string modeIcon: displayMode === "Power Saver"
         ? "eco-symbolic.svg"
-        : mode === "Performance" ? "bolt-symbolic.svg" : "balance-symbolic.svg"
+        : displayMode === "Performance" ? "bolt-symbolic.svg" : "balance-symbolic.svg"
 
     function profileLabel(m) {
         switch (m) {
@@ -34,7 +36,7 @@ Item {
     }
 
     function nextMode() {
-        var i = profileOrder.indexOf(mode)
+        var i = profileOrder.indexOf(displayMode)
         if (i < 0) i = 1
         return profileOrder[(i + 1) % profileOrder.length]
     }
@@ -69,7 +71,9 @@ Item {
     }
 
     function setMode(m) {
-        mode = m
+        if (!m) return
+        optimisticMode = m
+        optimisticTimer.restart()
         core.send("power_profile_set", { profile: m })
     }
 
@@ -106,7 +110,13 @@ Item {
         id: core
         onMessage: function(topic, data) {
             if (topic !== "power" || !data) return
-            if (data.mode !== undefined) root.mode = data.mode
+            if (data.mode !== undefined) {
+                root.mode = data.mode
+                if (root.optimisticMode !== "" && data.mode === root.optimisticMode) {
+                    root.optimisticMode = ""
+                    optimisticTimer.stop()
+                }
+            }
             if (data.batteryHealth !== undefined && data.batteryHealth > 0)
                 root.batteryHealth = data.batteryHealth
             if (data.chargeLimitEnabled !== undefined)
@@ -123,6 +133,13 @@ Item {
             if (data.autoBatterySaver !== undefined) root.autoBatterySaver = data.autoBatterySaver
             root.chargeLimitError = data.error !== undefined ? String(data.error) : ""
         }
+    }
+
+    Timer {
+        id: optimisticTimer
+        interval: 2000
+        repeat: false
+        onTriggered: root.optimisticMode = ""
     }
 
     Timer {

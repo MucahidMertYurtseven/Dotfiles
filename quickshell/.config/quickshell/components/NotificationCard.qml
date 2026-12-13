@@ -21,7 +21,7 @@ Item {
 
     readonly property bool hovered: cardMouse.containsMouse || closeMouse.containsMouse
 
-    implicitHeight: Math.max(60, content.implicitHeight + 24)
+    implicitHeight: Math.max(56, content.implicitHeight + 20)
     height: implicitHeight
     width: parent ? parent.width : 0
 
@@ -46,10 +46,10 @@ Item {
     RowLayout {
         id: content
         anchors.fill: parent
-        anchors.leftMargin: 12
-        anchors.rightMargin: 12
-        anchors.topMargin: 12
-        anchors.bottomMargin: 12
+        anchors.leftMargin: 10
+        anchors.rightMargin: 10
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
         spacing: 8
 
         Rectangle {
