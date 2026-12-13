@@ -12,6 +12,7 @@ import qs.components
 Item {
     id: root
     property Item theme: null
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal batteryClicked()
     signal brightnessClicked()
@@ -56,16 +57,27 @@ Item {
 
             // Pil yüzdesi
             Item {
-                width: batteryCapsule.width + 2
+                width: 62
                 height: 32
 
-                BatteryCapsuleIcon {
-                    id: batteryCapsule
+                Row {
                     anchors.centerIn: parent
-                    percent: root._batPct
-                    charging: root._charging
-                    showLabel: true
-                    labelColor: theme ? theme.text : "#E4E4E8"
+                    spacing: 3
+                    ColorizedIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: root._icon + PowerService.batteryIconName(root._batPct, root._charging)
+                        iconSize: 20
+                        iconColor: root._charging ? "#34C759"
+                            : root._batPct <= 20 ? "#EF4444" : "#E4E4E8"
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "%" + root._batPct
+                        color: theme ? theme.text : "#E4E4E8"
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        font.family: theme ? theme.fontFamily : "Inter"
+                    }
                 }
 
                 MouseArea {
@@ -82,11 +94,11 @@ Item {
             // Parlaklık
             Item {
                 width: 26; height: 32
-                BrightnessSunIcon {
+                ColorizedIcon {
                     anchors.centerIn: parent
-                    iconSize: 16
-                    value: BrightnessService.value
-                    iconColor: theme ? theme.accentBright : "#E4E4E8"
+                    source: root._icon + BrightnessService.brightnessIconName(BrightnessService.value)
+                    iconSize: 18
+                    iconColor: "#E4E4E8"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -108,13 +120,11 @@ Item {
             // Ses
             Item {
                 width: 26; height: 32
-                VolumeWaveIcon {
+                ColorizedIcon {
                     anchors.centerIn: parent
-                    iconSize: 17
-                    value: AudioService.volume
-                    muted: AudioService.muted
-                    iconColor: AudioService.muted ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
-                    passiveColor: "#3A3A42"
+                    source: root._icon + AudioService.volumeIconName(AudioService.volume, AudioService.muted)
+                    iconSize: 20
+                    iconColor: "#E4E4E8"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

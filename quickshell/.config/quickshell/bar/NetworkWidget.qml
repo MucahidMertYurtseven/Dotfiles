@@ -10,6 +10,7 @@ import qs.components
 Item {
     id: root
     property Item theme: null
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal wifiClicked()
     signal bluetoothClicked()
@@ -33,15 +34,15 @@ Item {
             // Wi-Fi ikonu
             Item {
                 width: 24; height: 32
-                WifiSignalIcon {
+                ColorizedIcon {
                     anchors.centerIn: parent
+                    source: root._icon + NetworkService.wifiSignalName(
+                        NetworkService.connectedSignal,
+                        !!NetworkService.connectedWifi,
+                        NetworkService.wifiEnabled)
                     iconSize: 16
-                    strength: NetworkService.connectedSignal
-                    connected: !!NetworkService.connectedWifi
-                    enabled: NetworkService.wifiEnabled
-                    activeColor: NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#E4E4E8")
-                    passiveColor: "#3A3A42"
-                    inactiveColor: "#52525B"
+                    iconColor: !NetworkService.wifiEnabled || !NetworkService.connectedWifi
+                        ? "#52525B" : "#E4E4E8"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -57,12 +58,14 @@ Item {
             // Bluetooth ikonu
             Item {
                 width: 28; height: 32
-                SfIcon {
+                ColorizedIcon {
                     anchors.centerIn: parent
+                    source: root._icon + (!NetworkService.btEnabled
+                        ? "bluetooth_disabled.svg"
+                        : NetworkService.btConnectedCount > 0 ? "bluetooth_connected.svg" : "bluetooth.svg")
                     iconSize: 16
-                    name: NetworkService.btEnabled ? "bluetooth.svg" : "bluetooth-slash.svg"
                     iconColor: !NetworkService.btEnabled ? "#52525B"
-                        : NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : "#9A9AA2"
+                        : NetworkService.btConnectedCount > 0 ? "#E4E4E8" : "#9A9AA2"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

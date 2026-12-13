@@ -28,6 +28,7 @@ Item {
     readonly property color textColor: "#E4E4E8"
     readonly property color brightColor: theme ? theme.textBright : "#F0F0F4"
     readonly property color mutedColor: "#9A9AA2"
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
     readonly property int _notifCount: notificationModel ? notificationModel.count : 0
 
@@ -340,30 +341,28 @@ Item {
                 NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
             }
         }
-        BrightnessSunIcon {
+        ColorizedIcon {
             visible: cs.showIcon && cs.iconType === "brightness"
             x: cs.innerPad
             anchors.verticalCenter: parent.verticalCenter
+            source: root._icon + BrightnessService.brightnessIconName(cs.displayValue)
             iconSize: 14
-            value: cs.displayValue
             iconColor: "#E4E4E8"
         }
-        VolumeWaveIcon {
+        ColorizedIcon {
             visible: cs.showIcon && cs.iconType === "volume"
             x: cs.innerPad
             anchors.verticalCenter: parent.verticalCenter
+            source: root._icon + AudioService.volumeIconName(cs.displayValue, cs.iconMuted)
             iconSize: 14
-            value: cs.displayValue
-            muted: cs.iconMuted
             iconColor: "#E4E4E8"
-            passiveColor: "#3A3A42"
         }
-        SfIcon {
+        ColorizedIcon {
             visible: cs.showIcon && cs.iconType === "microphone"
             x: cs.innerPad
             anchors.verticalCenter: parent.verticalCenter
+            source: root._icon + (cs.iconMuted ? "mic_off.svg" : "mic.svg")
             iconSize: 14
-            name: cs.iconMuted ? "mic-slash.svg" : "mic.svg"
             iconColor: "#E4E4E8"
         }
         Text {
@@ -386,30 +385,28 @@ Item {
             width: fillRect.width
             height: cs.height
             clip: true
-            BrightnessSunIcon {
+            ColorizedIcon {
                 visible: cs.showIcon && cs.iconType === "brightness"
                 x: cs.innerPad
                 anchors.verticalCenter: parent.verticalCenter
+                source: root._icon + BrightnessService.brightnessIconName(cs.displayValue)
                 iconSize: 14
-                value: cs.displayValue
                 iconColor: "#0A0A0C"
             }
-            VolumeWaveIcon {
+            ColorizedIcon {
                 visible: cs.showIcon && cs.iconType === "volume"
                 x: cs.innerPad
                 anchors.verticalCenter: parent.verticalCenter
+                source: root._icon + AudioService.volumeIconName(cs.displayValue, cs.iconMuted)
                 iconSize: 14
-                value: cs.displayValue
-                muted: cs.iconMuted
                 iconColor: "#0A0A0C"
-                passiveColor: "#0A0A0C"
             }
-            SfIcon {
+            ColorizedIcon {
                 visible: cs.showIcon && cs.iconType === "microphone"
                 x: cs.innerPad
                 anchors.verticalCenter: parent.verticalCenter
+                source: root._icon + (cs.iconMuted ? "mic_off.svg" : "mic.svg")
                 iconSize: 14
-                name: cs.iconMuted ? "mic-slash.svg" : "mic.svg"
                 iconColor: "#0A0A0C"
             }
             Text {
@@ -490,31 +487,27 @@ Item {
             width: 26; height: 26; radius: 13
             color: row.active ? root.accent : "#1F1F24"
 
-            WifiSignalIcon {
+            ColorizedIcon {
                 visible: row.iconKind === "wifi"
                 anchors.centerIn: parent
+                source: root._icon + NetworkService.wifiSignalName(
+                    row.wifiStrength, row.wifiConnected, row.wifiEnabled)
                 iconSize: 15
-                strength: row.wifiStrength
-                connected: row.wifiConnected
-                enabled: row.wifiEnabled
-                activeColor: row.active ? "#0A0A0C" : root.mutedColor
-                passiveColor: row.active ? "#9A9AA2" : "#3A3A42"
-                inactiveColor: root.mutedColor
+                iconColor: row.active ? "#0A0A0C" : "#9A9AA2"
             }
-            SfIcon {
+            ColorizedIcon {
                 visible: row.iconKind === "bluetooth"
                 anchors.centerIn: parent
+                source: root._icon + (row.btEnabled ? "bluetooth.svg" : "bluetooth_disabled.svg")
                 iconSize: 15
-                name: row.btEnabled ? "bluetooth.svg" : "bluetooth-slash.svg"
-                iconColor: row.active ? "#0A0A0C" : root.mutedColor
+                iconColor: row.active ? "#0A0A0C" : "#9A9AA2"
             }
-            BellIcon {
+            ColorizedIcon {
                 visible: row.iconKind === "bell"
                 anchors.centerIn: parent
+                source: root._icon + (row.dnd ? "notifications_off.svg" : "notifications.svg")
                 iconSize: 15
-                dnd: row.dnd
-                iconColor: row.active ? "#0A0A0C" : root.mutedColor
-                dndColor: root.mutedColor
+                iconColor: row.active ? "#0A0A0C" : "#9A9AA2"
             }
 
             MouseArea {
@@ -548,13 +541,13 @@ Item {
             }
         }
 
-        SfIcon {
+        ColorizedIcon {
             anchors.right: parent.right
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            name: "chevron-right.svg"
+            source: root._icon + "chevron_right.svg"
             iconSize: 14
-            iconColor: root.mutedColor
+            iconColor: "#9A9AA2"
         }
     }
 
@@ -579,37 +572,38 @@ Item {
                 height: 18
                 anchors.horizontalCenter: parent.horizontalCenter
 
-                BatteryCapsuleIcon {
+                ColorizedIcon {
                     visible: tile.tileKind === "battery"
                     anchors.centerIn: parent
-                    percent: (PowerService.battery?.percentage || 0) * 100
-                    charging: PowerService.battery
-                        ? (PowerService.battery.state === 1 || PowerService.battery.state === 4)
-                        : false
-                    showLabel: false
+                    source: root._icon + PowerService.batteryIconName(
+                        (PowerService.battery?.percentage || 0) * 100,
+                        PowerService.battery ? (PowerService.battery.state === 1 || PowerService.battery.state === 4) : false)
+                    iconSize: 18
+                    iconColor: PowerService.battery && PowerService.battery.state === 1
+                        ? "#34C759"
+                        : (PowerService.battery?.percentage || 0) * 100 <= 20 ? "#EF4444" : "#E4E4E8"
                 }
-                SfIcon {
+                ColorizedIcon {
                     visible: tile.tileKind === "profile"
                     anchors.centerIn: parent
+                    source: root._icon + (PowerService.displayMode === "Power Saver" ? "eco.svg"
+                        : PowerService.displayMode === "Performance" ? "bolt.svg" : "balance.svg")
                     iconSize: 16
-                    name: PowerService.displayMode === "Power Saver" ? "leaf.svg"
-                        : PowerService.displayMode === "Performance" ? "bolt.svg" : "scale.svg"
-                    iconColor: root.accent
+                    iconColor: "#E4E4E8"
                 }
-                BellIcon {
+                ColorizedIcon {
                     visible: tile.tileKind === "notifications"
                     anchors.centerIn: parent
+                    source: root._icon + (AppState.dndEnabled ? "notifications_off.svg" : "notifications.svg")
                     iconSize: 16
-                    dnd: AppState.dndEnabled
-                    iconColor: root.accent
-                    dndColor: root.accent
+                    iconColor: "#E4E4E8"
                 }
-                SfIcon {
+                ColorizedIcon {
                     visible: tile.tileKind === "power"
                     anchors.centerIn: parent
+                    source: root._icon + "power_settings_new.svg"
                     iconSize: 16
-                    name: "power.svg"
-                    iconColor: root.accent
+                    iconColor: "#E4E4E8"
                 }
             }
             Text {
@@ -659,11 +653,11 @@ Item {
             width: 24; height: 24; radius: 7
             anchors.verticalCenter: parent.verticalCenter
             color: backMouse.containsMouse ? root.hover : "transparent"
-            SfIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
-                name: "chevron-left.svg"
+                source: root._icon + "arrow_back.svg"
                 iconSize: 15
-                iconColor: root.textColor
+                iconColor: "#E4E4E8"
             }
             MouseArea {
                 id: backMouse
@@ -737,11 +731,11 @@ Item {
             Rectangle {
                 width: 26; height: 26; radius: 13
                 color: pr.armed ? "#0A0A0C" : "#1F1F24"
-                SfIcon {
+                ColorizedIcon {
                     anchors.centerIn: parent
-                    name: pr.iconName
+                    source: root._icon + pr.iconName
                     iconSize: 14
-                    iconColor: pr.armed ? root.accent : root.textColor
+                    iconColor: "#E4E4E8"
                 }
             }
             Text {
@@ -977,11 +971,11 @@ Item {
             color: brightDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
-            SfIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
-                name: "chevron-right.svg"
+                source: root._icon + "chevron_right.svg"
                 iconSize: 15
-                iconColor: root.textColor
+                iconColor: "#E4E4E8"
             }
             MouseArea {
                 id: brightDetail
@@ -1006,11 +1000,11 @@ Item {
             color: volumeDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
-            SfIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
-                name: "chevron-right.svg"
+                source: root._icon + "chevron_right.svg"
                 iconSize: 15
-                iconColor: root.textColor
+                iconColor: "#E4E4E8"
             }
             MouseArea {
                 id: volumeDetail
@@ -1062,14 +1056,14 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                WifiSignalIcon {
+                ColorizedIcon {
                     iconSize: 16
-                    strength: NetworkService.connectedSignal
-                    connected: !!NetworkService.connectedWifi
-                    enabled: NetworkService.wifiEnabled
-                    activeColor: NetworkService.wifiEnabled ? root.accent : root.mutedColor
-                    passiveColor: "#3A3A42"
-                    inactiveColor: root.mutedColor
+                    source: root._icon + NetworkService.wifiSignalName(
+                        NetworkService.connectedSignal,
+                        !!NetworkService.connectedWifi,
+                        NetworkService.wifiEnabled)
+                    iconColor: NetworkService.wifiEnabled && NetworkService.connectedWifi
+                        ? root.accent : (NetworkService.wifiEnabled ? "#52525B" : root.mutedColor)
                 }
                 Text {
                     Layout.fillWidth: true
@@ -1155,14 +1149,11 @@ Item {
                             anchors.leftMargin: 10
                             anchors.rightMargin: 10
                             spacing: 8
-                            WifiSignalIcon {
+                            ColorizedIcon {
                                 iconSize: 16
-                                strength: modelData.signalStrength
-                                connected: modelData.connected
-                                enabled: true
-                                activeColor: modelData.connected ? root.accent : root.textColor
-                                passiveColor: "#3A3A42"
-                                inactiveColor: "#52525B"
+                                source: root._icon + NetworkService.wifiSignalName(
+                                    modelData.signalStrength, modelData.connected, true)
+                                iconColor: modelData.connected ? "#E4E4E8" : "#52525B"
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -1211,11 +1202,11 @@ Item {
                                     }
                                 }
                             }
-                            SfIcon {
+                            ColorizedIcon {
                                 visible: modelData.known
-                                name: "trash.svg"
+                                source: root._icon + "delete.svg"
                                 iconSize: 14
-                                iconColor: root.mutedColor
+                                iconColor: "#9A9AA2"
                                 MouseArea {
                                     anchors.fill: parent
                                     anchors.margins: -4
@@ -1335,10 +1326,10 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                SfIcon {
-                    name: NetworkService.btEnabled ? "bluetooth.svg" : "bluetooth-slash.svg"
+                ColorizedIcon {
+                    source: root._icon + (NetworkService.btEnabled ? "bluetooth.svg" : "bluetooth_disabled.svg")
                     iconSize: 16
-                    iconColor: NetworkService.btEnabled ? root.accent : root.mutedColor
+                    iconColor: NetworkService.btEnabled ? "#E4E4E8" : "#9A9AA2"
                 }
                 Text {
                     Layout.fillWidth: true
@@ -1421,10 +1412,10 @@ Item {
                             anchors.leftMargin: 10
                             anchors.rightMargin: 10
                             spacing: 8
-                            SfIcon {
-                                name: NetworkService.btIconName(modelData)
+                            ColorizedIcon {
+                                source: root._icon + NetworkService.btIconName(modelData)
                                 iconSize: 16
-                                iconColor: modelData.connected ? root.accent : root.textColor
+                                iconColor: modelData.connected ? "#E4E4E8" : "#E4E4E8"
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -1472,11 +1463,11 @@ Item {
                                     onClicked: NetworkService.connectBt(modelData)
                                 }
                             }
-                            SfIcon {
+                            ColorizedIcon {
                                 visible: modelData.paired
-                                name: "trash.svg"
+                                source: root._icon + "delete.svg"
                                 iconSize: 14
-                                iconColor: root.mutedColor
+                                iconColor: "#9A9AA2"
                                 MouseArea {
                                     anchors.fill: parent
                                     anchors.margins: -4
@@ -1537,11 +1528,10 @@ Item {
                     anchors.leftMargin: 10
                     anchors.rightMargin: 10
                     spacing: 8
-                    BellIcon {
+                    ColorizedIcon {
                         iconSize: 16
-                        dnd: AppState.dndEnabled
-                        iconColor: root.textColor
-                        dndColor: root.accent
+                        source: root._icon + (AppState.dndEnabled ? "notifications_off.svg" : "notifications.svg")
+                        iconColor: "#E4E4E8"
                     }
                     Text {
                         Layout.fillWidth: true
@@ -1661,13 +1651,11 @@ Item {
                             color: AudioService.muted ? root.accent : "#1F1F24"
                             border.color: AudioService.muted ? root.accent : root.border
                             border.width: 1
-                            VolumeWaveIcon {
+                            ColorizedIcon {
                                 anchors.centerIn: parent
                                 iconSize: 15
-                                value: 1.0
-                                muted: AudioService.muted
-                                iconColor: AudioService.muted ? "#0A0A0C" : root.textColor
-                                passiveColor: AudioService.muted ? "#0A0A0C" : "#3A3A42"
+                                source: root._icon + (AudioService.muted ? "volume_off.svg" : "volume_up.svg")
+                                iconColor: AudioService.muted ? "#0A0A0C" : "#E4E4E8"
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -1767,11 +1755,11 @@ Item {
                             color: AudioService.micMuted ? root.accent : "#1F1F24"
                             border.color: AudioService.micMuted ? root.accent : root.border
                             border.width: 1
-                            SfIcon {
+                            ColorizedIcon {
                                 anchors.centerIn: parent
                                 iconSize: 15
-                                name: AudioService.micMuted ? "mic-slash.svg" : "mic.svg"
-                                iconColor: AudioService.micMuted ? "#0A0A0C" : root.textColor
+                                source: root._icon + (AudioService.micMuted ? "mic_off.svg" : "mic.svg")
+                                iconColor: AudioService.micMuted ? "#0A0A0C" : "#E4E4E8"
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -1943,10 +1931,10 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 18
                         spacing: 7
-                        SfIcon {
-                            name: "monitor.svg"
+                        ColorizedIcon {
+                            source: root._icon + "monitor.svg"
                             iconSize: 15
-                            iconColor: root.accent
+                            iconColor: "#E4E4E8"
                         }
                         Text {
                             Layout.fillWidth: true
@@ -2006,10 +1994,10 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 18
                         spacing: 7
-                        SfIcon {
-                            name: "monitor.svg"
+                        ColorizedIcon {
+                            source: root._icon + "monitor.svg"
                             iconSize: 15
-                            iconColor: BrightnessService.externalAvailable ? root.accent : root.mutedColor
+                            iconColor: BrightnessService.externalAvailable ? "#E4E4E8" : "#9A9AA2"
                         }
                         Text {
                             Layout.fillWidth: true
@@ -2067,12 +2055,14 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                BatteryCapsuleIcon {
-                    percent: (PowerService.battery?.percentage || 0) * 100
-                    charging: PowerService.battery
-                        ? (PowerService.battery.state === 1 || PowerService.battery.state === 4)
-                        : false
-                    showLabel: false
+                ColorizedIcon {
+                    source: root._icon + PowerService.batteryIconName(
+                        (PowerService.battery?.percentage || 0) * 100,
+                        PowerService.battery ? (PowerService.battery.state === 1 || PowerService.battery.state === 4) : false)
+                    iconSize: 22
+                    iconColor: PowerService.battery && PowerService.battery.state === 1
+                        ? "#34C759"
+                        : (PowerService.battery?.percentage || 0) * 100 <= 20 ? "#EF4444" : "#E4E4E8"
                 }
                 Text {
                     text: PowerService.batteryPercentText
@@ -2341,7 +2331,7 @@ Item {
                 action: "lock"
             }
             PowerRow {
-                iconName: "sleep.svg"
+                iconName: "bedtime.svg"
                 labelText: "Uyku Modu"
                 action: "suspend"
             }
@@ -2352,13 +2342,13 @@ Item {
                 armed: root.armedAction === "logout"
             }
             PowerRow {
-                iconName: "restart.svg"
+                iconName: "restart_alt.svg"
                 labelText: "Yeniden Başlat"
                 action: "reboot"
                 armed: root.armedAction === "reboot"
             }
             PowerRow {
-                iconName: "power.svg"
+                iconName: "power_settings_new.svg"
                 labelText: "Bilgisayarı Kapat"
                 action: "poweroff"
                 armed: root.armedAction === "poweroff"

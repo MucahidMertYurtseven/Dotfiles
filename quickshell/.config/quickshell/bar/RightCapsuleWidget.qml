@@ -11,6 +11,7 @@ import qs.components
 Item {
     id: root
     property Item theme: null
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal notifyClicked()
     signal wifiClicked()
@@ -93,45 +94,44 @@ Item {
         spacing: 1
 
         CapsuleButton {
-            BellIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
+                source: root._icon + (AppState.dndEnabled ? "notifications_off.svg" : "notifications.svg")
                 iconSize: 16
-                dnd: AppState.dndEnabled
-                iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
-                dndColor: root.theme ? root.theme.textMuted : "#9A9AA2"
+                iconColor: AppState.dndEnabled ? "#9A9AA2" : "#E4E4E8"
             }
             onClicked: root.notifyClicked()
         }
 
         CapsuleButton {
-            WifiSignalIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
+                source: root._icon + NetworkService.wifiSignalName(
+                    NetworkService.connectedSignal,
+                    !!NetworkService.connectedWifi,
+                    NetworkService.wifiEnabled)
                 iconSize: 16
-                strength: NetworkService.connectedSignal
-                connected: !!NetworkService.connectedWifi
-                enabled: NetworkService.wifiEnabled
-                activeColor: root.theme ? root.theme.accentBright : "#E4E4E8"
-                passiveColor: "#3A3A42"
-                inactiveColor: "#52525B"
+                iconColor: !NetworkService.wifiEnabled || !NetworkService.connectedWifi
+                    ? "#52525B" : "#E4E4E8"
             }
             onClicked: root.wifiClicked()
         }
 
         CapsuleButton {
-            SfIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
+                source: root._icon + (!NetworkService.btEnabled
+                    ? "bluetooth_disabled.svg"
+                    : NetworkService.btConnectedCount > 0 ? "bluetooth_connected.svg" : "bluetooth.svg")
                 iconSize: 16
-                name: NetworkService.btEnabled ? "bluetooth.svg" : "bluetooth-slash.svg"
                 iconColor: !NetworkService.btEnabled ? "#52525B"
-                    : NetworkService.btConnectedCount > 0
-                        ? (root.theme ? root.theme.accentBright : "#E4E4E8")
-                        : "#9A9AA2"
+                    : NetworkService.btConnectedCount > 0 ? "#E4E4E8" : "#9A9AA2"
             }
             onClicked: root.bluetoothClicked()
         }
 
         Item {
-            width: batteryIcon.width + 10
+            width: 64
             height: 32
 
             Rectangle {
@@ -142,13 +142,24 @@ Item {
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
-            BatteryCapsuleIcon {
-                id: batteryIcon
+            Row {
                 anchors.centerIn: parent
-                percent: root._batPct
-                charging: root._charging
-                showLabel: true
-                labelColor: root.theme ? root.theme.text : "#E4E4E8"
+                spacing: 4
+                ColorizedIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: root._icon + PowerService.batteryIconName(root._batPct, root._charging)
+                    iconSize: 20
+                    iconColor: root._charging ? "#34C759"
+                        : root._batPct <= 20 ? "#EF4444" : "#E4E4E8"
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "%" + root._batPct
+                    color: root.theme ? root.theme.text : "#E4E4E8"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                }
             }
 
             MouseArea {
@@ -161,11 +172,11 @@ Item {
         }
 
         CapsuleButton {
-            BrightnessSunIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
+                source: root._icon + BrightnessService.brightnessIconName(BrightnessService.value)
                 iconSize: 16
-                value: BrightnessService.value
-                iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
+                iconColor: "#E4E4E8"
             }
             onClicked: root.brightnessClicked()
             onWheeled: (delta) => {
@@ -176,15 +187,11 @@ Item {
         }
 
         CapsuleButton {
-            VolumeWaveIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
+                source: root._icon + AudioService.volumeIconName(AudioService.volume, AudioService.muted)
                 iconSize: 16
-                value: AudioService.volume
-                muted: AudioService.muted
-                iconColor: AudioService.muted
-                    ? (root.theme ? root.theme.warn : "#E4E4E8")
-                    : (root.theme ? root.theme.accentBright : "#E4E4E8")
-                passiveColor: "#3A3A42"
+                iconColor: "#E4E4E8"
             }
             onClicked: root.volumeClicked()
             onWheeled: (delta) => {
@@ -195,11 +202,11 @@ Item {
         }
 
         CapsuleButton {
-            SfIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
+                source: root._icon + "tune.svg"
                 iconSize: 16
-                name: "control-center.svg"
-                iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
+                iconColor: "#E4E4E8"
             }
             onClicked: root.controlCenterClicked()
         }
@@ -211,11 +218,11 @@ Item {
         }
 
         CapsuleButton {
-            SfIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
+                source: root._icon + "power_settings_new.svg"
                 iconSize: 16
-                name: "power.svg"
-                iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
+                iconColor: "#E4E4E8"
             }
             onClicked: root.powerClicked()
         }

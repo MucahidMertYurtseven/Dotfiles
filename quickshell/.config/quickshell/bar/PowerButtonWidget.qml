@@ -10,6 +10,7 @@ import qs.components
 Item {
     id: root
     property Item theme: null
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal powerClicked()
 
@@ -30,11 +31,11 @@ Item {
             width: 22
             height: 32
 
-            SfIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
-                name: "power.svg"
+                source: root._icon + "power_settings_new.svg"
                 iconSize: 16
-                iconColor: theme ? theme.accentBright : "#E4E4E8"
+                iconColor: "#E4E4E8"
             }
 
             MouseArea {

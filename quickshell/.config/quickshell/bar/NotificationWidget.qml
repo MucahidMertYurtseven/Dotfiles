@@ -11,6 +11,7 @@ import qs.components
 Item {
     id: root
     property Item theme: null
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal notifyClicked()
 
@@ -33,12 +34,11 @@ Item {
             height: 32
 
             // Duruma göre ikon: DND / var / yok
-            BellIcon {
+            ColorizedIcon {
                 anchors.centerIn: parent
+                source: root._icon + (AppState.dndEnabled ? "notifications_off.svg" : "notifications.svg")
                 iconSize: 16
-                dnd: AppState.dndEnabled
-                iconColor: theme ? theme.accentBright : "#E4E4E8"
-                dndColor: theme ? theme.textMuted : "#9A9AA2"
+                iconColor: AppState.dndEnabled ? "#9A9AA2" : "#E4E4E8"
             }
 
             MouseArea {

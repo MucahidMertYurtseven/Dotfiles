@@ -22,10 +22,10 @@ Item {
         id: img
         anchors.fill: parent
         source: root.source
-        sourceSize.width: root.iconSize * 2
-        sourceSize.height: root.iconSize * 2
+        sourceSize: Qt.size(48, 48)
         fillMode: Image.PreserveAspectFit
         smooth: true
+        antialiasing: true
         mipmap: true
         visible: false
     }
@@ -34,6 +34,9 @@ Item {
     MultiEffect {
         anchors.fill: parent
         source: img
+        // Material Symbols SVG'leri siyah dolgulu gelir; MultiEffect'in
+        // colorization'ı çarpma tabanlı olduğu için önce beyaza çekilir.
+        brightness: 1.0
         colorization: 1.0
         colorizationColor: root.iconColor
     }

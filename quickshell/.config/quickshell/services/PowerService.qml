@@ -82,6 +82,19 @@ Item {
         }
     }
 
+    function batteryIconName(percent, charging) {
+        if (charging) return "battery_android_bolt.svg"
+        var p = Math.round(percent || 0)
+        if (p <= 20) return "battery_android_alert.svg"
+        if (p <= 30) return "battery_android_1.svg"
+        if (p <= 45) return "battery_android_2.svg"
+        if (p <= 60) return "battery_android_3.svg"
+        if (p <= 75) return "battery_android_4.svg"
+        if (p <= 85) return "battery_android_5.svg"
+        if (p <= 95) return "battery_android_6.svg"
+        return "battery_android_full.svg"
+    }
+
     function setMode(m) {
         if (!m) return
         pendingMode = m

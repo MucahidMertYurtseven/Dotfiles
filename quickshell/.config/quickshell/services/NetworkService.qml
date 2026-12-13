@@ -216,6 +216,16 @@ Item {
         return WifiSecurityType.toString(net.security)
     }
 
+    function wifiSignalName(strength, connected, enabled) {
+        if (enabled === false) return "signal_wifi_off.svg"
+        if (!connected) return "signal_wifi_0_bar.svg"
+        var s = strength || 0
+        if (s > 0.75) return "signal_wifi_4_bar.svg"
+        if (s > 0.50) return "network_wifi_3_bar.svg"
+        if (s > 0.25) return "network_wifi_2_bar.svg"
+        return "network_wifi_1_bar.svg"
+    }
+
 
     // ---------------- Bluetooth işlemleri ----------------
     function setBtEnabled(on) {

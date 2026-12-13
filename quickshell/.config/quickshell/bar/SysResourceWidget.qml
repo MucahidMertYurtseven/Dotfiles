@@ -10,6 +10,7 @@ import qs.components
 Rectangle {
     id: root
     property Item theme: null
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
         height: 32
     implicitWidth: row.implicitWidth + 16
@@ -29,10 +30,10 @@ Rectangle {
         // CPU yükü
         Row {
             spacing: 4
-            SfIcon {
-                name: "cpu.svg"
+            ColorizedIcon {
+                source: root._icon + "memory.svg"
                 iconSize: 16
-                iconColor: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                iconColor: "#E4E4E8"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -46,10 +47,10 @@ Rectangle {
         // RAM kullanımı
         Row {
             spacing: 4
-            SfIcon {
-                name: "ram.svg"
+            ColorizedIcon {
+                source: root._icon + "memory_alt.svg"
                 iconSize: 16
-                iconColor: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                iconColor: "#E4E4E8"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -64,10 +65,10 @@ Rectangle {
         Row {
             spacing: 4
             visible: SystemService.temp > 0
-            SfIcon {
-                name: "thermometer.svg"
+            ColorizedIcon {
+                source: root._icon + "thermostat.svg"
                 iconSize: 16
-                iconColor: SystemService.temp > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                iconColor: "#E4E4E8"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
