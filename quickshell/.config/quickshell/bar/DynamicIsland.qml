@@ -208,7 +208,7 @@ Item {
                     Text {
                         width: 46
                         horizontalAlignment: Text.AlignRight
-                        color: root.theme ? root.theme.textBright : "#ffffff"
+                        color: root.theme ? root.theme.accentBright : "#ffffff"
                         text: root.clockString.substring(0, 5)
                         font.pixelSize: 14
                         font.bold: true
@@ -432,24 +432,28 @@ Item {
         }
     }
 
-    // Açıkken üstte kapatma tutamacı — sadece bakıp kapatmak için.
-    // Açılış tıklamasından sonra (içerik görünür olunca) aktifleşir.
+    // Tüm açık ada görünümlerinde ortak, zarif kapatma çentiği.
     Rectangle {
         id: closeHandle
-        visible: root.expanded && root.activeName !== "wallpaper"
-            && root.activeName !== "clipboard"
-        width: 44
-        height: 4
+        visible: root.expanded
+        width: 36
+        height: 3.5
         radius: 2
-        color: Qt.rgba(1, 1, 1, 0.22)
+        color: closeHover.containsMouse
+            ? Qt.rgba(1, 1, 1, 0.30)
+            : Qt.rgba(1, 1, 1, 0.14)
+        Behavior on color { ColorAnimation { duration: 150 } }
         anchors.top: parent.top
-        anchors.topMargin: 3
+        anchors.topMargin: 6
         anchors.horizontalCenter: parent.horizontalCenter
         z: 250
 
         MouseArea {
-            anchors.fill: parent
-            anchors.margins: -5
+            id: closeHover
+            width: 56
+            height: 16
+            anchors.centerIn: parent
+            hoverEnabled: true
             enabled: root.expanded && root._contentVisible
             cursorShape: Qt.PointingHandCursor
             onClicked: root.closeRequested()

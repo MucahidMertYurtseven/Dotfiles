@@ -102,7 +102,7 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 5
         anchors.horizontalCenter: parent.horizontalCenter
-        color: "#444444"
+        color: Qt.rgba(1, 1, 1, 0.14)
         z: 5
         MouseArea {
             anchors.fill: parent

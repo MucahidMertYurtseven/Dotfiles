@@ -172,6 +172,7 @@ Item {
     Item {
         id: header
         anchors.top: parent.top
+        anchors.topMargin: 14
         anchors.left: parent.left
         anchors.right: parent.right
         height: 30
@@ -422,6 +423,7 @@ Item {
         width: 86
         enabled: false
         z: 6
+        bottomLeftRadius: 24
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop {
@@ -447,6 +449,7 @@ Item {
         width: 86
         enabled: false
         z: 6
+        bottomRightRadius: 24
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop {
