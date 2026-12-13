@@ -126,7 +126,7 @@ async fn handle_command(core: &Core, msg: &Value) {
             core.input.set_auto_touchpad(enabled);
         }
         "apps_refresh" => apps::handle(&core.apps, cmd, &args).await,
-        "apps_toggle_favorite" => apps::handle(&core.apps, cmd, &args).await,
+        "apps_toggle_favorite" | "apps_launch" => apps::handle(&core.apps, cmd, &args).await,
         "calendar_set" => calendar::handle(&core.calendar, cmd, &args).await,
         "calendar_refresh" => calendar::handle(&core.calendar, cmd, &args).await,
         "rect_update" | "rect_clear" => geometry::handle(&core.geometry, cmd, &args).await,
