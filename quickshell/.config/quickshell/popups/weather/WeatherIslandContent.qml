@@ -29,6 +29,7 @@ Item {
     readonly property color _text: theme ? theme.text : "#e6e6e6"
     readonly property color _bright: theme ? theme.textBright : "#ffffff"
     readonly property color _muted: theme ? theme.textMuted : "#9a9a9a"
+    readonly property color _accent: theme ? theme.accentBright : "#ffffff"
 
     readonly property real forecastMin: {
         var f = WeatherService.forecast || []
@@ -264,7 +265,7 @@ Item {
                             Text {
                                 text: modelData.materialIcon || "cloud"
                                 font.family: "Material Symbols Outlined"
-                                color: root.theme ? root.theme.active : "#ffffff"
+                                color: root._accent
                                 font.pixelSize: 16
                             }
 
@@ -295,7 +296,7 @@ Item {
                                         rangeTrack.width * Math.max(0.04, hi - lo)))
                                     height: parent.height
                                     radius: parent.radius
-                                    color: root.theme ? root.theme.active : "#ffffff"
+                                    color: root._accent
                                 }
                             }
 
@@ -352,7 +353,7 @@ Item {
                             Text {
                                 text: icon
                                 font.family: "Material Symbols Outlined"
-                                color: root._muted
+                                color: root._accent
                                 font.pixelSize: 11
                             }
                             Text {
@@ -422,7 +423,7 @@ Item {
                                         text: "navigation"
                                         anchors.centerIn: parent
                                         font.family: "Material Symbols Outlined"
-                                        color: root.theme ? root.theme.active : "#ffffff"
+                                        color: root._accent
                                         font.pixelSize: 13
                                         rotation: compassAngle + 180
                                     }
@@ -504,7 +505,7 @@ Item {
                     value: "%" + WeatherService.humidity
                     desc: WeatherService.humidityDesc
                     barProgress: parseInt(WeatherService.humidity) || 0
-                    barColor: root.theme ? root.theme.active : "#ffffff"
+                    barColor: root._accent
                 }
                 Detail {
                     icon: "visibility"
@@ -513,7 +514,7 @@ Item {
                     unit: "km"
                     desc: WeatherService.visibilityDesc
                     barProgress: Math.min(100, (parseFloat(WeatherService.visibility) || 0) / 20 * 100)
-                    barColor: root.theme ? root.theme.active : "#ffffff"
+                    barColor: root._accent
                 }
                 Detail {
                     icon: "rainy"
@@ -521,7 +522,7 @@ Item {
                     value: WeatherService.rainChanceFormatted
                     desc: WeatherService.rainDesc
                     barProgress: parseInt(WeatherService.rainChance) || 0
-                    barColor: "#60a5fa"
+                    barColor: root._accent
                 }
             }
         }

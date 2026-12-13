@@ -26,6 +26,11 @@ Item {
     readonly property color text2: "#8E8E8E"
     readonly property color text3: "#5F5F5F"
 
+    readonly property color accent: theme ? theme.accentBright : "#FFFFFF"
+    readonly property color accentText: theme ? theme.accentText : "#FFFFFF"
+    readonly property color accentFill: theme ? theme.active : "#FFFFFF"
+    readonly property color onAccent: theme ? theme.activeText : "#000000"
+
     readonly property var monthsShort: ["OCA", "ŞUB", "MAR", "NİS", "MAY", "HAZ", "TEM", "AĞU", "EYL", "EKİ", "KAS", "ARA"]
     readonly property var monthsLong: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
     readonly property var weekdaysShort: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
@@ -355,7 +360,7 @@ Item {
         id: segPill
         x: 19 + root.viewMode * root.tabW
         y: 19; width: root.tabW; height: 26; radius: 13
-        color: "#FFFFFF"
+        color: root.accentFill
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
     Repeater {
@@ -370,7 +375,7 @@ Item {
                 text: modelData
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                color: root.viewMode === index ? "#000000" : root.text2
+                color: root.viewMode === index ? root.onAccent : root.text2
                 font.family: root.fontFamily
                 font.pixelSize: 12
                 font.weight: root.viewMode === index ? Font.DemiBold : Font.Medium
@@ -392,7 +397,7 @@ Item {
             anchors.centerIn: parent
             source: root.icons + "plus-symbolic.svg"
             iconSize: 14
-            iconColor: "#FFFFFF"
+            iconColor: root.accent
         }
         MouseArea {
             id: addMouse
@@ -432,12 +437,12 @@ Item {
                     visible: parent.selected
                     x: (parent.width - 26) / 2
                     y: 13; width: 26; height: 26; radius: 13
-                    color: "#FFFFFF"
+                    color: root.accentFill
                 }
                 Text {
                     x: 0; y: 14; width: parent.width; height: 22
                     text: parent.dayDate.getDate()
-                    color: parent.selected ? "#000000" : root.textMain
+                    color: parent.selected ? root.onAccent : root.textMain
                     font.family: root.fontFamily
                     font.pixelSize: 14
                     font.weight: Font.DemiBold
@@ -448,7 +453,7 @@ Item {
                     visible: parent.selected
                     x: (parent.width - 3) / 2
                     y: 44; width: 3; height: 3; radius: 1.5
-                    color: "#FFFFFF"
+                    color: root.accent
                 }
                 MouseArea {
                     anchors.fill: parent
@@ -543,11 +548,11 @@ Item {
                     y: root.gridTop + root.nowHour * root.rowH
                     Rectangle {
                         x: 43; y: -3.5; width: 7; height: 7; radius: 3.5
-                        color: "#FFFFFF"
+                        color: root.accent
                     }
                     Rectangle {
                         x: 50; y: -0.5; width: 454; height: 1
-                        color: "#FFFFFF"
+                        color: root.accent
                     }
                 }
 
@@ -691,11 +696,11 @@ Item {
                     y: root.gridTop + root.nowHour * root.rowH
                     Rectangle {
                         x: 43; y: -3.5; width: 7; height: 7; radius: 3.5
-                        color: "#FFFFFF"
+                        color: root.accent
                     }
                     Rectangle {
                         x: 50; y: -0.5; width: 454; height: 1
-                        color: "#FFFFFF"
+                        color: root.accent
                     }
                 }
 
@@ -753,7 +758,7 @@ Item {
         Text {
             x: 30; y: 10; width: 50; height: 24
             text: root.monthsShort[root.monthView.getMonth()]
-            color: root.textMain
+            color: root.accentText
             font.family: root.fontFamily
             font.pixelSize: 18
             font.weight: Font.Bold
@@ -776,7 +781,7 @@ Item {
                 anchors.centerIn: parent
                 source: root.icons + "chevron-left-symbolic.svg"
                 iconSize: 12
-                iconColor: "#FFFFFF"
+                iconColor: root.accent
             }
             MouseArea {
                 anchors.fill: parent
@@ -792,7 +797,7 @@ Item {
                 anchors.centerIn: parent
                 source: root.icons + "chevron-left-symbolic.svg"
                 iconSize: 12
-                iconColor: "#FFFFFF"
+                iconColor: root.accent
                 rotation: 180
             }
             MouseArea {
@@ -838,14 +843,14 @@ Item {
                         y: (parent.height - root.monthCircle) / 2
                         width: root.monthCircle; height: root.monthCircle
                         radius: width / 2
-                        color: parent.selected ? "#FFFFFF" : "transparent"
-                        border.color: parent.today && !parent.selected ? "#3A3A3A" : "transparent"
+                        color: parent.selected ? root.accentFill : "transparent"
+                        border.color: parent.today && !parent.selected ? root.accentText : "transparent"
                         border.width: 1
                     }
                     Text {
                         anchors.fill: parent
                         text: modelData
-                        color: parent.selected ? "#000000" : root.textMain
+                        color: parent.selected ? root.onAccent : root.textMain
                         font.family: root.fontFamily
                         font.pixelSize: root.monthRows >= 6 ? 10 : 12
                         font.weight: Font.Medium
@@ -857,7 +862,7 @@ Item {
                         x: (parent.width - 2.5) / 2
                         y: (parent.height + root.monthCircle) / 2 + 2
                         width: 2.5; height: 2.5; radius: 1.25
-                        color: parent.selected ? "#000000" : "#8A8A8A"
+                        color: parent.selected ? root.onAccent : root.accent
                     }
                     MouseArea {
                         anchors.fill: parent
@@ -873,7 +878,7 @@ Item {
             text: root.isToday(root.selectedDate)
                 ? "Bugün — " + root.formatDayMonth(root.selectedDate)
                 : root.formatDayMonthLong(root.selectedDate)
-            color: root.textMain
+            color: root.accentText
             font.family: root.fontFamily
             font.pixelSize: 12
             font.weight: Font.DemiBold
@@ -937,14 +942,14 @@ Item {
         Rectangle {
             visible: parent.hasReminder
             x: 8; y: 7; width: 2; height: parent.height - 14; radius: 1
-            color: "#B9B9B9"
+            color: root.accent
         }
         ColorizedIcon {
             visible: parent.hasReminder
             x: 16; y: 8
             source: root.icons + "bell-symbolic.svg"
             iconSize: 11
-            iconColor: "#B9B9B9"
+            iconColor: root.accent
         }
         Text {
             x: parent.hasReminder ? 30 : 8
@@ -1033,7 +1038,7 @@ Item {
             x: 6; y: 6
             source: root.icons + "bell-symbolic.svg"
             iconSize: 9
-            iconColor: "#B9B9B9"
+            iconColor: root.accent
         }
         Text {
             x: parent.hasReminder ? 18 : 5
@@ -1109,13 +1114,13 @@ Item {
         }
         Rectangle {
             x: 8; y: 8; width: 2; height: parent.height - 16; radius: 1
-            color: "#B9B9B9"
+            color: root.accent
         }
         ColorizedIcon {
             x: 16; y: 9
             source: root.icons + "bell-symbolic.svg"
             iconSize: 10
-            iconColor: "#B9B9B9"
+            iconColor: root.accent
         }
         Text {
             x: 29; y: 6; width: parent.width - 36; height: 11

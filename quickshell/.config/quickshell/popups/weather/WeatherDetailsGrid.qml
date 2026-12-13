@@ -11,6 +11,9 @@ GridLayout {
     columnSpacing: 12
     rowSpacing: 12
 
+    readonly property color accent: theme ? theme.accentBright : "#38bdf8"
+    readonly property color accentText: theme ? theme.accentText : "#60a5fa"
+
     function getWindAngle(dirStr) {
         if (!dirStr) return 0;
         var map = {
@@ -41,8 +44,8 @@ GridLayout {
         property bool showCompass: false
 
         property real barProgress: -1
-        property string barColor1: "#4ade80"
-        property string barColor2: "#f97316"
+        property color barColor1: root.accent
+        property color barColor2: root.accentText
 
         Layout.fillWidth: true
         Layout.preferredHeight: 135
@@ -64,7 +67,7 @@ GridLayout {
             RowLayout {
                 spacing: 4
                 Layout.fillWidth: true
-                Text { text: iconName; font.family: "Material Symbols Outlined"; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 12 }
+                Text { text: iconName; font.family: "Material Symbols Outlined"; color: theme ? theme.accentBright : "#9ca3af"; font.pixelSize: 12 }
                 Text { 
                     text: title
                     color: theme ? theme.text : "#9ca3af"
@@ -107,7 +110,7 @@ GridLayout {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 2
                 text: subValueText
-                color: theme ? theme.active : "#38bdf8"
+                color: theme ? theme.accentBright : "#38bdf8"
                 font.pixelSize: subValueFontSize
                 font.bold: subValueFontBold
                 font.family: "Inter"
@@ -135,7 +138,7 @@ GridLayout {
                             text: "navigation"
                             font.family: "Material Symbols Outlined"
                             font.pixelSize: 16
-                            color: theme ? theme.textBright : "#ffffff"
+                            color: theme ? theme.accentBright : "#ffffff"
                             anchors.centerIn: parent
                             rotation: root.getWindAngle(WeatherService.windDir)
                         }
@@ -233,8 +236,8 @@ GridLayout {
             var val = parseInt(WeatherService.uvIndex);
             return isNaN(val) ? 0 : Math.min((val / 11.0) * 100, 100);
         }
-        barColor1: "#4ade80"
-        barColor2: "#f97316"
+        barColor1: root.accent
+        barColor2: root.accentText
     }
 
     WeatherCard {
@@ -261,8 +264,8 @@ GridLayout {
         descText: WeatherService.rainDesc
         descAlignment: Text.AlignTop
         barProgress: parseInt(WeatherService.rainChance) || 0
-        barColor1: "#3b82f6"
-        barColor2: "#60a5fa"
+        barColor1: root.accent
+        barColor2: root.accentText
     }
 
     WeatherCard {

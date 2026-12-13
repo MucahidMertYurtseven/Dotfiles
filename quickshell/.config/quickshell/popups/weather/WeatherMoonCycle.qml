@@ -8,6 +8,7 @@ import Quickshell
 ColumnLayout {
     id: root
     property Item theme: null
+    readonly property color accent: theme ? theme.accentBright : "#ffffff"
     spacing: 12
 
     // Ay Fazı
@@ -42,7 +43,7 @@ ColumnLayout {
                         spacing: 4
                         Layout.topMargin: 8
                         Layout.bottomMargin: 12
-                        Text { text: "nights_stay"; font.family: "Material Symbols Outlined"; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 12 }
+                        Text { text: "nights_stay"; font.family: "Material Symbols Outlined"; color: root.accent; font.pixelSize: 12 }
                         Text { text: "AY FAZI"; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.5 }
                         Item { Layout.fillWidth: true }
                     }
@@ -133,7 +134,7 @@ ColumnLayout {
             RowLayout {
                 Layout.topMargin: -2
                 spacing: 4
-                Text { text: WeatherService.isDay ? "wb_twilight" : "nights_stay"; font.family: "Material Symbols Outlined"; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 12 }
+                Text { text: WeatherService.isDay ? "wb_twilight" : "nights_stay"; font.family: "Material Symbols Outlined"; color: root.accent; font.pixelSize: 12 }
                 Text { text: WeatherService.isDay ? "GÜNEŞ DÖNGÜSÜ" : "AY DÖNGÜSÜ"; color: theme ? theme.text : "#9ca3af"; font.pixelSize: 10; font.bold: true; font.letterSpacing: 0.5 }
             }
 
@@ -272,7 +273,7 @@ ColumnLayout {
                     y: celestialArc.y + pos.y - height / 2
 
                     width: 16; height: 16; radius: 12
-                    color: isDay ? "#fbbf24" : "#ffffff"
+                    color: root.accent
                     
                     Rectangle {
                         anchors.centerIn: parent

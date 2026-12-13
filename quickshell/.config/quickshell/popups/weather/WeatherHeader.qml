@@ -38,7 +38,7 @@ Item {
 
             Text {
                 text: WeatherService.tempFormatted
-                color: theme ? theme.active : "#f7f7f7"
+                color: theme ? theme.accentBright : "#f7f7f7"
                 font.pixelSize: 64
                 font.bold: true
                 font.family: "Inter"
@@ -55,7 +55,7 @@ Item {
                     Text {
                         text: WeatherService.materialIcon
                         font.family: "Material Symbols Outlined"
-                        color: theme ? theme.active : "#f7f7f7"
+                        color: theme ? theme.accentBright : "#f7f7f7"
                         font.pixelSize: 24
                     }
                     Text {

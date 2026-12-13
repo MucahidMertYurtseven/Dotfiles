@@ -43,7 +43,7 @@ Rectangle {
                     text: modelData.materialIcon || "cloud"
                     font.family: "Material Symbols Outlined"
                     font.pixelSize: 18
-                    color: theme ? theme.active : "#f7f7f7"
+                    color: theme ? theme.accentBright : "#f7f7f7"
                 }
 
                 Text {
@@ -65,7 +65,7 @@ Rectangle {
                         width: parent.width * 0.6
                         height: 4
                         radius: 2
-                        color: theme ? theme.active : "#f7f7f7"
+                        color: theme ? theme.accentBright : "#f7f7f7"
                     }
                 }
 
