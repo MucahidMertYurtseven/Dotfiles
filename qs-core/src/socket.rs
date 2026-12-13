@@ -1,10 +1,12 @@
 use crate::modules::apps;
 use crate::modules::audio;
 use crate::modules::calendar;
+use crate::modules::clipboard;
 use crate::modules::geometry;
 use crate::modules::lyrics;
 use crate::modules::power;
 use crate::modules::wifi;
+use crate::modules::weather;
 use crate::Core;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -132,6 +134,46 @@ async fn handle_command(core: &Core, msg: &Value) {
         "lyrics_fetch" | "art_cache" => lyrics::handle(&core.hub, &core.lyrics, cmd, &args).await,
         "theme_generate" => core.theme.generate(&args).await,
         "wifi_qr" => wifi::handle(&core.hub, &args).await,
+        "clipboard_refresh" | "clipboard_preview" | "clipboard_copy" => {
+            clipboard::handle(&core.hub, cmd, &args).await
+        }
+        "weather_refresh" | "weather_set_city" => weather::handle(&core.weather, cmd, &args).await,
+        "wallpaper_set" => core.wallpaper.set_from_args(&args).await,
+        "hypr_command" => {
+            let command = args.get("command").and_then(|v| v.as_str()).unwrap_or("");
+            if !command.is_empty() {
+                if let Err(e) = core.input.hypr.command(command).await {
+                    eprintln!("hypr_command: {e}");
+                }
+            }
+        }
+        "power_action" => {
+            let action = args.get("action").and_then(|v| v.as_str()).unwrap_or("");
+            match action {
+                "logout" => {
+                    let _ = core.input.hypr.command("dispatch exit").await;
+                }
+                "reboot" => {
+                    let _ = tokio::process::Command::new("systemctl")
+                        .arg("reboot")
+                        .status()
+                        .await;
+                }
+                "poweroff" => {
+                    let _ = tokio::process::Command::new("systemctl")
+                        .arg("poweroff")
+                        .status()
+                        .await;
+                }
+                "suspend" => core.power.suspend().await,
+                "lock" => {
+                    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/mert".into());
+                    let script = format!("{home}/.config/quickshell/lockscreen/lock.sh");
+                    let _ = tokio::process::Command::new("sh").arg(&script).status().await;
+                }
+                _ => {}
+            }
+        }
         "audio_mute_toggle" => audio::toggle_mute(&core.hub).await,
         "media_volume_get" => audio::media_volume_get(&core.hub, &args).await,
         "media_volume_set" => audio::media_volume_set(&core.hub, &args).await,

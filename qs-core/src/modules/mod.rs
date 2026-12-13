@@ -1,6 +1,7 @@
 pub mod apps;
 pub mod brightness;
 pub mod calendar;
+pub mod clipboard;
 pub mod power;
 pub mod sysmon;
 pub mod theme;
@@ -10,4 +11,5 @@ pub mod audio;
 pub mod wifi;
 pub mod idle;
 pub mod wallpaper;
+pub mod weather;
 pub mod lyrics;

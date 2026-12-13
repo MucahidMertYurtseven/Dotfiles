@@ -392,6 +392,16 @@ pub async fn handle(a: &Arc<Apps>, cmd: &str, args: &Value) {
                 let _ = a.toggle_favorite(file).await;
             }
         }
+        "apps_launch" => {
+            if let Some(exec) = args.get("exec").and_then(|v| v.as_str()) {
+                if !exec.trim().is_empty() {
+                    let _ = tokio::process::Command::new("sh")
+                        .arg("-c")
+                        .arg(exec)
+                        .spawn();
+                }
+            }
+        }
         _ => {}
     }
 }

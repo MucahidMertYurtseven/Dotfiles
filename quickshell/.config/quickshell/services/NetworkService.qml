@@ -113,7 +113,6 @@ Item {
         if (wifiDevice && wifiEnabled) {
             if (!wifiDevice.scannerEnabled)
                 wifiDevice.scannerEnabled = true
-            Quickshell.execDetached(["nmcli", "dev", "wifi", "rescan"])
         }
         if (btAdapter && btEnabled) {
             ensureBtPairable()

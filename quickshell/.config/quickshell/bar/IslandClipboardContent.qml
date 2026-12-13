@@ -48,7 +48,10 @@ Item {
         focusTimer.restart()
     }
 
-    onCurrentChanged: ClipboardService.previewEntry(current)
+    onCurrentChanged: {
+        if (active)
+            ClipboardService.previewEntry(current)
+    }
 
     function _rebuild() {
         var q = String(searchField.text || "").toLowerCase().trim()
@@ -107,13 +110,12 @@ Item {
                 root._rebuild()
         }
         function onCopied() {
-            root.closeRequested()
+            if (root.active)
+                root.closeRequested()
         }
         function onCopyFailed(msg) {
-            root.status = msg
-        }
-        function onPreviewIdChanged() {
-            previewFlick.contentY = 0
+            if (root.active)
+                root.status = msg
         }
     }
 

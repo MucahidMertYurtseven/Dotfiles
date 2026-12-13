@@ -180,7 +180,7 @@ ShellRoot {
         function next(): void {
             root._layoutOsdArmed = true
             layoutArmTimer.restart()
-            Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
+            coreClient.send("hypr_command", { command: "switchxkblayout all next" })
         }
     }
 
@@ -863,7 +863,7 @@ ShellRoot {
                     cursorShape: AppState.osdType === "layout" ? Qt.PointingHandCursor : Qt.ArrowCursor
                     onClicked: {
                         if (AppState.osdType === "layout") {
-                            Quickshell.exec(["hyprctl", "switchxkblayout", "all", "next"])
+                            coreClient.send("hypr_command", { command: "switchxkblayout all next" })
                             AppState.showOsd("layout", AppState.osdValue > 0 ? 0 : 1)
                         }
                     }

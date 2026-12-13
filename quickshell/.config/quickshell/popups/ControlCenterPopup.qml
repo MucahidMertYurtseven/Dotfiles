@@ -172,22 +172,15 @@ Item {
         if (action === "logout" || action === "reboot" || action === "poweroff") {
             if (armedAction === action) {
                 armedAction = ""
-                if (action === "logout")
-                    Quickshell.execDetached(["hyprctl", "dispatch", "exit"])
-                else
-                    Quickshell.execDetached(["systemctl", action === "reboot" ? "reboot" : "poweroff"])
+                core.send("power_action", { action: action })
             } else {
                 armedAction = action
                 powerArmTimer.restart()
             }
             return
         }
-        if (action === "lock") {
-            Quickshell.execDetached(["sh", "-c",
-                "$HOME/.config/quickshell/lockscreen/lock.sh"])
-        } else if (action === "suspend") {
-            Quickshell.execDetached(["systemctl", "suspend"])
-        }
+        if (action === "lock" || action === "suspend")
+            core.send("power_action", { action: action })
     }
 
     function _shortAudioName(name) {
@@ -2279,5 +2272,9 @@ Item {
                 armed: root.armedAction === "poweroff"
             }
         }
+    }
+
+    CoreClient {
+        id: core
     }
 }

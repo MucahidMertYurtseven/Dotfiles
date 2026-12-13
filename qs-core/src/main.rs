@@ -13,6 +13,7 @@ use modules::input::Input;
 use modules::lyrics::Lyrics;
 use modules::power::Power;
 use modules::theme::Theme;
+use modules::weather::Weather;
 use modules::wallpaper::Wallpaper;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -29,6 +30,7 @@ pub struct Core {
     pub input: Arc<Input>,
     pub wallpaper: Arc<Wallpaper>,
     pub lyrics: Arc<Lyrics>,
+    pub weather: Arc<Weather>,
 }
 
 async fn run_ctl(args: &[String]) -> Result<(), String> {
@@ -98,6 +100,7 @@ async fn main() {
     let theme = Arc::new(Theme::new(hub.clone(), home.clone()));
     let wallpaper = Arc::new(Wallpaper::new(hub.clone(), home.clone()));
     let lyrics = Arc::new(Lyrics::new(&home));
+    let weather = Arc::new(Weather::new(hub.clone(), home.clone()));
     let Some(hypr) = Hyprland::new().map(Arc::new) else {
         eprintln!("qs-core: Hyprland soketi bulunamadı");
         std::process::exit(1);
@@ -116,6 +119,7 @@ async fn main() {
         input: input.clone(),
         wallpaper: wallpaper.clone(),
         lyrics: lyrics.clone(),
+        weather: weather.clone(),
     };
 
     tokio::spawn(modules::sysmon::run(hub.clone(), power.on_battery_flag()));
@@ -127,6 +131,8 @@ async fn main() {
     tokio::spawn(async move { calendar.start().await });
     let wall_start = wallpaper.clone();
     tokio::spawn(async move { wall_start.start().await });
+    let weather_start = weather.clone();
+    tokio::spawn(async move { weather_start.start().await });
     let idle_input = input.clone();
     let idle_power = power.clone();
     tokio::spawn(async move { modules::idle::run(idle_input, idle_power).await });

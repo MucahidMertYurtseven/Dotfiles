@@ -108,10 +108,7 @@ Item {
         if (!it || !it.path)
             return
         // Duvar kağıdını uygula; tema türetmesi canlı olarak aksın.
-        Quickshell.execDetached(["awww", "img",
-            "--transition-type", "fade",
-            "--transition-duration", "1.5", it.path])
-        Quickshell.execDetached(["cp", it.path, "/tmp/qs_current_wallpaper.png"])
+        core.send("wallpaper_set", { path: it.path })
         _themePath = it.path
         _themePending = true
         if (!core.send("theme_generate", { image: it.path, auto: true, live: true }))

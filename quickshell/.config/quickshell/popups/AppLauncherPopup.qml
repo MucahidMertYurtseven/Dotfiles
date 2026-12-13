@@ -91,7 +91,7 @@ Item {
                 cmd = cmd.replace(/%[a-zA-Z]/g, "")
                 cmd = cmd.replace(/%%/g, "%")
                 cmd = cmd.trim()
-                Quickshell.execDetached(["sh", "-c", cmd])
+                core.send("apps_launch", { exec: cmd })
                 AppState.activePopup = ""
             }
         }

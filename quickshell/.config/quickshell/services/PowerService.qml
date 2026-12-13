@@ -4,7 +4,6 @@
 // ============================================================
 pragma Singleton
 import QtQuick
-import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.components
 
@@ -14,7 +13,6 @@ Item {
 
     property string mode: "Balanced"
     property string pendingMode: ""
-    property string _verifyRaw: ""
     property string _confirmedMode: ""
     property double _confirmedAt: 0
     readonly property string displayMode: pendingMode !== "" ? pendingMode : mode
@@ -80,26 +78,10 @@ Item {
         return "Balanced"
     }
 
-    function _checkMode(raw) {
-        if (pendingMode === "") return
-        var p = _prettyProfile(String(raw || "").trim())
-        if (p === pendingMode) {
-            // qs-core sinyali gecikse bile UI hedefte kalsın; pendingMode
-            // yalnızca gerçek mode sinyali veya 2.5 sn timeout ile temizlenir.
-            mode = p
-            _confirmedMode = p
-            _confirmedAt = Date.now()
-            verifyTimer.stop()
-        } else if (pendingTimer.running) {
-            verifyTimer.restart()
-        }
-    }
-
     function setMode(m) {
         if (!m) return
         pendingMode = m
         pendingTimer.restart()
-        verifyTimer.restart()
         core.send("power_profile_set", { profile: m })
     }
 
@@ -144,7 +126,6 @@ Item {
                         root._confirmedAt = Date.now()
                         root.pendingMode = ""
                         pendingTimer.stop()
-                        verifyTimer.stop()
                     }
                     // Eski/gecikmeli mod paketlerini yok say.
                 } else if (root._confirmedMode !== ""
@@ -172,30 +153,6 @@ Item {
             if (data.onBattery !== undefined) root.onBatteryPower = data.onBattery
             if (data.autoBatterySaver !== undefined) root.autoBatterySaver = data.autoBatterySaver
             root.chargeLimitError = data.error !== undefined ? String(data.error) : ""
-        }
-    }
-
-    Process {
-        id: modeVerifyProc
-        command: ["powerprofilesctl", "get"]
-        stdout: SplitParser {
-            onRead: function(line) { root._verifyRaw = line.trim() }
-        }
-        onExited: function(code) {
-            if (code === 0)
-                root._checkMode(root._verifyRaw)
-        }
-    }
-
-    Timer {
-        id: verifyTimer
-        interval: 300
-        repeat: false
-        onTriggered: {
-            if (root.pendingMode !== "") {
-                root._verifyRaw = ""
-                modeVerifyProc.running = true
-            }
         }
     }
 

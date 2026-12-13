@@ -50,6 +50,25 @@ impl Wallpaper {
             .await;
     }
 
+    pub async fn set_from_args(&self, args: &serde_json::Value) {
+        let Some(path) = args.get("path").and_then(|v| v.as_str()) else { return };
+        if path.is_empty() || !Path::new(path).exists() {
+            return;
+        }
+        let _ = tokio::process::Command::new("awww")
+            .args([
+                "img",
+                "--transition-type",
+                "fade",
+                "--transition-duration",
+                "1.5",
+                path,
+            ])
+            .status()
+            .await;
+        let _ = tokio::fs::copy(path, "/tmp/qs_current_wallpaper.png").await;
+    }
+
     fn spawn_watcher(self: &Arc<Self>) {
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<()>();
         let dirs = self.dirs.clone();
