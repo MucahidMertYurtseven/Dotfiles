@@ -122,7 +122,7 @@ Item {
                 ? "notifications-disabled-symbolic.svg"
                 : "notifications-symbolic.svg"
             iconSize: 17
-            iconColor: AppState.dndEnabled ? "#6E6E77" : "#E4E4E8"
+            iconColor: "#E4E4E8"
             badge: AppState.hasNotifs
             onClicked: root.notifyClicked()
         }
@@ -183,7 +183,7 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root._batPct + "%"
+                    text: "%" + root._batPct
                     color: root.theme ? root.theme.text : "#D4D4DA"
                     font.pixelSize: 11
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -240,13 +240,18 @@ Item {
             iconFile: "/usr/share/icons/Adwaita/symbolic/actions/view-grid-symbolic.svg"
             iconSize: 16
             iconColor: "#E4E4E8"
+            opacity: 1.0
             onClicked: root.controlCenterClicked()
         }
 
-        Rectangle {
-            width: 1; height: 16; radius: 1
+        Item {
+            width: 15; height: 14
             anchors.verticalCenter: parent.verticalCenter
-            color: root.theme ? root.theme.border : "#26262B"
+            Rectangle {
+                anchors.centerIn: parent
+                width: 1; height: 14
+                color: "#2E2E34"
+            }
         }
 
         CapsuleButton {
