@@ -119,19 +119,10 @@ ShellRoot {
         power: "power"
     })
 
-    function controlCenterPageHeight(page) {
-        switch (page) {
-            case "home": return 356
-            case "battery": return 380
-            case "brightness": return 360
-            case "power": return 360
-            default: return 400
-        }
-    }
-
     function openControlCenter(section, screenName, smartFirst) {
         var key = section || "home"
-        var mainGroup = ["wifi", "bluetooth", "battery", "brightness", "audio"].indexOf(key) >= 0
+        if (key === "audio") key = "volume"
+        var mainGroup = ["wifi", "bluetooth", "battery", "brightness", "volume"].indexOf(key) >= 0
         var target = screenName
         if (!target)
             target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
@@ -168,7 +159,7 @@ ShellRoot {
         AppState.controlCenterSection = page
         AppState.controlCenterPage = page
         AppState.controlCenterRequest++
-        AppState.controlCenterHeight = controlCenterPageHeight(page)
+        AppState.controlCenterHeight = AppState.controlCenterPageHeight(page)
         if (activeHere)
             return
         root.openPopup("controlcenter", target)
@@ -220,7 +211,7 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 520
-            case "controlcenter": return 336
+            case "controlcenter": return 344
             case "island-media": return 520
             case "launcher": return 420
             default: return 1
@@ -231,7 +222,7 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 300
-            case "controlcenter": return AppState.controlCenterHeight
+            case "controlcenter": return 410
             case "island-media": return 300
             case "launcher": return 460
             default: return 1
@@ -572,6 +563,8 @@ ShellRoot {
             property real _left: {
                 if (_type === "" || _type === "calendar" || _type === "launcher")
                     return Math.max(0, Math.floor((modelData.width - _pw) / 2))
+                if (_type === "controlcenter")
+                    return Math.max(0, modelData.width - _pw - 11)
                 return Math.max(0, modelData.width - _pw - 15)
             }
             property real _top: _type === "controlcenter"
@@ -593,14 +586,22 @@ ShellRoot {
                     ax = (modelData.x || 0) + _left
                     ay = (modelData.y || 0) + _top + _barReserved
                 }
+                var ox = 0
+                var ow = _pw
+                var oh = _ph
+                if (popupWindow._type === "controlcenter") {
+                    ox = 4
+                    ow = 336
+                    oh = AppState.controlCenterHeight
+                }
                 coreClient.send("rect_update", {
                     kind: "popup",
                     type: popupWindow._type,
                     screen: modelData.name,
-                    x: Math.round(ax),
+                    x: Math.round(ax + ox),
                     y: Math.round(ay),
-                    w: Math.round(_pw),
-                    h: Math.round(_ph),
+                    w: Math.round(ow),
+                    h: Math.round(oh),
                     opened_at: AppState.popupOpenedAt
                 })
             }
@@ -628,13 +629,6 @@ ShellRoot {
             margins.top: _top; margins.left: _left
             implicitWidth: _pw
             implicitHeight: _ph
-            Behavior on implicitHeight {
-                NumberAnimation {
-                    duration: popupWindow._type === "controlcenter" ? 400 : 0
-                    easing.type: Easing.OutBack
-                    easing.overshoot: 0.92
-                }
-            }
             exclusiveZone: 0
             color: "transparent"
             WlrLayershell.namespace: "quickshell:popup"

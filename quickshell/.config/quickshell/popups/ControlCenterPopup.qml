@@ -32,40 +32,42 @@ Item {
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
     readonly property int _notifCount: notificationModel ? notificationModel.count : 0
 
-    readonly property string _batteryHealthText: {
-        var b = PowerService.battery
-        if (!b) return "—"
-        var h = b.healthPercentage
-        if (h === undefined || !isFinite(h) || h <= 0) return "—"
-        return Math.round(h <= 1 ? h * 100 : h) + "%"
-    }
-    readonly property string _batteryTimeText: {
-        var b = PowerService.battery
-        if (!b) return "—"
-        var sec = PowerService.onBatteryPower ? (b.timeToEmpty || 0) : (b.timeToFull || 0)
-        if (!sec || sec <= 0) return "—"
-        var m = Math.round(sec / 60)
-        var h = Math.floor(m / 60)
-        m = m % 60
-        return h > 0 ? h + "s " + m + "dk" : m + "dk"
-    }
-
     property string page: "home"
+    property string _prevPage: "home"
+    property int _slideDir: 1
     property bool wifiPasswordMode: false
     property var pendingWifi: null
     property string wifiError: ""
     property bool brightSync: true
     property string armedAction: ""
 
-    readonly property int pageHeight: page === "home" ? 356
-        : page === "battery" ? 380
-        : (page === "brightness" || page === "power") ? 360
-        : 400
+    readonly property int pageHeight: AppState.controlCenterPageHeight(page)
+
+    function _pageIndex(p) {
+        switch (p) {
+            case "home": return 0
+            case "wifi": return 1
+            case "bluetooth": return 2
+            case "notifications": return 3
+            case "volume": return 4
+            case "brightness": return 5
+            case "battery": return 6
+            case "power": return 7
+            default: return 0
+        }
+    }
 
     onPageHeightChanged: if (visible) AppState.controlCenterHeight = pageHeight
     onPageChanged: {
         AppState.controlCenterPage = page
         AppState.controlCenterHeight = pageHeight
+        var from = _pageIndex(_prevPage)
+        var to = _pageIndex(page)
+        if (from !== to) {
+            _slideDir = to > from ? 1 : -1
+            pageAnim.restart()
+        }
+        _prevPage = page
         if (page !== "wifi")
             _cancelWifiPassword()
         if (page !== "power")
@@ -91,6 +93,7 @@ Item {
 
     function _gotoPage(p) {
         var next = (p === undefined || p === null || p === "") ? "home" : String(p)
+        if (next === "audio") next = "volume"
         if (next === page) {
             AppState.controlCenterPage = page
             AppState.controlCenterHeight = pageHeight
@@ -226,6 +229,26 @@ Item {
         onActivated: root.closePanel()
     }
 
+    ParallelAnimation {
+        id: pageAnim
+        NumberAnimation {
+            target: pageClip
+            property: "x"
+            from: root._slideDir * 28
+            to: 0
+            duration: 240
+            easing.type: Easing.OutCubic
+        }
+        NumberAnimation {
+            target: pageClip
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: 240
+            easing.type: Easing.OutCubic
+        }
+    }
+
     // ---- ortak bileşenler --------------------------------------
     component Toggle: Rectangle {
         id: toggle
@@ -253,29 +276,63 @@ Item {
         property real value: 0
         property string iconFile: ""
         signal moved(real v)
-        height: 26
 
         Rectangle {
             anchors.fill: parent
-            radius: 13
+            radius: height / 2
             color: "#1A1A1F"
             border.color: root.border
             border.width: 1
         }
         Rectangle {
+            id: fillRect
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: Math.max(0, Math.min(parent.width, parent.width * Math.max(0, Math.min(1, cs.value))))
-            radius: 13
+            radius: height / 2
             color: root.accent
         }
         ColorizedIcon {
-            x: 8
+            x: 14
             anchors.verticalCenter: parent.verticalCenter
             source: cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile
-            iconSize: 13
-            iconColor: (cs.value * cs.width > 20) ? "#0A0A0C" : "#E4E4E8"
+            iconSize: 16
+            iconColor: "#E4E4E8"
+        }
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 14
+            anchors.verticalCenter: parent.verticalCenter
+            text: "%" + Math.round(cs.value * 100)
+            color: "#E4E4E8"
+            font.pixelSize: 10
+            font.bold: true
+            font.family: root.fontFamily
+        }
+        // Dolgu altında kalan kısım koyu renge döner (metin/ikon iki katman).
+        Item {
+            x: 0
+            y: 0
+            width: fillRect.width
+            height: cs.height
+            clip: true
+            ColorizedIcon {
+                x: 14
+                anchors.verticalCenter: parent.verticalCenter
+                source: cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile
+                iconSize: 16
+                iconColor: "#0A0A0C"
+            }
+            Text {
+                x: cs.width - 14 - implicitWidth
+                anchors.verticalCenter: parent.verticalCenter
+                text: "%" + Math.round(cs.value * 100)
+                color: "#0A0A0C"
+                font.pixelSize: 10
+                font.bold: true
+                font.family: root.fontFamily
+            }
         }
         MouseArea {
             anchors.fill: parent
@@ -296,8 +353,8 @@ Item {
         property bool active: false
         signal toggled()
         signal opened()
-        height: 48
-        radius: 8
+        height: 52
+        radius: 10
         color: rowMouse.containsMouse ? root.hover : "transparent"
 
         MouseArea {
@@ -312,13 +369,13 @@ Item {
             id: badge
             x: 6
             anchors.verticalCenter: parent.verticalCenter
-            width: 26; height: 26; radius: 13
+            width: 32; height: 32; radius: 16
             color: row.active ? root.accent : "#1F1F24"
 
             ColorizedIcon {
                 anchors.centerIn: parent
                 source: row.iconFile.indexOf("/") >= 0 ? row.iconFile : root._icon + row.iconFile
-                iconSize: 14
+                iconSize: 16
                 iconColor: row.active ? "#0A0A0C" : root.mutedColor
             }
 
@@ -330,9 +387,9 @@ Item {
         }
 
         Column {
-            x: 40
+            x: 46
             anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 62
+            width: parent.width - 64
             spacing: 1
             Text {
                 width: parent.width
@@ -364,10 +421,67 @@ Item {
         }
     }
 
+    component BentoTile: Rectangle {
+        id: tile
+        property string iconFile: ""
+        property string primary: ""
+        property string secondary: ""
+        property int primarySize: 10
+        signal clicked()
+        width: 62; height: 81
+        radius: 20
+        color: tileMouse.containsMouse ? root.hover : root.card
+        border.color: root.border
+        border.width: 1
+
+        Column {
+            anchors.centerIn: parent
+            spacing: 2
+            ColorizedIcon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                source: tile.iconFile.indexOf("/") >= 0 ? tile.iconFile : root._icon + tile.iconFile
+                iconSize: 16
+                iconColor: root.accent
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: tile.width - 8
+                horizontalAlignment: Text.AlignHCenter
+                text: tile.primary
+                color: root.brightColor
+                font.pixelSize: tile.primarySize
+                font.bold: true
+                font.family: root.fontFamily
+                elide: Text.ElideRight
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: tile.width - 8
+                horizontalAlignment: Text.AlignHCenter
+                text: tile.secondary
+                color: root.mutedColor
+                font.pixelSize: 8
+                font.family: root.fontFamily
+                elide: Text.ElideRight
+            }
+        }
+
+        MouseArea {
+            id: tileMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tile.clicked()
+        }
+    }
+
     component DetailHeader: Item {
         id: dh
         property string title: ""
+        property string actionText: ""
+        property bool actionEnabled: true
         signal back()
+        signal action()
         height: 30
         Rectangle {
             width: 24; height: 24; radius: 7
@@ -391,80 +505,146 @@ Item {
         Text {
             x: 34
             anchors.verticalCenter: parent.verticalCenter
+            width: dh.actionText !== ""
+                ? dh.width - 34 - actionPill.width - 10
+                : dh.width - 34
             text: dh.title
             color: root.brightColor
             font.pixelSize: 13
             font.bold: true
             font.family: root.fontFamily
+            elide: Text.ElideRight
+        }
+        Rectangle {
+            id: actionPill
+            visible: dh.actionText !== ""
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            height: 24
+            width: actionLabel.implicitWidth + 20
+            radius: 12
+            color: actionMouse.containsMouse ? root.hover : "#1F1F24"
+            border.color: root.border
+            border.width: 1
+            opacity: dh.actionEnabled ? 1 : 0.45
+            Text {
+                id: actionLabel
+                anchors.centerIn: parent
+                text: dh.actionText
+                color: root.textColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+            }
+            MouseArea {
+                id: actionMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: dh.actionEnabled
+                cursorShape: Qt.PointingHandCursor
+                onClicked: dh.action()
+            }
         }
     }
 
-    component PowerAction: Rectangle {
-        id: pa
+    component PowerRow: Rectangle {
+        id: pr
         property string iconFile: ""
         property string labelText: ""
         property string action: ""
         property bool armed: false
         Layout.fillWidth: true
-        Layout.preferredHeight: 120
-        radius: 12
-        color: paMouse.containsMouse || pa.armed ? root.hover : root.card
-        border.color: pa.armed ? root.accent : root.border
+        Layout.preferredHeight: 48
+        radius: 16
+        color: pr.armed ? root.accent : (prMouse.containsMouse ? root.hover : root.card)
+        border.color: pr.armed ? root.accent : root.border
         border.width: 1
-        Column {
-            anchors.centerIn: parent
-            spacing: 6
-            ColorizedIcon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                source: root._icon + pa.iconFile
-                iconSize: 22
-                iconColor: pa.armed ? root.accent : root.textColor
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 8
+            anchors.rightMargin: 12
+            spacing: 10
+            Rectangle {
+                width: 32; height: 32; radius: 16
+                color: pr.armed ? "#0A0A0C" : "#1F1F24"
+                ColorizedIcon {
+                    anchors.centerIn: parent
+                    source: root._icon + pr.iconFile
+                    iconSize: 16
+                    iconColor: pr.armed ? root.accent : root.textColor
+                }
             }
             Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: pa.armed ? "Emin misin?" : pa.labelText
-                color: pa.armed ? root.accent : root.textColor
-                font.pixelSize: pa.armed ? 9 : 10
-                font.bold: pa.armed
+                Layout.fillWidth: true
+                text: pr.labelText
+                color: pr.armed ? "#0A0A0C" : root.textColor
+                font.pixelSize: 11
+                font.bold: pr.armed
+                font.family: root.fontFamily
+                elide: Text.ElideRight
+            }
+            Text {
+                visible: pr.armed
+                text: "Emin misin?"
+                color: "#0A0A0C"
+                font.pixelSize: 9
+                font.bold: true
                 font.family: root.fontFamily
             }
         }
         MouseArea {
-            id: paMouse
+            id: prMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: root._power(pa.action)
+            onClicked: root._power(pr.action)
         }
     }
 
-    // ---- zemin -------------------------------------------------
+    // ---- kapsül + sayfa tuvali --------------------------------
     Rectangle {
-        anchors.fill: parent
-        radius: 20
+        id: capsule
+        x: 4
+        y: 0
+        width: 336
+        height: root.pageHeight
+        radius: 26
         color: "#0A0A0C"
         border.color: root.border
         border.width: 1
+        clip: true
+
+        Behavior on height {
+            NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+        }
+
+        Item {
+            id: pageClip
+            x: 0
+            y: 0
+            width: parent.width
+            height: root.pageHeight
+        }
     }
 
     // ============================================================
     // HOME — Bento Grid
     // ============================================================
     Item {
+        parent: pageClip
         anchors.fill: parent
         visible: root.page === "home"
 
-        // Sol bağlantı kartı
+        // Üst sol: Wi-Fi / Bluetooth / Rahatsız Etme
         Rectangle {
-            x: 12; y: 12; width: 190; height: 160
-            radius: 16
+            x: 12; y: 12; width: 174; height: 168
+            radius: 22
             color: root.card
             border.color: root.border
             border.width: 1
 
             Column {
-                x: 4; y: 8
-                width: 182
+                x: 6; y: 6
+                width: parent.width - 12
                 spacing: 0
 
                 BentoRow {
@@ -506,15 +686,9 @@ Item {
 
                 BentoRow {
                     width: parent.width
-                    iconFile: AppState.dndEnabled
-                        ? "notifications-disabled-symbolic.svg"
-                        : (AppState.hasNotifs
-                            ? "notifications-unread-symbolic.svg"
-                            : "notifications-symbolic.svg")
-                    title: "Bildirimler"
-                    status: AppState.dndEnabled
-                        ? "Sessiz"
-                        : (root._notifCount > 0 ? root._notifCount + " yeni" : "Temiz")
+                    iconFile: AppState.notifIcon
+                    title: "Rahatsız Etme"
+                    status: AppState.dndEnabled ? "Sessiz" : "Kapalı"
                     active: AppState.dndEnabled
                     onToggled: root.toggleDnd()
                     onOpened: root._gotoPage("notifications")
@@ -522,234 +696,103 @@ Item {
             }
         }
 
-        // Sağ üst: Pil kartı
-        Rectangle {
-            x: 210; y: 12; width: 114; height: 98
-            radius: 16
-            color: root.card
-            border.color: root.border
-            border.width: 1
+        // Üst sağ: 2x2 pil / profil / bildirim / güç
+        Column {
+            x: 194; y: 12
+            width: 130
+            spacing: 6
 
-            ColorizedIcon {
-                x: 10; y: 10
-                source: {
-                    var p = Math.round((PowerService.battery?.percentage || 0) * 100)
-                    if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
-                    if (PowerService.onBatteryPower === false) return root._icon + "battery-android-frame-charging.svg"
-                    if (p > 90) return root._icon + "battery-android-frame-full.svg"
-                    if (p > 50) return root._icon + "battery-android-frame-5.svg"
-                    if (p > 20) return root._icon + "battery-android-frame-3.svg"
-                    return root._icon + "battery-android-frame-2.svg"
+            Row {
+                spacing: 6
+                BentoTile {
+                    iconFile: PowerService.batteryIcon
+                    primary: PowerService.batteryPercentText
+                    secondary: PowerService.onBatteryPower ? "Pilde" : "Prizde"
+                    primarySize: 15
+                    onClicked: root._gotoPage("battery")
                 }
-                iconSize: 18
-                iconColor: root.accent
+                BentoTile {
+                    iconFile: PowerService.modeIcon
+                    primary: PowerService.modeLabel
+                    secondary: "Profil"
+                    primarySize: 9
+                    onClicked: PowerService.setMode(PowerService.nextMode())
+                }
             }
-            Text {
-                x: 34; y: 8
-                text: Math.round((PowerService.battery?.percentage || 0) * 100) + "%"
-                color: root.brightColor
-                font.pixelSize: 18
-                font.bold: true
-                font.family: root.fontFamily
-            }
-            Text {
-                x: 12; y: 38
-                width: 90
-                text: PowerService.onBatteryPower ? "Pilde" : "Prizde"
-                color: root.mutedColor
-                font.pixelSize: 9
-                font.family: root.fontFamily
-                elide: Text.ElideRight
-            }
-            Text {
-                anchors.right: parent.right
-                anchors.rightMargin: 8
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 8
-                text: "›"
-                color: root.mutedColor
-                font.pixelSize: 14
-                font.family: root.fontFamily
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root._gotoPage("battery")
-            }
-        }
-
-        // Oto Tasarruf
-        Rectangle {
-            x: 210; y: 118; width: 54; height: 54
-            radius: 14
-            color: PowerService.autoBatterySaver ? root.accent : root.card
-            border.color: PowerService.autoBatterySaver ? root.accent : root.border
-            border.width: 1
-            ColorizedIcon {
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: -7
-                source: root._icon + "eco-symbolic.svg"
-                iconSize: 17
-                iconColor: PowerService.autoBatterySaver ? "#0A0A0C" : root.mutedColor
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 7
-                text: "Tasarruf"
-                color: PowerService.autoBatterySaver ? "#0A0A0C" : root.mutedColor
-                font.pixelSize: 9
-                font.family: root.fontFamily
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
-            }
-        }
-
-        // Güç
-        Rectangle {
-            x: 270; y: 116; width: 54; height: 54
-            radius: 14
-            color: root.card
-            border.color: root.border
-            border.width: 1
-            ColorizedIcon {
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: -7
-                source: root._icon + "system-shutdown-symbolic.svg"
-                iconSize: 18
-                iconColor: root.accent
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 7
-                text: "Güç"
-                color: root.mutedColor
-                font.pixelSize: 9
-                font.family: root.fontFamily
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root._gotoPage("power")
+            Row {
+                spacing: 6
+                BentoTile {
+                    iconFile: AppState.notifIcon
+                    primary: AppState.dndEnabled
+                        ? "Sessiz"
+                        : (AppState.notifCount > 0 ? AppState.notifCount + " Yeni" : "Temiz")
+                    secondary: "Bildirimler"
+                    onClicked: root._gotoPage("notifications")
+                }
+                BentoTile {
+                    iconFile: "system-shutdown-symbolic.svg"
+                    primary: "Güç"
+                    secondary: "Oturum"
+                    onClicked: root._gotoPage("power")
+                }
             }
         }
 
         // Parlaklık
+        CapsuleSlider {
+            x: 12; y: 192
+            width: 258; height: 44
+            value: BrightnessService.value
+            iconFile: "brightness-high-symbolic.svg"
+            onMoved: (v) => BrightnessService.setValue(v)
+        }
         Rectangle {
-            x: 12; y: 182; width: 312; height: 72
-            radius: 16
-            color: root.card
+            x: 280; y: 192; width: 44; height: 44; radius: 22
+            color: brightDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
-
             Text {
-                x: 12; anchors.top: parent.top; anchors.topMargin: 9
-                text: "Parlaklık"
-                color: root.textColor
-                font.pixelSize: 10; font.bold: true
-                font.family: root.fontFamily
-            }
-            Text {
-                anchors.right: parent.right
-                anchors.rightMargin: 30
-                anchors.top: parent.top
-                anchors.topMargin: 9
-                text: Math.round(BrightnessService.value * 100) + "%"
-                color: root.mutedColor
-                font.pixelSize: 9
-                font.family: root.fontFamily
-            }
-            Text {
-                anchors.right: parent.right
-                anchors.rightMargin: 12
-                anchors.top: parent.top
-                anchors.topMargin: 5
+                anchors.centerIn: parent
                 text: "›"
-                color: root.mutedColor
-                font.pixelSize: 14
+                color: root.textColor
+                font.pixelSize: 18
                 font.family: root.fontFamily
-            }
-            CapsuleSlider {
-                x: 12; y: 36
-                width: 288
-                value: BrightnessService.value
-                iconFile: "brightness-high-symbolic.svg"
-                onMoved: (v) => BrightnessService.setValue(v)
             }
             MouseArea {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 34
+                id: brightDetail
+                anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root._gotoPage("brightness")
             }
         }
 
         // Ses
+        CapsuleSlider {
+            x: 12; y: 246
+            width: 258; height: 44
+            value: AudioService.volume
+            iconFile: "audio-volume-high-symbolic.svg"
+            onMoved: (v) => AudioService.setVolume(v)
+        }
         Rectangle {
-            x: 12; y: 264; width: 312; height: 80
-            radius: 16
-            color: root.card
+            x: 280; y: 246; width: 44; height: 44; radius: 22
+            color: volumeDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
-
             Text {
-                x: 12; anchors.top: parent.top; anchors.topMargin: 9
-                text: "Ses"
+                anchors.centerIn: parent
+                text: "›"
                 color: root.textColor
-                font.pixelSize: 10; font.bold: true
+                font.pixelSize: 18
                 font.family: root.fontFamily
             }
-            Text {
-                x: 44; anchors.top: parent.top; anchors.topMargin: 9
-                width: 160
-                text: root._shortAudioName(AudioService.deviceName)
-                color: root.mutedColor
-                font.pixelSize: 8
-                font.family: root.fontFamily
-                elide: Text.ElideRight
-            }
-            Text {
-                anchors.right: parent.right
-                anchors.rightMargin: 12
-                anchors.top: parent.top
-                anchors.topMargin: 9
-                text: Math.round(AudioService.volume * 100) + "%"
-                color: root.mutedColor
-                font.pixelSize: 9
-                font.family: root.fontFamily
-            }
-            CapsuleSlider {
-                x: 12; y: 42
-                width: 252
-                value: AudioService.volume
-                iconFile: "audio-volume-high-symbolic.svg"
-                onMoved: (v) => AudioService.setVolume(v)
-            }
-            Rectangle {
-                x: 274; y: 42; width: 26; height: 26; radius: 13
-                color: volMouse.containsMouse ? root.hover : root.card
-                border.color: root.border
-                border.width: 1
-                Text {
-                    anchors.centerIn: parent
-                    text: "›"
-                    color: root.textColor
-                    font.pixelSize: 14
-                    font.family: root.fontFamily
-                }
-                MouseArea {
-                    id: volMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root._gotoPage("volume")
-                }
+            MouseArea {
+                id: volumeDetail
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root._gotoPage("volume")
             }
         }
     }
@@ -758,6 +801,7 @@ Item {
     // DETAY SAYFALARI
     // ============================================================
     Item {
+        parent: pageClip
         anchors.fill: parent
         visible: root.page !== "home"
 
@@ -771,6 +815,9 @@ Item {
                 : root.page === "battery" ? "Pil"
                 : root.page === "power" ? "Güç" : "Kontrol Merkezi"
             onBack: root._gotoPage("home")
+            actionText: root.page === "notifications" ? "Tümünü Temizle" : ""
+            actionEnabled: root._notifCount > 0
+            onAction: root.clearAll()
         }
 
         // ---- Wi-Fi ----
@@ -1188,55 +1235,54 @@ Item {
             anchors.rightMargin: 12
             anchors.topMargin: 52
             anchors.bottomMargin: 12
-            spacing: 6
+            spacing: 8
 
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    Layout.fillWidth: true
-                    text: AppState.dndEnabled ? "RAHATSIZ ETMEYİN AÇIK" : "BİLDİRİMLER"
-                    color: root.mutedColor
-                    font.pixelSize: 9; font.bold: true
-                    font.letterSpacing: 0.5
-                    font.family: root.fontFamily
-                }
-                Text {
-                    visible: root._notifCount > 0
-                    text: "Temizle"
-                    color: root.mutedColor
-                    font.pixelSize: 8
-                    font.family: root.fontFamily
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -4
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.clearAll()
-                    }
-                }
-                Toggle {
-                    checked: AppState.dndEnabled
-                    onToggled: root.toggleDnd()
-                }
-            }
-
+            // Rahatsız Etme kapsülü
             Rectangle {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: 10
+                height: 44
+                radius: 22
                 color: root.card
                 border.color: root.border
                 border.width: 1
-                clip: true
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 10
+                    spacing: 8
+                    ColorizedIcon {
+                        source: AppState.dndEnabled
+                            ? root._icon + "notifications-disabled-symbolic.svg"
+                            : root._icon + "notifications-symbolic.svg"
+                        iconSize: 16
+                        iconColor: AppState.dndEnabled ? root.accent : root.textColor
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Rahatsız Etme"
+                        color: root.textColor
+                        font.pixelSize: 10
+                        font.family: root.fontFamily
+                    }
+                    Toggle {
+                        checked: AppState.dndEnabled
+                        onToggled: root.toggleDnd()
+                    }
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
 
                 ListView {
                     id: notifList
                     anchors.fill: parent
-                    anchors.margins: 4
                     clip: true
-                    spacing: 2
+                    spacing: 8
                     model: root.notificationModel
                     boundsBehavior: Flickable.StopAtBounds
-                    visible: root._notifCount > 0
                     ScrollBar.vertical: ScrollBar {
                         policy: ScrollBar.AsNeeded
                         width: 3
@@ -1245,56 +1291,21 @@ Item {
                             color: root.mutedColor; opacity: 0.55
                         }
                     }
-                    delegate: Rectangle {
+                    delegate: NotificationCard {
                         width: notifList.width
-                        height: 46
-                        radius: 6
-                        color: notifMouse.containsMouse ? root.hover : "transparent"
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 7; anchors.rightMargin: 7
-                            spacing: 6
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 1
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: model.summary || "Bildirim"
-                                    color: root.textColor
-                                    font.pixelSize: 10; font.bold: true
-                                    font.family: root.fontFamily
-                                    elide: Text.ElideRight
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    visible: (model.body || "") !== ""
-                                    text: model.body || ""
-                                    color: root.mutedColor
-                                    font.pixelSize: 8
-                                    font.family: root.fontFamily
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            Text {
-                                text: "×"
-                                color: root.mutedColor
-                                font.pixelSize: 14
-                                MouseArea {
-                                    anchors.fill: parent
-                                    anchors.margins: -3
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.dismissNotif(model.id)
-                                }
-                            }
-                        }
-                        MouseArea {
-                            id: notifMouse
-                            anchors.fill: parent
-                            anchors.rightMargin: 26
-                            hoverEnabled: true
-                        }
+                        theme: root.theme
+                        summary: model.summary || ""
+                        body: model.body || ""
+                        urgency: model.urgency || 0
+                        cardColor: root.card
+                        cornerRadius: 16
+                        hoverHighlight: true
+                        bodyMaxLines: 2
+                        closeAlwaysVisible: false
+                        onCloseRequested: root.dismissNotif(model.id)
                     }
                 }
+
                 Text {
                     anchors.centerIn: parent
                     visible: root._notifCount === 0
@@ -1738,192 +1749,223 @@ Item {
             anchors.rightMargin: 12
             anchors.topMargin: 52
             anchors.bottomMargin: 12
-            spacing: 7
+            spacing: 8
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 10
                 ColorizedIcon {
-                    source: {
-                        var p = Math.round((PowerService.battery?.percentage || 0) * 100)
-                        if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
-                        if (PowerService.onBatteryPower === false) return root._icon + "battery-android-frame-charging.svg"
-                        if (p > 90) return root._icon + "battery-android-frame-full.svg"
-                        if (p > 50) return root._icon + "battery-android-frame-5.svg"
-                        if (p > 20) return root._icon + "battery-android-frame-3.svg"
-                        return root._icon + "battery-android-frame-2.svg"
-                    }
-                    iconSize: 22
+                    source: root._icon + PowerService.batteryIcon
+                    iconSize: 28
                     iconColor: root.accent
                 }
                 Text {
-                    Layout.fillWidth: true
-                    text: Math.round((PowerService.battery?.percentage || 0) * 100) + "%"
+                    text: PowerService.batteryPercentText
                     color: root.brightColor
-                    font.pixelSize: 22; font.bold: true
+                    font.pixelSize: 26
+                    font.bold: true
                     font.family: root.fontFamily
                 }
                 Text {
-                    text: PowerService.onBatteryPower ? "pilde" : "prizde"
+                    text: PowerService.onBatteryPower ? "Pilde" : "Prizde"
                     color: root.mutedColor
-                    font.pixelSize: 9
+                    font.pixelSize: 10
                     font.family: root.fontFamily
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    Layout.fillWidth: true
-                    text: "ŞARJ SINIRI (%" + PowerService.chargeThreshold + ")"
-                    color: root.mutedColor
-                    font.pixelSize: 9; font.bold: true
-                    font.letterSpacing: 0.4
-                    font.family: root.fontFamily
-                }
-                Toggle {
-                    checked: PowerService.chargeLimitEnabled
-                    onToggled: PowerService.setChargeLimit(!PowerService.chargeLimitEnabled)
-                }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                Text {
-                    Layout.fillWidth: true
-                    text: "OTOMATİK PİL TASARRUFU"
-                    color: root.mutedColor
-                    font.pixelSize: 9; font.bold: true
-                    font.letterSpacing: 0.4
-                    font.family: root.fontFamily
-                }
-                Toggle {
-                    checked: PowerService.autoBatterySaver
-                    onToggled: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
-                }
-            }
-
-            Rectangle { Layout.fillWidth: true; height: 1; color: root.border; opacity: 0.7 }
-            Text {
-                Layout.fillWidth: true
-                text: "GÜÇ MODU"
-                color: root.mutedColor
-                font.pixelSize: 9; font.bold: true
-                font.letterSpacing: 0.4
-                font.family: root.fontFamily
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 4
-                Repeater {
-                    model: PowerService.modes
-                    delegate: Rectangle {
-                        Layout.fillWidth: true
-                        height: 28
-                        radius: 6
-                        color: PowerService.mode === modelData ? root.accent : root.card
-                        Text {
-                            anchors.centerIn: parent
-                            text: modelData === "Power Saver" ? "Tasarruf"
-                                : modelData === "Performance" ? "Performans"
-                                : modelData === "Balanced" ? "Dengeli" : modelData
-                            color: PowerService.mode === modelData ? "#0A0A0C" : root.textColor
-                            font.pixelSize: 9; font.bold: true
-                            font.family: root.fontFamily
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: PowerService.setMode(modelData)
-                        }
-                    }
-                }
-            }
-
-            Text {
-                Layout.fillWidth: true
-                text: "UYKU ZAMANLAYICI"
-                color: root.mutedColor
-                font.pixelSize: 9; font.bold: true
-                font.letterSpacing: 0.4
-                font.family: root.fontFamily
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 4
-                Repeater {
-                    model: PowerService.sleepOptions
-                    delegate: Rectangle {
-                        Layout.fillWidth: true
-                        height: 24
-                        radius: 5
-                        color: PowerService.sleepMinutes === modelData ? root.accent : root.card
-                        Text {
-                            anchors.centerIn: parent
-                            text: modelData === 0 ? "Kapalı" : modelData + " dk"
-                            color: PowerService.sleepMinutes === modelData ? "#0A0A0C" : root.textColor
-                            font.pixelSize: 8
-                            font.family: root.fontFamily
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: PowerService.setSleepMinutes(modelData)
-                        }
-                    }
-                }
-            }
-            Item { Layout.fillHeight: true }
-            Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color: root.border
-                opacity: 0.7
-                visible: root._batteryHealthText !== "—" || root._batteryTimeText !== "—"
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 22
-                visible: root._batteryHealthText !== "—" || root._batteryTimeText !== "—"
-                ColumnLayout {
-                    spacing: 1
-                    visible: root._batteryHealthText !== "—"
-                    Text {
-                        text: "PİL SAĞLIĞI"
-                        color: root.mutedColor
-                        font.pixelSize: 8; font.bold: true
-                        font.letterSpacing: 0.4
-                        font.family: root.fontFamily
-                    }
-                    Text {
-                        text: root._batteryHealthText
-                        color: root.textColor
-                        font.pixelSize: 11; font.bold: true
-                        font.family: root.fontFamily
-                    }
-                }
-                ColumnLayout {
-                    spacing: 1
-                    visible: root._batteryTimeText !== "—"
-                    Text {
-                        text: PowerService.onBatteryPower ? "KALAN SÜRE" : "DOLUM SÜRESİ"
-                        color: root.mutedColor
-                        font.pixelSize: 8; font.bold: true
-                        font.letterSpacing: 0.4
-                        font.family: root.fontFamily
-                    }
-                    Text {
-                        text: root._batteryTimeText
-                        color: root.textColor
-                        font.pixelSize: 11; font.bold: true
-                        font.family: root.fontFamily
-                    }
                 }
                 Item { Layout.fillWidth: true }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 6
+                radius: 3
+                color: "#1F1F24"
+                Rectangle {
+                    width: parent.width * Math.max(0, Math.min(1, PowerService.battery?.percentage || 0))
+                    height: parent.height
+                    radius: 3
+                    color: root.accent
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: "GÜÇ PROFİLİ"
+                color: root.mutedColor
+                font.pixelSize: 8; font.bold: true
+                font.letterSpacing: 0.4
+                font.family: root.fontFamily
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 36
+                radius: 18
+                color: root.card
+                border.color: root.border
+                border.width: 1
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 3
+                    spacing: 3
+                    Repeater {
+                        model: PowerService.profileOrder
+                        delegate: Rectangle {
+                            Layout.fillWidth: true
+                            height: 30
+                            radius: 15
+                            color: PowerService.mode === modelData ? root.accent : "transparent"
+                            Text {
+                                anchors.centerIn: parent
+                                text: PowerService.profileLabel(modelData)
+                                color: PowerService.mode === modelData ? "#0A0A0C" : root.textColor
+                                font.pixelSize: 9; font.bold: true
+                                font.family: root.fontFamily
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: PowerService.setMode(modelData)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 48
+                radius: 16
+                color: root.card
+                border.color: root.border
+                border.width: 1
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 10
+                    spacing: 8
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text {
+                            text: PowerService.chargeLimitEnabled
+                                ? "Şarj Sınırı (%" + PowerService.chargeThreshold + ")"
+                                : "Şarj Sınırı"
+                            color: root.textColor
+                            font.pixelSize: 10; font.bold: true
+                            font.family: root.fontFamily
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: PowerService.chargeLimitEnabled
+                                ? "Pil %" + PowerService.chargeThreshold + "'de şarjı durdurur"
+                                : "Kapalı — pil tam şarj olur"
+                            color: root.mutedColor
+                            font.pixelSize: 8
+                            font.family: root.fontFamily
+                            elide: Text.ElideRight
+                        }
+                    }
+                    Toggle {
+                        checked: PowerService.chargeLimitEnabled
+                        onToggled: PowerService.setChargeLimit(!PowerService.chargeLimitEnabled)
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 48
+                radius: 16
+                color: root.card
+                border.color: root.border
+                border.width: 1
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 10
+                    spacing: 8
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 1
+                        Text {
+                            text: "Pilde Otomatik Tasarruf"
+                            color: root.textColor
+                            font.pixelSize: 10; font.bold: true
+                            font.family: root.fontFamily
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Pilden çıkınca otomatik Tasarruf moduna geçer"
+                            color: root.mutedColor
+                            font.pixelSize: 8
+                            font.family: root.fontFamily
+                            elide: Text.ElideRight
+                        }
+                    }
+                    Toggle {
+                        checked: PowerService.autoBatterySaver
+                        onToggled: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                height: 44
+                radius: 16
+                color: root.card
+                border.color: root.border
+                border.width: 1
+
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 10
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Uyku Zamanlayıcı"
+                        color: root.textColor
+                        font.pixelSize: 9
+                        font.family: root.fontFamily
+                        elide: Text.ElideRight
+                    }
+                    Row {
+                        spacing: 3
+                        Repeater {
+                            model: PowerService.sleepOptions
+                            delegate: Rectangle {
+                                width: modelData === 0 ? 38 : 24
+                                height: 20
+                                radius: 10
+                                color: PowerService.sleepMinutes === modelData ? root.accent : "#1F1F24"
+                                border.color: root.border
+                                border.width: 1
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData === 0 ? "Kapalı" : modelData
+                                    color: PowerService.sleepMinutes === modelData ? "#0A0A0C" : root.textColor
+                                    font.pixelSize: 8
+                                    font.family: root.fontFamily
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: PowerService.setSleepMinutes(modelData)
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
         // ---- Güç ----
-        GridLayout {
+        ColumnLayout {
             visible: root.page === "power"
             anchors.left: parent.left
             anchors.right: parent.right
@@ -1933,29 +1975,27 @@ Item {
             anchors.rightMargin: 12
             anchors.topMargin: 52
             anchors.bottomMargin: 12
-            columns: 2
-            columnSpacing: 8
-            rowSpacing: 8
+            spacing: 8
 
-            PowerAction {
+            PowerRow {
                 iconFile: "system-lock-screen-symbolic.svg"
-                labelText: "Kilit"
+                labelText: "Ekranı Kilitle"
                 action: "lock"
             }
-            PowerAction {
+            PowerRow {
                 iconFile: "system-suspend-symbolic.svg"
-                labelText: "Uyku"
+                labelText: "Uyku Modu"
                 action: "suspend"
             }
-            PowerAction {
+            PowerRow {
                 iconFile: "system-reboot-symbolic.svg"
                 labelText: "Yeniden Başlat"
                 action: "reboot"
                 armed: root.armedAction === "reboot"
             }
-            PowerAction {
+            PowerRow {
                 iconFile: "system-shutdown-symbolic.svg"
-                labelText: "Kapat"
+                labelText: "Bilgisayarı Kapat"
                 action: "poweroff"
                 armed: root.armedAction === "poweroff"
             }

@@ -13,10 +13,34 @@ Item {
 
     property string mode: "Balanced"
     readonly property var modes: ["Performance", "Balanced", "Power Saver"]
+    readonly property var profileOrder: ["Power Saver", "Balanced", "Performance"]
     property int sleepMinutes: 10
     readonly property var sleepOptions: [5, 10, 15, 30, 60, 0]
 
+    readonly property string modeLabel: mode === "Power Saver"
+        ? "Tasarruf"
+        : mode === "Performance" ? "Performans" : "Dengeli"
+    readonly property string modeIcon: mode === "Power Saver"
+        ? "eco-symbolic.svg"
+        : mode === "Performance" ? "bolt-symbolic.svg" : "balance-symbolic.svg"
+
+    function profileLabel(m) {
+        switch (m) {
+            case "Power Saver": return "Tasarruf"
+            case "Performance": return "Performans"
+            case "Balanced": return "Dengeli"
+            default: return m || "Dengeli"
+        }
+    }
+
+    function nextMode() {
+        var i = profileOrder.indexOf(mode)
+        if (i < 0) i = 1
+        return profileOrder[(i + 1) % profileOrder.length]
+    }
+
     readonly property var battery: UPower.displayDevice
+    readonly property string batteryPercentText: "%" + Math.round((battery?.percentage || 0) * 100)
     property real batteryHealth: -1
     readonly property real health: batteryHealth
     property bool chargeLimitEnabled: false
@@ -32,6 +56,16 @@ Item {
         if (chargeThreshold >= 100 || !chargeLimitEnabled) return false
         var pct = Math.round((battery.percentage || 0) * 100)
         return pct >= chargeThreshold - 1 && battery.state !== 1
+    }
+
+    readonly property string batteryIcon: {
+        var p = Math.round((battery?.percentage || 0) * 100)
+        if (chargeLimitReached) return "battery-limit-symbolic.svg"
+        if (onBatteryPower === false) return "battery-android-frame-charging.svg"
+        if (p > 90) return "battery-android-frame-full.svg"
+        if (p > 50) return "battery-android-frame-5.svg"
+        if (p > 20) return "battery-android-frame-3.svg"
+        return "battery-android-frame-2.svg"
     }
 
     function setMode(m) {

@@ -4,8 +4,6 @@
 // Üzerine gelince timer durur, böylece kullanıcı okuyabilir
 // ============================================================
 import QtQuick
-import QtQuick.Layouts
-import Quickshell
 import qs.components
 
 Item {
@@ -20,7 +18,7 @@ Item {
     signal clicked(int id)
 
     width: 320
-    height: Math.max(58, col.implicitHeight + 20)
+    height: card.implicitHeight
     Behavior on y { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
 
     // Giriş animasyonu: scale bounce + opacity fade
@@ -63,87 +61,28 @@ Item {
         onTriggered: root.startExit()
     }
 
-    // Bildirime tıklayınca bildirim popup'ını aç
-    MouseArea {
-        id: toastMa
-        anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: { root.clicked(root.notifId); root.startExit() }
-        onEntered: dismissTimer.stop()      // okurken timer dursun
-        onExited: dismissTimer.restart()    // çıkınca timer devam
-    }
-
-    // Toast arkaplanı
-    Rectangle {
-        anchors.fill: parent
-        radius: 12
-        color: theme ? theme.bgPopupBlur : "#0A0A0C"
-        border.color: theme ? theme.border : "#26262B"; border.width: 1
-    }
-
-    // İçerik
-    RowLayout {
-        id: col
-        anchors { fill: parent; margins: 8 }
-        spacing: 8
-
-        // Önem derecesi çizgisi
-        Rectangle {
-            width: 3; height: parent.height; radius: 1.5
-            color: urgency === 2 ? (theme ? theme.warn : "#E4E4E8")
-                 : urgency === 1 ? (theme ? theme.text : "#c2c5c6")
-                 : (theme ? theme.textMuted : "#8E8E96")
+    NotificationCard {
+        id: card
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        theme: root.theme
+        summary: root.summary
+        body: root.body
+        urgency: root.urgency
+        cardColor: root.theme ? root.theme.bgPopupBlur : "#0A0A0C"
+        cornerRadius: 12
+        hoverHighlight: false
+        bodyMaxLines: 1
+        closeAlwaysVisible: true
+        onClicked: {
+            root.clicked(root.notifId)
+            root.startExit()
         }
-
-        // Başlık + mesaj
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 2
-
-            Text {
-                text: root.summary
-                color: theme ? theme.textBright : "#f7f7f7"
-                font.pixelSize: 11
-                font.bold: true
-                font.family: theme ? theme.fontFamily : "Inter"
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-
-            Text {
-                text: root.body
-                color: theme ? theme.text : "#c2c5c6"
-                font.pixelSize: 10
-                font.family: theme ? theme.fontFamily : "Inter"
-                elide: Text.ElideRight
-                wrapMode: Text.WordWrap
-                maximumLineCount: 1
-                Layout.fillWidth: true
-            }
+        onCloseRequested: root.startExit()
+        onHoveredChanged: {
+            if (hovered) dismissTimer.stop()
+            else dismissTimer.restart()
         }
-
-        // Kapatma butonu (cercevesiz, hep görünür)
-        Item {
-            width: 16; height: 22
-            Layout.alignment: Qt.AlignVCenter
-
-            Rectangle {
-                width: 10; height: 2; radius: 1
-                anchors.centerIn: parent
-                color: theme ? theme.text : "#c2c5c6"
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: (mouse) => {
-                    mouse.accepted = true
-                    root.startExit()
-                }
-            }
-        }
-
     }
 }

@@ -3,3 +3,4 @@ ColorizedIcon 1.0 ColorizedIcon.qml
 LevelSlider 1.0 LevelSlider.qml
 DeviceChip 1.0 DeviceChip.qml
 CoreClient 1.0 CoreClient.qml
+NotificationCard 1.0 NotificationCard.qml
