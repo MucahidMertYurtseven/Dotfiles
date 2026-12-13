@@ -74,3 +74,59 @@ diğer bileşenler için ortak palet olarak kalacak; yalnızca bar kapsüllerini
 3. Bar kapsül kenarlıklarını sıfırla; timer'ları popup görünürlüğüne bağla.
 4. Ölü QML/Rust kodunu temizle.
 5. Uçtan uca doğrula ve commit et.
+
+---
+
+## 6. Uygulama Sonuçları (Faz 2-5)
+
+### Faz 2 — Ağır işlerin Rust'a taşınması (`d496ba8`)
+- `qs-core/src/modules/weather.rs`: wttr.in fetch, JSON parse, ikon/ay/güneş
+  hesapları ve 15 dk'lık yenileme Rust'a taşındı. `weather` topic'i UI'nin
+  mevcut property adlarıyla yayınlanır.
+- `qs-core/src/modules/clipboard.rs`: `cliphist list/decode` ve `wl-copy`
+  işlemleri Rust'a taşındı. Görsel önizleme dosyaya akıtılır; metin ilk 6 KB
+  ile sınırlanır. `clipboard`, `clipboardPreview`, `clipboardCopy` topic'leri.
+- `WeatherService.qml` ve `ClipboardService.qml` yalnızca CoreClient dinleyen
+  ince katmanlara dönüştürüldü; QML `Process`/`StdioCollector` kaldırıldı.
+- `PowerService.qml` içindeki `powerprofilesctl get` Process'i ve 300 ms
+  verify timer'ı kaldırıldı; Rust PPD D-Bus dinleyicisi tek kaynak.
+- `NetworkService.qml` içindeki `nmcli dev wifi rescan` çağrısı kaldırıldı;
+  native `scannerEnabled` kullanılıyor.
+- `shell.qml` hyprctl, ControlCenter güç eylemleri, AppLauncher uygulama
+  başlatma ve wallpaper uygulama çağrıları Rust komutlarına taşındı.
+- Clipboard popup kapanırken oluşan `QQmlExpression invalid context`
+  uyarıları, sinyal işleyicileri `active` ile korunarak sıfırlandı.
+
+### Faz 3 — Kenarlıklar ve timer'lar (`a542801`)
+- `WorkspaceIndicator`, `SysResourceWidget`, `RightCapsuleWidget`,
+  `DynamicIsland` ve kullanılmayan bar widget'larında `border.width: 0`,
+  `border.color: "transparent"` yapıldı.
+- `CalendarPopup` 15 sn timer'ı `running: root.open`, `PlayerService` refresh
+  timer'ı `running: players.length > 0` ile sınırlandı.
+- `DynamicIsland` saat timer'ı 250 ms → 1000 ms (saniye gösterimi korunur).
+
+### Faz 4 — Ölü kod temizliği (`543fe66`)
+- Kullanılmayan `bar/NetworkWidget.qml`, `NotificationWidget.qml`,
+  `PowerButtonWidget.qml`, `SystemControlsWidget.qml` silindi.
+- Kullanılmayan `components/DeviceChip.qml`, `LevelSlider.qml` silindi.
+- 9 kullanılmayan bar ikonu silindi.
+- Rust: `apps::watched_dirs`, `theme::_p`, `clipboard`/`weather` geçici
+  yardımcıları kaldırıldı.
+
+### Faz 5 — Doğrulama
+- `cargo check` ve `cargo build --release`: hatasız.
+- Quickshell logları: **0** `TypeError`, `ReferenceError`, `Binding loop`,
+  `QQmlExpression invalid context`.
+- Bar kapsülleri (sol workspace, CPU/RAM/Sıcaklık, orta ada, sağ kapsül)
+  kenarlıksız; açık ada (hava/pano) da kenarlıksız `#0A0A0C` blok.
+- `hyprctl layers`: Kontrol Merkezi **312 × 420**.
+- 0d7166a ikon boyutları/renkleri korundu: Wi-Fi `#68D391`, Bluetooth
+  `#63B3ED`, CC menü ikonu `#E4E4E8`, bildirim noktası `#F87171`.
+- Boşta `nmcli`, `curl`, `powerprofilesctl`, `ddcutil`, `cliphist decode`
+  süreçleri yok; yalnızca kullanıcı oturumunun `wl-paste` watcher'ları var.
+- Kilitli 3 dosya (`lyrics.rs`, `LyricsService.qml`, `IslandMediaContent.qml`)
+  değişmedi.
+- Not: `lockscreen/LockSurface.qml` suspend Process'i bilinçli olarak
+  bırakıldı; qs-core kapalıyken de kilit ekranının çalışması için.
+- Not: `HyprQuickFrame/` ana shell tarafından yüklenmeyen ayrı bir alt proje
+  olduğu için silinmedi.
