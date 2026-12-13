@@ -17,7 +17,7 @@ Item {
     signal brightnessClicked()
     signal volumeClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     // -- Pil durumu --
     property int _batPct: 80
@@ -67,14 +67,14 @@ Item {
                     ColorizedIcon {
                         anchors.verticalCenter: parent.verticalCenter
                         source: {
-                            if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
-                            if (root._charging) return root._icon + "battery-android-frame-charging.svg"
-                            if (root._batPct > 90) return root._icon + "battery-android-frame-full.svg"
-                            if (root._batPct > 70) return root._icon + "battery-android-frame-6.svg"
-                            if (root._batPct > 50) return root._icon + "battery-android-frame-5.svg"
-                            if (root._batPct > 30) return root._icon + "battery-android-frame-4.svg"
-                            if (root._batPct > 10) return root._icon + "battery-android-frame-3.svg"
-                            return root._icon + "battery-android-frame-2.svg"
+                            if (PowerService.chargeLimitReached) return root._icon + "battery-warning.svg"
+                            if (root._charging) return root._icon + "battery-charging.svg"
+                            if (root._batPct > 90) return root._icon + "battery-full.svg"
+                            if (root._batPct > 70) return root._icon + "battery-high.svg"
+                            if (root._batPct > 50) return root._icon + "battery-high.svg"
+                            if (root._batPct > 30) return root._icon + "battery-medium.svg"
+                            if (root._batPct > 10) return root._icon + "battery-low.svg"
+                            return root._icon + "battery-low.svg"
                         }
                         iconSize: 20
                         iconColor: PowerService.chargeLimitReached
@@ -84,7 +84,7 @@ Item {
 
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root._batPct + "%"
+                        text: "%" + root._batPct
                         color: PowerService.chargeLimitReached
                             ? (theme ? theme.green : "#E4E4E8")
                             : (theme ? theme.text : "#c2c5c6")
@@ -112,10 +112,10 @@ Item {
                     anchors.centerIn: parent
                     source: {
                         var pct = Math.round((BrightnessService.value ?? 1) * 100)
-                        return root._icon + (pct > 60 ? "brightness-high-symbolic.svg"
-                            : pct > 20 ? "brightness-medium-symbolic.svg"
-                            : pct > 0 ? "brightness-low-symbolic.svg"
-                            : "brightness-empty-symbolic.svg")
+                        return root._icon + (pct > 60 ? "sun.svg"
+                            : pct > 20 ? "sun-medium.svg"
+                            : pct > 0 ? "sun-low.svg"
+                            : "sun-off.svg")
                     }
                     iconSize: 18
                     iconColor: theme ? theme.accentBright : "#E4E4E8"
@@ -142,10 +142,10 @@ Item {
                 width: 26; height: 32
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: AudioService.muted ? root._icon + "audio-volume-muted-symbolic.svg"
-                        : (AudioService.volume === 0 ? root._icon + "audio-volume-off-symbolic.svg"
-                            : (AudioService.volume >= 0.50 ? root._icon + "audio-volume-high-symbolic.svg"
-                                : root._icon + "audio-volume-medium-symbolic.svg"))
+                    source: AudioService.muted ? root._icon + "volume-x.svg"
+                        : (AudioService.volume === 0 ? root._icon + "volume-off.svg"
+                            : (AudioService.volume >= 0.50 ? root._icon + "volume-2.svg"
+                                : root._icon + "volume-1.svg"))
                     iconSize: 20
                     iconColor: AudioService.muted ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
                 }

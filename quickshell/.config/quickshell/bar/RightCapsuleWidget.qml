@@ -21,7 +21,7 @@ Item {
     signal controlCenterClicked()
     signal powerClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     property int _batPct: 80
     property bool _charging: false
@@ -108,10 +108,10 @@ Item {
 
         CapsuleButton {
             iconFile: AppState.dndEnabled
-                ? "notifications-disabled-symbolic.svg"
+                ? "bell-off.svg"
                 : AppState.hasNotifs
-                    ? "notifications-unread-symbolic.svg"
-                    : "notifications-symbolic.svg"
+                    ? "bell-dot.svg"
+                    : "bell.svg"
             iconSize: 17
             iconColor: AppState.dndEnabled
                 ? (root.theme ? root.theme.textMuted : "#8E8E96")
@@ -124,8 +124,8 @@ Item {
             iconFile: NetworkService.wifiEnabled
                 ? (NetworkService.connectedWifi
                     ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
-                    : "network-wireless-signal-none-symbolic.svg")
-                : "network-wireless-signal-none-symbolic.svg"
+                    : "wifi-off.svg")
+                : "wifi-off.svg"
             iconSize: 17
             iconColor: !NetworkService.wifiEnabled
                 ? (root.theme ? root.theme.textMuted : "#8E8E96")
@@ -139,9 +139,9 @@ Item {
         CapsuleButton {
             iconFile: NetworkService.btEnabled
                 ? (NetworkService.btConnectedCount > 0
-                    ? "network-bluetooth-connected-symbolic.svg"
-                    : "network-bluetooth-activated-symbolic.svg")
-                : "network-bluetooth-inactive-symbolic.svg"
+                    ? "bluetooth-connected.svg"
+                    : "bluetooth.svg")
+                : "bluetooth-off.svg"
             iconSize: 17
             iconColor: !NetworkService.btEnabled
                 ? (root.theme ? root.theme.textMuted : "#8E8E96")
@@ -170,14 +170,14 @@ Item {
                 ColorizedIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     source: {
-                        if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
-                        if (root._charging) return root._icon + "battery-android-frame-charging.svg"
-                        if (root._batPct > 90) return root._icon + "battery-android-frame-full.svg"
-                        if (root._batPct > 70) return root._icon + "battery-android-frame-6.svg"
-                        if (root._batPct > 50) return root._icon + "battery-android-frame-5.svg"
-                        if (root._batPct > 30) return root._icon + "battery-android-frame-4.svg"
-                        if (root._batPct > 10) return root._icon + "battery-android-frame-3.svg"
-                        return root._icon + "battery-android-frame-2.svg"
+                        if (PowerService.chargeLimitReached) return root._icon + "battery-warning.svg"
+                        if (root._charging) return root._icon + "battery-charging.svg"
+                        if (root._batPct > 90) return root._icon + "battery-full.svg"
+                        if (root._batPct > 70) return root._icon + "battery-high.svg"
+                        if (root._batPct > 50) return root._icon + "battery-high.svg"
+                        if (root._batPct > 30) return root._icon + "battery-medium.svg"
+                        if (root._batPct > 10) return root._icon + "battery-low.svg"
+                        return root._icon + "battery-low.svg"
                     }
                     iconSize: 18
                     iconColor: PowerService.chargeLimitReached || root._charging
@@ -188,7 +188,7 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root._batPct + "%"
+                    text: "%" + root._batPct
                     color: root.theme ? root.theme.text : "#D4D4DA"
                     font.pixelSize: 11
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -217,10 +217,10 @@ Item {
         CapsuleButton {
             iconFile: {
                 var pct = Math.round((BrightnessService.value ?? 1) * 100)
-                return pct > 60 ? "brightness-high-symbolic.svg"
-                    : pct > 20 ? "brightness-medium-symbolic.svg"
-                    : pct > 0 ? "brightness-low-symbolic.svg"
-                    : "brightness-empty-symbolic.svg"
+                return pct > 60 ? "sun.svg"
+                    : pct > 20 ? "sun-medium.svg"
+                    : pct > 0 ? "sun-low.svg"
+                    : "sun-off.svg"
             }
             iconSize: 17
             iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
@@ -234,12 +234,12 @@ Item {
 
         CapsuleButton {
             iconFile: AudioService.muted
-                ? "audio-volume-muted-symbolic.svg"
+                ? "volume-x.svg"
                 : (AudioService.volume === 0
-                    ? "audio-volume-off-symbolic.svg"
+                    ? "volume-off.svg"
                     : (AudioService.volume >= 0.50
-                        ? "audio-volume-high-symbolic.svg"
-                        : "audio-volume-medium-symbolic.svg"))
+                        ? "volume-2.svg"
+                        : "volume-1.svg"))
             iconSize: 18
             iconColor: AudioService.muted
                 ? (root.theme ? root.theme.warn : "#E4E4E8")
@@ -253,7 +253,7 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: "/usr/share/icons/Adwaita/symbolic/actions/view-grid-symbolic.svg"
+            iconFile: "layout-grid.svg"
             iconSize: 16
             iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
             onClicked: root.controlCenterClicked()
@@ -266,7 +266,7 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: "system-shutdown-symbolic.svg"
+            iconFile: "power.svg"
             iconSize: 16
             iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
             onClicked: root.powerClicked()

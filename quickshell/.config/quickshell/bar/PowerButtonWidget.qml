@@ -12,7 +12,7 @@ Item {
 
     signal powerClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     height: 32
     width: powerInner.width + 16
@@ -33,7 +33,7 @@ Item {
 
             ColorizedIcon {
                 anchors.centerIn: parent
-                source: root._icon + "system-shutdown-symbolic.svg"
+                source: root._icon + "power.svg"
                 iconSize: 14
                 iconColor: theme ? theme.accentBright : "#E4E4E8"
             }

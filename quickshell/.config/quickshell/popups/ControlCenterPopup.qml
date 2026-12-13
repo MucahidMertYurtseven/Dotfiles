@@ -21,7 +21,7 @@ Item {
     signal clearAll()
     signal toggleDnd()
 
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
     readonly property color card: theme ? theme.empty : "#141418"
     readonly property color hover: theme ? theme.hover : "#1A1A1F"
     readonly property color border: theme ? theme.border : "#26262B"
@@ -117,6 +117,8 @@ Item {
 
     // Detay sayfası açıkken tara; sayfadan çıkınca taramayı durdur.
     function _maybeScan() {
+        if (visible && (page === "wifi" || page === "bluetooth"))
+            NetworkService.refreshNow()
         var scanWifi = visible && page === "wifi" && NetworkService.wifiEnabled
         if (NetworkService.wifiScanning !== scanWifi)
             NetworkService.setWifiScanning(scanWifi)
@@ -468,14 +470,13 @@ Item {
             }
         }
 
-        Text {
+        ColorizedIcon {
             anchors.right: parent.right
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            text: "›"
-            color: root.mutedColor
-            font.pixelSize: 13
-            font.family: root.fontFamily
+            source: root._icon + "chevron-right.svg"
+            iconSize: 12
+            iconColor: root.mutedColor
         }
     }
 
@@ -548,12 +549,11 @@ Item {
             width: 24; height: 24; radius: 7
             anchors.verticalCenter: parent.verticalCenter
             color: backMouse.containsMouse ? root.hover : "transparent"
-            Text {
+            ColorizedIcon {
                 anchors.centerIn: parent
-                text: "←"
-                color: root.textColor
-                font.pixelSize: 14
-                font.family: root.fontFamily
+                source: root._icon + "arrow-left.svg"
+                iconSize: 14
+                iconColor: root.textColor
             }
             MouseArea {
                 id: backMouse
@@ -665,7 +665,6 @@ Item {
     Rectangle {
         id: capsule
         x: 4
-        y: 0
         width: 304
         height: root.pageHeight
         radius: 20
@@ -673,9 +672,34 @@ Item {
         border.color: root.border
         border.width: 1
         clip: true
+        transformOrigin: Item.TopRight
+        scale: root.visible ? 1 : 0.96
+        opacity: root.visible ? 1 : 0
+        y: root.visible ? 0 : 6
 
         Behavior on height {
-            NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+            NumberAnimation {
+                duration: 340
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.08
+            }
+        }
+        Behavior on scale {
+            NumberAnimation {
+                duration: 280
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.12
+            }
+        }
+        Behavior on opacity {
+            NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
+        }
+        Behavior on y {
+            NumberAnimation {
+                duration: 280
+                easing.type: Easing.OutBack
+                easing.overshoot: 1.08
+            }
         }
 
         Item {
@@ -713,12 +737,10 @@ Item {
                     iconFile: NetworkService.wifiEnabled
                         ? (NetworkService.connectedWifi
                             ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
-                            : "network-wireless-signal-none-symbolic.svg")
-                        : "network-wireless-signal-none-symbolic.svg"
+                            : "wifi-off.svg")
+                        : "wifi-off.svg"
                     title: "Wi-Fi"
-                    status: NetworkService.wifiEnabled
-                        ? (NetworkService.connectedSsid || "Ağ seçilmedi")
-                        : "Kapalı"
+                    status: NetworkService.wifiStatusText
                     active: NetworkService.wifiEnabled
                     onToggled: {
                         NetworkService.toggleWifi()
@@ -731,15 +753,11 @@ Item {
                     width: parent.width
                     iconFile: NetworkService.btEnabled
                         ? (NetworkService.btConnectedCount > 0
-                            ? "network-bluetooth-connected-symbolic.svg"
-                            : "network-bluetooth-activated-symbolic.svg")
-                        : "network-bluetooth-inactive-symbolic.svg"
+                            ? "bluetooth-connected.svg"
+                            : "bluetooth.svg")
+                        : "bluetooth-off.svg"
                     title: "Bluetooth"
-                    status: NetworkService.btEnabled
-                        ? (NetworkService.btConnectedDevice
-                            ? NetworkService.btDisplayName(NetworkService.btConnectedDevice)
-                            : "Cihaz seçilmedi")
-                        : "Kapalı"
+                    status: NetworkService.btStatusText
                     active: NetworkService.btEnabled
                     onToggled: NetworkService.toggleBt()
                     onOpened: root._gotoPage("bluetooth")
@@ -790,7 +808,7 @@ Item {
                     onClicked: root._gotoPage("notifications")
                 }
                 BentoTile {
-                    iconFile: "system-shutdown-symbolic.svg"
+                    iconFile: "power.svg"
                     primary: "Güç"
                     primarySize: 11
                     onClicked: root._gotoPage("power")
@@ -804,7 +822,7 @@ Item {
             width: 242; height: 34
             value: BrightnessService.value
             holdWhileDragging: true
-            iconFile: "brightness-high-symbolic.svg"
+            iconFile: "sun.svg"
             onMoved: (v) => BrightnessService.setValue(v)
             onReleased: BrightnessService.flushValue()
         }
@@ -813,12 +831,11 @@ Item {
             color: brightDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
-            Text {
+            ColorizedIcon {
                 anchors.centerIn: parent
-                text: "›"
-                color: root.textColor
-                font.pixelSize: 16
-                font.family: root.fontFamily
+                source: root._icon + "chevron-right.svg"
+                iconSize: 14
+                iconColor: root.textColor
             }
             MouseArea {
                 id: brightDetail
@@ -834,7 +851,7 @@ Item {
             x: 10; y: 206
             width: 242; height: 34
             value: AudioService.volume
-            iconFile: "audio-volume-high-symbolic.svg"
+            iconFile: "volume-2.svg"
             onMoved: (v) => AudioService.setVolume(v)
         }
         Rectangle {
@@ -842,12 +859,11 @@ Item {
             color: volumeDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
-            Text {
+            ColorizedIcon {
                 anchors.centerIn: parent
-                text: "›"
-                color: root.textColor
-                font.pixelSize: 16
-                font.family: root.fontFamily
+                source: root._icon + "chevron-right.svg"
+                iconSize: 14
+                iconColor: root.textColor
             }
             MouseArea {
                 id: volumeDetail
@@ -903,16 +919,14 @@ Item {
                     source: NetworkService.wifiEnabled
                         ? (NetworkService.connectedWifi
                             ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
-                            : root._icon + "network-wireless-signal-none-symbolic.svg")
-                        : root._icon + "network-wireless-signal-none-symbolic.svg"
+                            : root._icon + "wifi-off.svg")
+                        : root._icon + "wifi-off.svg"
                     iconSize: 16
                     iconColor: NetworkService.wifiEnabled ? root.accent : root.mutedColor
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: NetworkService.wifiEnabled
-                        ? (NetworkService.connectedSsid || "Ağ seçilmedi")
-                        : "Wi-Fi Kapalı"
+                    text: NetworkService.wifiStatusText
                     color: root.brightColor
                     font.pixelSize: 11
                     font.bold: true
@@ -1048,7 +1062,7 @@ Item {
                             }
                             ColorizedIcon {
                                 visible: modelData.known
-                                source: "/usr/share/icons/Adwaita/symbolic/places/user-trash-symbolic.svg"
+                                source: root._icon + "trash-2.svg"
                                 iconSize: 12
                                 iconColor: root.mutedColor
                                 MouseArea {
@@ -1173,19 +1187,15 @@ Item {
                 ColorizedIcon {
                     source: NetworkService.btEnabled
                         ? (NetworkService.btConnectedCount > 0
-                            ? root._icon + "network-bluetooth-connected-symbolic.svg"
-                            : root._icon + "network-bluetooth-activated-symbolic.svg")
-                        : root._icon + "network-bluetooth-inactive-symbolic.svg"
+                            ? root._icon + "bluetooth-connected.svg"
+                            : root._icon + "bluetooth.svg")
+                        : root._icon + "bluetooth-off.svg"
                     iconSize: 16
                     iconColor: NetworkService.btEnabled ? root.accent : root.mutedColor
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: NetworkService.btEnabled
-                        ? (NetworkService.btConnectedDevice
-                            ? NetworkService.btDisplayName(NetworkService.btConnectedDevice)
-                            : "Bluetooth Açık")
-                        : "Bluetooth Kapalı"
+                    text: NetworkService.btStatusText
                     color: root.brightColor
                     font.pixelSize: 11
                     font.bold: true
@@ -1317,7 +1327,7 @@ Item {
                             }
                             ColorizedIcon {
                                 visible: modelData.paired
-                                source: "/usr/share/icons/Adwaita/symbolic/places/user-trash-symbolic.svg"
+                                source: root._icon + "trash-2.svg"
                                 iconSize: 12
                                 iconColor: root.mutedColor
                                 MouseArea {
@@ -1381,9 +1391,7 @@ Item {
                     anchors.rightMargin: 10
                     spacing: 8
                     ColorizedIcon {
-                        source: AppState.dndEnabled
-                            ? root._icon + "notifications-disabled-symbolic.svg"
-                            : root._icon + "notifications-symbolic.svg"
+                        source: root._icon + AppState.notifIcon
                         iconSize: 16
                         iconColor: AppState.dndEnabled ? root.accent : root.textColor
                     }
@@ -1495,7 +1503,7 @@ Item {
                             height: 28
                             valueRightMargin: 12
                             value: AudioService.volume
-                            iconFile: "audio-volume-high-symbolic.svg"
+                            iconFile: "volume-2.svg"
                             onMoved: (v) => AudioService.setVolume(v)
                         }
 
@@ -1507,8 +1515,8 @@ Item {
                             ColorizedIcon {
                                 anchors.centerIn: parent
                                 source: AudioService.muted
-                                    ? root._icon + "audio-volume-muted-symbolic.svg"
-                                    : root._icon + "audio-volume-high-symbolic.svg"
+                                    ? root._icon + "volume-x.svg"
+                                    : root._icon + "volume-2.svg"
                                 iconSize: 14
                                 iconColor: AudioService.muted ? "#0A0A0C" : root.textColor
                             }
@@ -1600,7 +1608,7 @@ Item {
                             height: 28
                             valueRightMargin: 12
                             value: AudioService.micVolume
-                            iconFile: "microphone-sensitivity-high-symbolic.svg"
+                            iconFile: "mic.svg"
                             onMoved: (v) => AudioService.setMicVolume(v)
                         }
 
@@ -1612,8 +1620,8 @@ Item {
                             ColorizedIcon {
                                 anchors.centerIn: parent
                                 source: AudioService.micMuted
-                                    ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
-                                    : root._icon + "microphone-sensitivity-high-symbolic.svg"
+                                    ? root._icon + "mic-off.svg"
+                                    : root._icon + "mic.svg"
                                 iconSize: 14
                                 iconColor: AudioService.micMuted ? "#0A0A0C" : root.textColor
                             }
@@ -1788,7 +1796,7 @@ Item {
                         Layout.preferredHeight: 18
                         spacing: 7
                         ColorizedIcon {
-                            source: root._icon + "computer-symbolic.svg"
+                            source: root._icon + "monitor.svg"
                             iconSize: 14
                             iconColor: root.accent
                         }
@@ -1851,7 +1859,7 @@ Item {
                         Layout.preferredHeight: 18
                         spacing: 7
                         ColorizedIcon {
-                            source: root._icon + "computer-symbolic.svg"
+                            source: root._icon + "monitor.svg"
                             iconSize: 14
                             iconColor: BrightnessService.externalAvailable ? root.accent : root.mutedColor
                         }
@@ -2178,29 +2186,29 @@ Item {
             spacing: 5
 
             PowerRow {
-                iconFile: "system-lock-screen-symbolic.svg"
+                iconFile: "lock.svg"
                 labelText: "Ekranı Kilitle"
                 action: "lock"
             }
             PowerRow {
-                iconFile: "system-suspend-symbolic.svg"
+                iconFile: "moon.svg"
                 labelText: "Uyku Modu"
                 action: "suspend"
             }
             PowerRow {
-                iconFile: "/usr/share/icons/Adwaita/symbolic/actions/system-log-out-symbolic.svg"
+                iconFile: "log-out.svg"
                 labelText: "Oturumu Kapat"
                 action: "logout"
                 armed: root.armedAction === "logout"
             }
             PowerRow {
-                iconFile: "system-reboot-symbolic.svg"
+                iconFile: "rotate-cw.svg"
                 labelText: "Yeniden Başlat"
                 action: "reboot"
                 armed: root.armedAction === "reboot"
             }
             PowerRow {
-                iconFile: "system-shutdown-symbolic.svg"
+                iconFile: "power.svg"
                 labelText: "Bilgisayarı Kapat"
                 action: "poweroff"
                 armed: root.armedAction === "poweroff"

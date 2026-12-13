@@ -645,6 +645,13 @@ ShellRoot {
                 Connections {
                     target: AppState
                     function onActivePopupChanged() {
+                        if (popupWindow._type === "controlcenter") {
+                            popupOpenAnim.stop()
+                            popupCloseAnim.stop()
+                            if (AppState.activePopup !== "")
+                                popupItem.forceActiveFocus()
+                            return
+                        }
                         if (AppState.activePopup !== "") {
                             popupCloseAnim.stop()
                             popupItem.forceActiveFocus()

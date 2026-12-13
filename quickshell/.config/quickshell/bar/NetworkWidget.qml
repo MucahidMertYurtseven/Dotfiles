@@ -14,7 +14,7 @@ Item {
     signal wifiClicked()
     signal bluetoothClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     height: 32
     width: innerRow.width + 16
@@ -40,8 +40,8 @@ Item {
                     source: NetworkService.wifiEnabled
                         ? (NetworkService.connectedWifi
                             ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
-                            : root._icon + "network-wireless-signal-none-symbolic.svg")
-                        : root._icon + "network-wireless-signal-none-symbolic.svg"
+                            : root._icon + "wifi-off.svg")
+                        : root._icon + "wifi-off.svg"
                     iconSize: 16
                     iconColor: NetworkService.wifiEnabled
                         ? (NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#c2c5c6"))
@@ -65,9 +65,9 @@ Item {
                     anchors.centerIn: parent
                     source: NetworkService.btEnabled
                         ? (NetworkService.btConnectedCount > 0
-                            ? root._icon + "network-bluetooth-connected-symbolic.svg"
-                            : root._icon + "network-bluetooth-activated-symbolic.svg")
-                        : root._icon + "network-bluetooth-inactive-symbolic.svg"
+                            ? root._icon + "bluetooth-connected.svg"
+                            : root._icon + "bluetooth.svg")
+                        : root._icon + "bluetooth-off.svg"
                     iconSize: 18
                     iconColor: NetworkService.btEnabled
                         ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))

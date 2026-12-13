@@ -14,7 +14,7 @@ Item {
     id: root
     visible: false
 
-    readonly property string _icons: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _icons: Quickshell.shellDir + "/assets/icons/"
     // ---------------- Wi-Fi ----------------
     readonly property var wifiDevice: {
         var list = Networking.devices.values
@@ -30,11 +30,17 @@ Item {
     readonly property bool wifiHardwareEnabled: Networking.wifiHardwareEnabled
     readonly property bool wifiScanning: wifiDevice ? wifiDevice.scannerEnabled : false
     readonly property var wifiNetworks: wifiDevice ? wifiDevice.networks.values : []
+    readonly property int wifiState: wifiDevice ? wifiDevice.state : ConnectionState.Unknown
+    readonly property bool wifiConnecting: wifiState === ConnectionState.Connecting
+    readonly property bool wifiConnected: wifiState === ConnectionState.Connected
 
     readonly property var connectedWifi: {
+        if (!wifiDevice || wifiState === ConnectionState.Disconnected
+                || wifiState === ConnectionState.Disconnecting)
+            return null
         var list = wifiNetworks
         for (var i = 0; i < list.length; i++) {
-            if (list[i].connected)
+            if (list[i].connected || list[i].state === ConnectionState.Connected)
                 return list[i]
         }
         return null
@@ -42,6 +48,12 @@ Item {
 
     readonly property string connectedSsid: connectedWifi ? connectedWifi.name : ""
     readonly property real connectedSignal: connectedWifi ? connectedWifi.signalStrength : 0
+    readonly property string wifiStatusText: {
+        if (!wifiEnabled) return "Kapalı"
+        if (wifiConnecting) return "Bağlanıyor..."
+        if (connectedSsid !== "") return connectedSsid
+        return "Bağlı değil"
+    }
 
     // Bağlı olan en üstte, bilinen ağlar önde, sonra sinyal gücüne göre
     readonly property var wifiNetworksSorted: {
@@ -84,9 +96,66 @@ Item {
     }
 
     readonly property var btConnectedDevice: {
+        if (!btEnabled) return null
         for (var i = 0; i < btDevices.length; i++)
             if (btDevices[i].connected) return btDevices[i]
         return null
+    }
+
+    readonly property string btStatusText: {
+        if (!btEnabled) return "Kapalı"
+        if (btConnectedDevice) return root.btDisplayName(btConnectedDevice)
+        return "Bağlı değil"
+    }
+
+    // Başlangıç ve bağlantı değişimlerinde D-Bus gecikmesini telafi et.
+    function refreshNow() {
+        if (wifiDevice && wifiEnabled) {
+            if (!wifiDevice.scannerEnabled)
+                wifiDevice.scannerEnabled = true
+            Quickshell.execDetached(["nmcli", "dev", "wifi", "rescan"])
+        }
+        if (btAdapter && btEnabled) {
+            ensureBtPairable()
+            if (!btAdapter.discovering)
+                btAdapter.discovering = true
+        }
+    }
+
+    Component.onCompleted: {
+        refreshNow()
+        verifyTimer.start()
+    }
+
+    Connections {
+        target: root.wifiDevice
+        function onStateChanged() {
+            if (root.wifiDevice
+                    && (root.wifiDevice.state === ConnectionState.Disconnected
+                        || root.wifiDevice.state === ConnectionState.Connecting
+                        || root.wifiDevice.state === ConnectionState.Connected))
+                root.refreshNow()
+        }
+    }
+
+    Timer {
+        id: verifyTimer
+        interval: 800
+        repeat: false
+        onTriggered: {
+            root.refreshNow()
+            scanStopTimer.restart()
+        }
+    }
+
+    Timer {
+        id: scanStopTimer
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            if (root.wifiDevice) root.wifiDevice.scannerEnabled = false
+            if (root.btAdapter) root.btAdapter.discovering = false
+        }
     }
 
     // ---------------- Wi-Fi işlemleri ----------------
@@ -150,11 +219,11 @@ Item {
 
     function wifiSignalIcon(strength, connected) {
         var s = strength || 0
-        if (!connected && s <= 0) return _icons + "network-wireless-signal-none-symbolic.svg"
-        if (s > 0.70) return _icons + "network-wireless-signal-excellent-symbolic.svg"
-        if (s > 0.40) return _icons + "network-wireless-signal-ok-symbolic.svg"
-        if (s > 0.18) return _icons + "network-wireless-signal-weak-symbolic.svg"
-        return _icons + "network-wireless-signal-none-symbolic.svg"
+        if (!connected && s <= 0) return _icons + "wifi-zero.svg"
+        if (s > 0.70) return _icons + "wifi-high.svg"
+        if (s > 0.40) return _icons + "wifi-medium.svg"
+        if (s > 0.18) return _icons + "wifi-low.svg"
+        return _icons + "wifi-zero.svg"
     }
 
     // ---------------- Bluetooth işlemleri ----------------
@@ -224,18 +293,15 @@ Item {
     }
 
     function btIconSource(dev) {
-        if (!dev) return _icons + "network-bluetooth-activated-symbolic.svg"
+        if (!dev) return _icons + "bluetooth.svg"
         var ic = String(dev.icon || "")
         if (ic.indexOf("audio") >= 0 || ic.indexOf("headset") >= 0 || ic.indexOf("headphone") >= 0)
-            return _icons + "audio-volume-high-symbolic.svg"
+            return _icons + "headphones.svg"
         if (ic.indexOf("keyboard") >= 0)
-            return _icons + "input-keyboard-symbolic.svg"
+            return _icons + "keyboard.svg"
         if (ic.indexOf("mouse") >= 0)
-            return _icons + "computer-symbolic.svg"
-        var sys = ic.length > 0 ? Quickshell.iconPath(ic) : ""
-        if (sys && String(sys).length > 0)
-            return sys
-        return _icons + "network-bluetooth-activated-symbolic.svg"
+            return _icons + "mouse.svg"
+        return _icons + (dev.connected ? "bluetooth-connected.svg" : "bluetooth.svg")
     }
 
     // ---------------- Eski API uyumluluğu ----------------

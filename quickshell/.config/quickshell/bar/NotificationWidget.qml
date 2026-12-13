@@ -14,7 +14,7 @@ Item {
 
     signal notifyClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     height: 32
     width: notifInner.width + 16
@@ -37,9 +37,9 @@ Item {
             // Duruma göre ikon: DND / var / yok
             ColorizedIcon {
                 anchors.centerIn: parent
-                source: AppState.dndEnabled ? root._icon + "notifications-disabled-symbolic.svg"
-                    : AppState.hasNotifs ? root._icon + "notifications-unread-symbolic.svg"
-                    : root._icon + "notifications-symbolic.svg"
+                source: AppState.dndEnabled ? root._icon + "bell-off.svg"
+                    : AppState.hasNotifs ? root._icon + "bell-dot.svg"
+                    : root._icon + "bell.svg"
                 iconSize: 18
                 iconColor: AppState.dndEnabled
                     ? (theme ? theme.warn : "#E4E4E8")

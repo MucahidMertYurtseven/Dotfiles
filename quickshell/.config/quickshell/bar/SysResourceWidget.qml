@@ -11,7 +11,7 @@ Rectangle {
     id: root
     property Item theme: null
 
-    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     height: 32
     implicitWidth: row.implicitWidth + 16
@@ -32,7 +32,7 @@ Rectangle {
         Row {
             spacing: 4
             ColorizedIcon {
-                source: root._icon + "computer-symbolic.svg"
+                source: root._icon + "monitor.svg"
                 iconSize: 18
                 iconColor: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
                 anchors.verticalCenter: parent.verticalCenter
@@ -49,7 +49,7 @@ Rectangle {
         Row {
             spacing: 4
             ColorizedIcon {
-                source: root._icon + "drive-harddisk-symbolic.svg"
+                source: root._icon + "hard-drive.svg"
                 iconSize: 18
                 iconColor: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
                 anchors.verticalCenter: parent.verticalCenter
@@ -67,7 +67,7 @@ Rectangle {
             spacing: 4
             visible: SystemService.temp > 0
             ColorizedIcon {
-                source: root._icon + "temperature-normal-symbolic.svg"
+                source: root._icon + "thermometer.svg"
                 iconSize: 18
                 iconColor: SystemService.temp > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
                 anchors.verticalCenter: parent.verticalCenter
