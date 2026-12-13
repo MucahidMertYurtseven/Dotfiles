@@ -21,9 +21,7 @@ Item {
     signal controlCenterClicked()
     signal powerClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
-
-    property int _batPct: 80
+        property int _batPct: 80
     property bool _charging: false
 
     function _updateBat() {
@@ -48,8 +46,8 @@ Item {
 
     component CapsuleButton: Item {
         id: btn
-        property string iconFile: ""
-        property int iconSize: 17
+        property string glyph: ""
+        property int iconSize: 15
         property color iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
         property bool dot: false
         signal clicked()
@@ -66,11 +64,12 @@ Item {
             Behavior on color { ColorAnimation { duration: 120 } }
         }
 
-        ColorizedIcon {
+        NerdIcon {
             anchors.centerIn: parent
-            source: btn.iconFile.indexOf("/") >= 0 ? btn.iconFile : root._icon + btn.iconFile
+            glyph: btn.glyph
             iconSize: btn.iconSize
             iconColor: btn.iconColor
+            theme: root.theme
         }
 
         Rectangle {
@@ -107,12 +106,8 @@ Item {
         spacing: 1
 
         CapsuleButton {
-            iconFile: AppState.dndEnabled
-                ? "bell-off.svg"
-                : AppState.hasNotifs
-                    ? "bell-dot.svg"
-                    : "bell.svg"
-            iconSize: 17
+            glyph: AppState.notifGlyph
+            iconSize: 15
             iconColor: AppState.dndEnabled
                 ? (root.theme ? root.theme.textMuted : "#8E8E96")
                 : (root.theme ? root.theme.accentBright : "#E4E4E8")
@@ -121,12 +116,12 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: NetworkService.wifiEnabled
+            glyph: NetworkService.wifiEnabled
                 ? (NetworkService.connectedWifi
-                    ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
-                    : "wifi-off.svg")
-                : "wifi-off.svg"
-            iconSize: 17
+                    ? NetworkService.wifiSignalGlyph(NetworkService.connectedSignal, true)
+                    : Icons.wifiOff)
+                : Icons.wifiOff
+            iconSize: 15
             iconColor: !NetworkService.wifiEnabled
                 ? (root.theme ? root.theme.textMuted : "#8E8E96")
                 : NetworkService.connectedWifi
@@ -137,12 +132,11 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: NetworkService.btEnabled
-                ? (NetworkService.btConnectedCount > 0
-                    ? "bluetooth-connected.svg"
-                    : "bluetooth.svg")
-                : "bluetooth-off.svg"
-            iconSize: 17
+            glyph: !NetworkService.btEnabled
+                ? Icons.bluetoothOff
+                : (NetworkService.btConnectedCount > 0
+                    ? Icons.bluetoothConnect : Icons.bluetooth)
+            iconSize: 15
             iconColor: !NetworkService.btEnabled
                 ? (root.theme ? root.theme.textMuted : "#8E8E96")
                 : NetworkService.btConnectedCount > 0
@@ -167,19 +161,20 @@ Item {
             Row {
                 anchors.centerIn: parent
                 spacing: 3
-                ColorizedIcon {
+                NerdIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    source: {
-                        if (PowerService.chargeLimitReached) return root._icon + "battery-warning.svg"
-                        if (root._charging) return root._icon + "battery-charging.svg"
-                        if (root._batPct > 90) return root._icon + "battery-full.svg"
-                        if (root._batPct > 70) return root._icon + "battery-high.svg"
-                        if (root._batPct > 50) return root._icon + "battery-high.svg"
-                        if (root._batPct > 30) return root._icon + "battery-medium.svg"
-                        if (root._batPct > 10) return root._icon + "battery-low.svg"
-                        return root._icon + "battery-low.svg"
+                    glyph: {
+                        if (PowerService.chargeLimitReached) return Icons.batteryAlert
+                        if (root._charging) return Icons.batteryCharging
+                        if (root._batPct > 90) return Icons.battery
+                        if (root._batPct > 70) return Icons.battery90
+                        if (root._batPct > 50) return Icons.battery70
+                        if (root._batPct > 30) return Icons.battery50
+                        if (root._batPct > 10) return Icons.battery30
+                        return Icons.battery10
                     }
-                    iconSize: 18
+                    iconSize: 16
+                    theme: root.theme
                     iconColor: PowerService.chargeLimitReached || root._charging
                         ? (root.theme ? root.theme.accentBright : "#E4E4E8")
                         : root._batPct <= 10
@@ -215,14 +210,11 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: {
+            glyph: {
                 var pct = Math.round((BrightnessService.value ?? 1) * 100)
-                return pct > 60 ? "sun.svg"
-                    : pct > 20 ? "sun-medium.svg"
-                    : pct > 0 ? "sun-low.svg"
-                    : "sun-off.svg"
+                return pct > 60 ? Icons.sun : Icons.brightness6
             }
-            iconSize: 17
+            iconSize: 15
             iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
             onClicked: root.brightnessClicked()
             onWheeled: (delta) => {
@@ -233,14 +225,15 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: AudioService.muted
-                ? "volume-x.svg"
+            glyph: AudioService.muted
+                ? Icons.volumeOff
                 : (AudioService.volume === 0
-                    ? "volume-off.svg"
+                    ? Icons.volumeOff
                     : (AudioService.volume >= 0.50
-                        ? "volume-2.svg"
-                        : "volume-1.svg"))
-            iconSize: 18
+                        ? Icons.volumeHigh
+                        : AudioService.volume >= 0.20
+                            ? Icons.volumeMedium : Icons.volumeLow))
+            iconSize: 16
             iconColor: AudioService.muted
                 ? (root.theme ? root.theme.warn : "#E4E4E8")
                 : (root.theme ? root.theme.accentBright : "#E4E4E8")
@@ -253,8 +246,8 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: "layout-grid.svg"
-            iconSize: 16
+            glyph: Icons.viewGrid
+            iconSize: 15
             iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
             onClicked: root.controlCenterClicked()
         }
@@ -266,8 +259,8 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: "power.svg"
-            iconSize: 16
+            glyph: Icons.power
+            iconSize: 15
             iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
             onClicked: root.powerClicked()
         }

@@ -17,9 +17,7 @@ Item {
     signal brightnessClicked()
     signal volumeClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
-
-    // -- Pil durumu --
+        // -- Pil durumu --
     property int _batPct: 80
     property bool _charging: false
 
@@ -64,19 +62,20 @@ Item {
                     anchors.centerIn: parent
                     spacing: 3
 
-                    ColorizedIcon {
+                    NerdIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        source: {
-                            if (PowerService.chargeLimitReached) return root._icon + "battery-warning.svg"
-                            if (root._charging) return root._icon + "battery-charging.svg"
-                            if (root._batPct > 90) return root._icon + "battery-full.svg"
-                            if (root._batPct > 70) return root._icon + "battery-high.svg"
-                            if (root._batPct > 50) return root._icon + "battery-high.svg"
-                            if (root._batPct > 30) return root._icon + "battery-medium.svg"
-                            if (root._batPct > 10) return root._icon + "battery-low.svg"
-                            return root._icon + "battery-low.svg"
+                        glyph: {
+                            if (PowerService.chargeLimitReached) return Icons.batteryAlert
+                            if (root._charging) return Icons.batteryCharging
+                            if (root._batPct > 90) return Icons.battery
+                            if (root._batPct > 70) return Icons.battery90
+                            if (root._batPct > 50) return Icons.battery70
+                            if (root._batPct > 30) return Icons.battery50
+                            if (root._batPct > 10) return Icons.battery30
+                            return Icons.battery10
                         }
-                        iconSize: 20
+                        iconSize: 17
+                        theme: theme
                         iconColor: PowerService.chargeLimitReached
                             ? (theme ? theme.green : "#E4E4E8")
                             : (root._batPct <= 10 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))
@@ -108,16 +107,14 @@ Item {
             // Parlaklık
             Item {
                 width: 26; height: 32
-                ColorizedIcon {
+                NerdIcon {
                     anchors.centerIn: parent
-                    source: {
+                    glyph: {
                         var pct = Math.round((BrightnessService.value ?? 1) * 100)
-                        return root._icon + (pct > 60 ? "sun.svg"
-                            : pct > 20 ? "sun-medium.svg"
-                            : pct > 0 ? "sun-low.svg"
-                            : "sun-off.svg")
+                        return pct > 60 ? Icons.sun : Icons.brightness6
                     }
-                    iconSize: 18
+                    iconSize: 16
+                    theme: theme
                     iconColor: theme ? theme.accentBright : "#E4E4E8"
                 }
                 MouseArea {
@@ -140,13 +137,15 @@ Item {
             // Ses
             Item {
                 width: 26; height: 32
-                ColorizedIcon {
+                NerdIcon {
                     anchors.centerIn: parent
-                    source: AudioService.muted ? root._icon + "volume-x.svg"
-                        : (AudioService.volume === 0 ? root._icon + "volume-off.svg"
-                            : (AudioService.volume >= 0.50 ? root._icon + "volume-2.svg"
-                                : root._icon + "volume-1.svg"))
-                    iconSize: 20
+                    glyph: AudioService.muted
+                        ? Icons.volumeOff
+                        : (AudioService.volume === 0 ? Icons.volumeOff
+                            : (AudioService.volume >= 0.50 ? Icons.volumeHigh
+                                : AudioService.volume >= 0.20 ? Icons.volumeMedium : Icons.volumeLow))
+                    iconSize: 17
+                    theme: theme
                     iconColor: AudioService.muted ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
                 }
                 MouseArea {

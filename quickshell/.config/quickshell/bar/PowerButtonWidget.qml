@@ -4,6 +4,7 @@
 // ============================================================
 import QtQuick
 import Quickshell
+import qs.services
 import qs.components
 
 Item {
@@ -12,9 +13,7 @@ Item {
 
     signal powerClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
-
-    height: 32
+        height: 32
     width: powerInner.width + 16
 
     Rectangle {
@@ -31,10 +30,11 @@ Item {
             width: 22
             height: 32
 
-            ColorizedIcon {
+            NerdIcon {
                 anchors.centerIn: parent
-                source: root._icon + "power.svg"
-                iconSize: 14
+                glyph: Icons.power
+                iconSize: 15
+                theme: theme
                 iconColor: theme ? theme.accentBright : "#E4E4E8"
             }
 

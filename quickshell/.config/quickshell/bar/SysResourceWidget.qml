@@ -11,9 +11,7 @@ Rectangle {
     id: root
     property Item theme: null
 
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
-
-    height: 32
+        height: 32
     implicitWidth: row.implicitWidth + 16
     visible: SystemService.ramUsed > 0
 
@@ -31,10 +29,11 @@ Rectangle {
         // CPU yükü
         Row {
             spacing: 4
-            ColorizedIcon {
-                source: root._icon + "monitor.svg"
-                iconSize: 18
+            NerdIcon {
+                glyph: Icons.cpu
+                iconSize: 16
                 iconColor: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                theme: theme
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -48,10 +47,11 @@ Rectangle {
         // RAM kullanımı
         Row {
             spacing: 4
-            ColorizedIcon {
-                source: root._icon + "hard-drive.svg"
-                iconSize: 18
+            NerdIcon {
+                glyph: Icons.memory
+                iconSize: 16
                 iconColor: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                theme: theme
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -66,10 +66,11 @@ Rectangle {
         Row {
             spacing: 4
             visible: SystemService.temp > 0
-            ColorizedIcon {
-                source: root._icon + "thermometer.svg"
-                iconSize: 18
+            NerdIcon {
+                glyph: Icons.thermometer
+                iconSize: 16
                 iconColor: SystemService.temp > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                theme: theme
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {

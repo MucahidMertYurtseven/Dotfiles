@@ -9,12 +9,12 @@ import QtQuick
 import Quickshell
 import Quickshell.Networking
 import Quickshell.Bluetooth
+import qs.services
 
 Item {
     id: root
     visible: false
 
-    readonly property string _icons: Quickshell.shellDir + "/assets/icons/"
     // ---------------- Wi-Fi ----------------
     readonly property var wifiDevice: {
         var list = Networking.devices.values
@@ -217,13 +217,13 @@ Item {
         return WifiSecurityType.toString(net.security)
     }
 
-    function wifiSignalIcon(strength, connected) {
+    function wifiSignalGlyph(strength, connected) {
         var s = strength || 0
-        if (!connected && s <= 0) return _icons + "wifi-zero.svg"
-        if (s > 0.70) return _icons + "wifi-high.svg"
-        if (s > 0.40) return _icons + "wifi-medium.svg"
-        if (s > 0.18) return _icons + "wifi-low.svg"
-        return _icons + "wifi-zero.svg"
+        if (!connected && s <= 0) return Icons.wifiOff
+        if (s > 0.70) return Icons.wifi3
+        if (s > 0.40) return Icons.wifi2
+        if (s > 0.18) return Icons.wifi1
+        return Icons.wifiOff
     }
 
     // ---------------- Bluetooth işlemleri ----------------
@@ -292,16 +292,16 @@ Item {
         return Math.round(b <= 1.0 ? b * 100 : b)
     }
 
-    function btIconSource(dev) {
-        if (!dev) return _icons + "bluetooth.svg"
+    function btIconGlyph(dev) {
+        if (!dev) return Icons.bluetooth
         var ic = String(dev.icon || "")
         if (ic.indexOf("audio") >= 0 || ic.indexOf("headset") >= 0 || ic.indexOf("headphone") >= 0)
-            return _icons + "headphones.svg"
+            return Icons.headphones
         if (ic.indexOf("keyboard") >= 0)
-            return _icons + "keyboard.svg"
+            return Icons.keyboard
         if (ic.indexOf("mouse") >= 0)
-            return _icons + "mouse.svg"
-        return _icons + (dev.connected ? "bluetooth-connected.svg" : "bluetooth.svg")
+            return Icons.mouse
+        return dev.connected ? Icons.bluetoothConnect : Icons.bluetooth
     }
 
     // ---------------- Eski API uyumluluğu ----------------

@@ -5,6 +5,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell.Hyprland
+import qs.services
 
 QtObject {
     property string activePopup: ""          // hangi popup açık
@@ -12,9 +13,9 @@ QtObject {
     property bool dndEnabled: false          // rahatsız etmeyin
     property bool hasNotifs: false           // okunmamış bildirim var mı
     property int notifCount: 0               // takip edilen bildirim sayısı
-    readonly property string notifIcon: dndEnabled
-        ? "bell-off.svg"
-        : hasNotifs ? "bell-dot.svg" : "bell.svg"
+    readonly property string notifGlyph: dndEnabled
+        ? Icons.bellOff
+        : hasNotifs ? Icons.bellBadge : Icons.bell
     property string lastClosedPopup: ""      // dış tıklamayla kapanan popup
     property double lastClosedAt: 0          // kapanma zamanı (ms)
     property double popupOpenedAt: 0         // açılma zamanı (ms)

@@ -6,6 +6,7 @@ pragma Singleton
 import QtQuick
 import Quickshell.Io
 import Quickshell.Services.UPower
+import qs.services
 import qs.components
 
 Item {
@@ -26,9 +27,9 @@ Item {
     readonly property string modeLabel: displayMode === "Power Saver"
         ? "Tasarruf"
         : displayMode === "Performance" ? "Performans" : "Dengeli"
-    readonly property string modeIcon: displayMode === "Power Saver"
-        ? "leaf.svg"
-        : displayMode === "Performance" ? "zap.svg" : "scale.svg"
+    readonly property string modeGlyph: displayMode === "Power Saver"
+        ? Icons.leaf
+        : displayMode === "Performance" ? Icons.zap : Icons.scale
 
     function profileLabel(m) {
         switch (m) {
@@ -64,16 +65,16 @@ Item {
         return pct >= chargeThreshold - 1 && battery.state !== 1
     }
 
-    readonly property string batteryIcon: {
+    readonly property string batteryGlyph: {
         var p = Math.round((battery?.percentage || 0) * 100)
-        if (chargeLimitReached) return "battery-warning.svg"
-        if (onBatteryPower === false) return "battery-charging.svg"
-        if (p > 90) return "battery-full.svg"
-        if (p > 70) return "battery-high.svg"
-        if (p > 50) return "battery-high.svg"
-        if (p > 30) return "battery-medium.svg"
-        if (p > 10) return "battery-low.svg"
-        return "battery-low.svg"
+        if (chargeLimitReached) return Icons.batteryAlert
+        if (onBatteryPower === false) return Icons.batteryCharging
+        if (p > 90) return Icons.battery
+        if (p > 70) return Icons.battery90
+        if (p > 50) return Icons.battery70
+        if (p > 30) return Icons.battery50
+        if (p > 10) return Icons.battery30
+        return Icons.battery10
     }
 
     function _prettyProfile(raw) {

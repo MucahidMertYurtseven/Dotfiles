@@ -61,6 +61,7 @@ ShellRoot {
         readonly property int popupPad: 14
         readonly property int popupWidth: 320
         readonly property string fontFamily: "Inter"
+        readonly property string iconFont: "MesloLGS Nerd Font"
     }
 
     // Aktif popup'ı kapat (AppState üzerinden)
@@ -206,7 +207,7 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 300
-            case "controlcenter": return 390
+            case "controlcenter": return 420
             case "island-media": return 300
             case "launcher": return 460
             default: return 1

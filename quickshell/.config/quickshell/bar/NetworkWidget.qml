@@ -14,9 +14,7 @@ Item {
     signal wifiClicked()
     signal bluetoothClicked()
 
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
-
-    height: 32
+        height: 32
     width: innerRow.width + 16
 
     Rectangle {
@@ -35,14 +33,15 @@ Item {
             // Wi-Fi ikonu
             Item {
                 width: 24; height: 32
-                ColorizedIcon {
+                NerdIcon {
                     anchors.centerIn: parent
-                    source: NetworkService.wifiEnabled
+                    glyph: NetworkService.wifiEnabled
                         ? (NetworkService.connectedWifi
-                            ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
-                            : root._icon + "wifi-off.svg")
-                        : root._icon + "wifi-off.svg"
-                    iconSize: 16
+                            ? NetworkService.wifiSignalGlyph(NetworkService.connectedSignal, true)
+                            : Icons.wifiOff)
+                        : Icons.wifiOff
+                    iconSize: 15
+                    theme: theme
                     iconColor: NetworkService.wifiEnabled
                         ? (NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#c2c5c6"))
                         : (theme ? theme.textMuted : "#8E8E96")
@@ -61,14 +60,13 @@ Item {
             // Bluetooth ikonu
             Item {
                 width: 28; height: 32
-                ColorizedIcon {
+                NerdIcon {
                     anchors.centerIn: parent
-                    source: NetworkService.btEnabled
-                        ? (NetworkService.btConnectedCount > 0
-                            ? root._icon + "bluetooth-connected.svg"
-                            : root._icon + "bluetooth.svg")
-                        : root._icon + "bluetooth-off.svg"
-                    iconSize: 18
+                    glyph: !NetworkService.btEnabled
+                        ? Icons.bluetoothOff
+                        : (NetworkService.btConnectedCount > 0 ? Icons.bluetoothConnect : Icons.bluetooth)
+                    iconSize: 15
+                    theme: theme
                     iconColor: NetworkService.btEnabled
                         ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))
                         : (theme ? theme.textMuted : "#8E8E96")
