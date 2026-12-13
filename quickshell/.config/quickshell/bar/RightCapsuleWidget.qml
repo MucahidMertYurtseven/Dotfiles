@@ -108,8 +108,8 @@ Item {
         anchors.fill: parent
         color: theme ? theme.bgBar : "#0A0A0C"
         radius: 14
-        border.color: theme ? theme.border : "#26262B"
-        border.width: 1
+        border.color: "transparent"
+        border.width: 0
     }
 
     Row {

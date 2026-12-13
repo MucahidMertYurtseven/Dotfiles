@@ -213,7 +213,7 @@ Item {
 
     Timer {
         interval: 15000
-        running: true
+        running: root.open
         repeat: true
         triggeredOnStart: true
         onTriggered: root.now = new Date()

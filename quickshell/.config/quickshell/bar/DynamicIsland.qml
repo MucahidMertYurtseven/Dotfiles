@@ -132,7 +132,7 @@ Item {
             + String(d.getSeconds()).padStart(2, "0")
     }
     Timer {
-        interval: 250
+        interval: 1000
         running: true
         repeat: true
         triggeredOnStart: true
@@ -168,8 +168,8 @@ Item {
         anchors.fill: parent
         radius: root.cornerRadius
         color: "#0A0A0C"
-        border.color: root.expanded ? "#222226" : "#2a2a2e"
-        border.width: 1
+        border.color: "transparent"
+        border.width: 0
         clip: true
 
         Item {

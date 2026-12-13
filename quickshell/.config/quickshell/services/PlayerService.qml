@@ -87,8 +87,8 @@ Item {
 
     Component.onCompleted: refresh()
     Timer {
-        interval: 1200
-        running: true
+        interval: 1500
+        running: root.players.length > 0
         repeat: true
         onTriggered: root.refresh()
     }
