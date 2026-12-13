@@ -56,41 +56,16 @@ Item {
 
             // Pil yüzdesi
             Item {
-                width: 62; height: 32
+                width: batteryCapsule.width + 2
+                height: 32
 
-                Row {
+                BatteryCapsuleIcon {
+                    id: batteryCapsule
                     anchors.centerIn: parent
-                    spacing: 3
-
-                    NerdIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        glyph: {
-                            if (PowerService.chargeLimitReached) return Icons.batteryAlert
-                            if (root._charging) return Icons.batteryCharging
-                            if (root._batPct > 90) return Icons.battery
-                            if (root._batPct > 70) return Icons.battery90
-                            if (root._batPct > 50) return Icons.battery70
-                            if (root._batPct > 30) return Icons.battery50
-                            if (root._batPct > 10) return Icons.battery30
-                            return Icons.battery10
-                        }
-                        iconSize: 17
-                        theme: theme
-                        iconColor: PowerService.chargeLimitReached
-                            ? (theme ? theme.green : "#E4E4E8")
-                            : (root._batPct <= 10 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))
-                    }
-
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: "%" + root._batPct
-                        color: PowerService.chargeLimitReached
-                            ? (theme ? theme.green : "#E4E4E8")
-                            : (theme ? theme.text : "#c2c5c6")
-                        font.pixelSize: 14
-                        font.family: theme ? theme.fontFamily : "Inter"
-                        font.bold: true
-                    }
+                    percent: root._batPct
+                    charging: root._charging
+                    showLabel: true
+                    labelColor: theme ? theme.text : "#E4E4E8"
                 }
 
                 MouseArea {
@@ -107,14 +82,10 @@ Item {
             // Parlaklık
             Item {
                 width: 26; height: 32
-                NerdIcon {
+                BrightnessSunIcon {
                     anchors.centerIn: parent
-                    glyph: {
-                        var pct = Math.round((BrightnessService.value ?? 1) * 100)
-                        return pct > 60 ? Icons.sun : Icons.brightness6
-                    }
                     iconSize: 16
-                    theme: theme
+                    value: BrightnessService.value
                     iconColor: theme ? theme.accentBright : "#E4E4E8"
                 }
                 MouseArea {
@@ -137,16 +108,13 @@ Item {
             // Ses
             Item {
                 width: 26; height: 32
-                NerdIcon {
+                VolumeWaveIcon {
                     anchors.centerIn: parent
-                    glyph: AudioService.muted
-                        ? Icons.volumeOff
-                        : (AudioService.volume === 0 ? Icons.volumeOff
-                            : (AudioService.volume >= 0.50 ? Icons.volumeHigh
-                                : AudioService.volume >= 0.20 ? Icons.volumeMedium : Icons.volumeLow))
                     iconSize: 17
-                    theme: theme
+                    value: AudioService.volume
+                    muted: AudioService.muted
                     iconColor: AudioService.muted ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                    passiveColor: "#3A3A42"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

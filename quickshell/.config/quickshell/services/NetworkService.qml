@@ -9,7 +9,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Networking
 import Quickshell.Bluetooth
-import qs.services
 
 Item {
     id: root
@@ -217,14 +216,6 @@ Item {
         return WifiSecurityType.toString(net.security)
     }
 
-    function wifiSignalGlyph(strength, connected) {
-        var s = strength || 0
-        if (!connected && s <= 0) return Icons.wifiOff
-        if (s > 0.70) return Icons.wifi3
-        if (s > 0.40) return Icons.wifi2
-        if (s > 0.18) return Icons.wifi1
-        return Icons.wifiOff
-    }
 
     // ---------------- Bluetooth işlemleri ----------------
     function setBtEnabled(on) {
@@ -292,16 +283,16 @@ Item {
         return Math.round(b <= 1.0 ? b * 100 : b)
     }
 
-    function btIconGlyph(dev) {
-        if (!dev) return Icons.bluetooth
+    function btIconName(dev) {
+        if (!dev) return "bluetooth.svg"
         var ic = String(dev.icon || "")
         if (ic.indexOf("audio") >= 0 || ic.indexOf("headset") >= 0 || ic.indexOf("headphone") >= 0)
-            return Icons.headphones
+            return "headphones.svg"
         if (ic.indexOf("keyboard") >= 0)
-            return Icons.keyboard
+            return "keyboard.svg"
         if (ic.indexOf("mouse") >= 0)
-            return Icons.mouse
-        return dev.connected ? Icons.bluetoothConnect : Icons.bluetooth
+            return "mouse.svg"
+        return "bluetooth.svg"
     }
 
     // ---------------- Eski API uyumluluğu ----------------

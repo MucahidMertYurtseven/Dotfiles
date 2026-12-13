@@ -35,5 +35,4 @@ QtObject {
     readonly property int popupWidth:   320
 
     readonly property string fontFamily: "Inter"
-    readonly property string iconFont: "MesloLGS Nerd Font"
 }

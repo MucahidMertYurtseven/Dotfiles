@@ -11,4 +11,3 @@ singleton PlayerService 1.0 PlayerService.qml
 singleton CalendarService 1.0 CalendarService.qml
 singleton LyricsService 1.0 LyricsService.qml
 singleton ClipboardService 1.0 ClipboardService.qml
-singleton Icons 1.0 Icons.qml

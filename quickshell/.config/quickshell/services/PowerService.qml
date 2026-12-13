@@ -6,7 +6,6 @@ pragma Singleton
 import QtQuick
 import Quickshell.Io
 import Quickshell.Services.UPower
-import qs.services
 import qs.components
 
 Item {
@@ -27,10 +26,6 @@ Item {
     readonly property string modeLabel: displayMode === "Power Saver"
         ? "Tasarruf"
         : displayMode === "Performance" ? "Performans" : "Dengeli"
-    readonly property string modeGlyph: displayMode === "Power Saver"
-        ? Icons.leaf
-        : displayMode === "Performance" ? Icons.zap : Icons.scale
-
     function profileLabel(m) {
         switch (m) {
             case "Power Saver": return "Tasarruf"
@@ -65,17 +60,6 @@ Item {
         return pct >= chargeThreshold - 1 && battery.state !== 1
     }
 
-    readonly property string batteryGlyph: {
-        var p = Math.round((battery?.percentage || 0) * 100)
-        if (chargeLimitReached) return Icons.batteryAlert
-        if (onBatteryPower === false) return Icons.batteryCharging
-        if (p > 90) return Icons.battery
-        if (p > 70) return Icons.battery90
-        if (p > 50) return Icons.battery70
-        if (p > 30) return Icons.battery50
-        if (p > 10) return Icons.battery30
-        return Icons.battery10
-    }
 
     function _prettyProfile(raw) {
         if (raw === "power-saver") return "Power Saver"

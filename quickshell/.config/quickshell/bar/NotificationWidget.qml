@@ -33,14 +33,12 @@ Item {
             height: 32
 
             // Duruma göre ikon: DND / var / yok
-            NerdIcon {
+            BellIcon {
                 anchors.centerIn: parent
-                glyph: AppState.notifGlyph
-                iconSize: 15
-                theme: theme
-                iconColor: AppState.dndEnabled
-                    ? (theme ? theme.warn : "#E4E4E8")
-                    : (theme ? theme.accentBright : "#E4E4E8")
+                iconSize: 16
+                dnd: AppState.dndEnabled
+                iconColor: theme ? theme.accentBright : "#E4E4E8"
+                dndColor: theme ? theme.textMuted : "#9A9AA2"
             }
 
             MouseArea {

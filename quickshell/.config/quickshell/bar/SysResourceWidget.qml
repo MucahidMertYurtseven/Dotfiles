@@ -29,11 +29,10 @@ Rectangle {
         // CPU yükü
         Row {
             spacing: 4
-            NerdIcon {
-                glyph: Icons.cpu
+            SfIcon {
+                name: "cpu.svg"
                 iconSize: 16
                 iconColor: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
-                theme: theme
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -47,11 +46,10 @@ Rectangle {
         // RAM kullanımı
         Row {
             spacing: 4
-            NerdIcon {
-                glyph: Icons.memory
+            SfIcon {
+                name: "ram.svg"
                 iconSize: 16
                 iconColor: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
-                theme: theme
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -66,11 +64,10 @@ Rectangle {
         Row {
             spacing: 4
             visible: SystemService.temp > 0
-            NerdIcon {
-                glyph: Icons.thermometer
+            SfIcon {
+                name: "thermometer.svg"
                 iconSize: 16
                 iconColor: SystemService.temp > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
-                theme: theme
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {

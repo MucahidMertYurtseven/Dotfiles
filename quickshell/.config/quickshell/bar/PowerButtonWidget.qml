@@ -30,11 +30,10 @@ Item {
             width: 22
             height: 32
 
-            NerdIcon {
+            SfIcon {
                 anchors.centerIn: parent
-                glyph: Icons.power
-                iconSize: 15
-                theme: theme
+                name: "power.svg"
+                iconSize: 16
                 iconColor: theme ? theme.accentBright : "#E4E4E8"
             }
 

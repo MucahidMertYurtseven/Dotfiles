@@ -61,7 +61,6 @@ ShellRoot {
         readonly property int popupPad: 14
         readonly property int popupWidth: 320
         readonly property string fontFamily: "Inter"
-        readonly property string iconFont: "MesloLGS Nerd Font"
     }
 
     // Aktif popup'ı kapat (AppState üzerinden)

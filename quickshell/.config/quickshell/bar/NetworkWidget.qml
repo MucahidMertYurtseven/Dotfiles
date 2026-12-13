@@ -33,18 +33,15 @@ Item {
             // Wi-Fi ikonu
             Item {
                 width: 24; height: 32
-                NerdIcon {
+                WifiSignalIcon {
                     anchors.centerIn: parent
-                    glyph: NetworkService.wifiEnabled
-                        ? (NetworkService.connectedWifi
-                            ? NetworkService.wifiSignalGlyph(NetworkService.connectedSignal, true)
-                            : Icons.wifiOff)
-                        : Icons.wifiOff
-                    iconSize: 15
-                    theme: theme
-                    iconColor: NetworkService.wifiEnabled
-                        ? (NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#c2c5c6"))
-                        : (theme ? theme.textMuted : "#8E8E96")
+                    iconSize: 16
+                    strength: NetworkService.connectedSignal
+                    connected: !!NetworkService.connectedWifi
+                    enabled: NetworkService.wifiEnabled
+                    activeColor: NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#E4E4E8")
+                    passiveColor: "#3A3A42"
+                    inactiveColor: "#52525B"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -60,16 +57,12 @@ Item {
             // Bluetooth ikonu
             Item {
                 width: 28; height: 32
-                NerdIcon {
+                SfIcon {
                     anchors.centerIn: parent
-                    glyph: !NetworkService.btEnabled
-                        ? Icons.bluetoothOff
-                        : (NetworkService.btConnectedCount > 0 ? Icons.bluetoothConnect : Icons.bluetooth)
-                    iconSize: 15
-                    theme: theme
-                    iconColor: NetworkService.btEnabled
-                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))
-                        : (theme ? theme.textMuted : "#8E8E96")
+                    iconSize: 16
+                    name: NetworkService.btEnabled ? "bluetooth.svg" : "bluetooth-slash.svg"
+                    iconColor: !NetworkService.btEnabled ? "#52525B"
+                        : NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : "#9A9AA2"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
