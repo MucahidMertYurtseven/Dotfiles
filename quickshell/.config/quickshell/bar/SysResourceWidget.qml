@@ -25,16 +25,18 @@ Rectangle {
 
     Row {
         id: row
-        anchors.centerIn: parent
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
         spacing: 8
 
         // CPU yükü
         Row {
+            width: Math.round(implicitWidth)
             spacing: 4
             ColorizedIcon {
                 source: root._icon + "computer-symbolic.svg"
                 iconSize: 18
-                iconColor: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                iconColor: "#E4E4E8"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -47,11 +49,12 @@ Rectangle {
 
         // RAM kullanımı
         Row {
+            width: Math.round(implicitWidth)
             spacing: 4
             ColorizedIcon {
                 source: root._icon + "drive-harddisk-symbolic.svg"
                 iconSize: 18
-                iconColor: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                iconColor: "#E4E4E8"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
@@ -64,12 +67,13 @@ Rectangle {
 
         // Sıcaklık
         Row {
+            width: Math.round(implicitWidth)
             spacing: 4
             visible: SystemService.temp > 0
             ColorizedIcon {
                 source: root._icon + "temperature-normal-symbolic.svg"
                 iconSize: 18
-                iconColor: SystemService.temp > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
+                iconColor: "#E4E4E8"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {

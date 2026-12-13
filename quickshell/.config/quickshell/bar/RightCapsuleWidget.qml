@@ -50,8 +50,8 @@ Item {
         id: btn
         property string iconFile: ""
         property int iconSize: 17
-        property color iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
-        property bool dot: false
+        property color iconColor: "#E4E4E8"
+        property bool badge: false
         signal clicked()
         signal wheeled(real delta)
 
@@ -66,20 +66,30 @@ Item {
             Behavior on color { ColorAnimation { duration: 120 } }
         }
 
-        ColorizedIcon {
-            anchors.centerIn: parent
-            source: btn.iconFile.indexOf("/") >= 0 ? btn.iconFile : root._icon + btn.iconFile
-            iconSize: btn.iconSize
-            iconColor: btn.iconColor
-        }
+        // İkonu tam piksele oturt; yarım piksel merkezleme bulanıklığını önler.
+        Item {
+            id: iconBox
+            width: btn.iconSize
+            height: btn.iconSize
+            x: Math.round((btn.width - width) / 2)
+            y: Math.round((btn.height - height) / 2)
 
-        Rectangle {
-            visible: btn.dot
-            width: 4; height: 4; radius: 2
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 3
-            color: root.theme ? root.theme.accentBright : "#E4E4E8"
+            ColorizedIcon {
+                anchors.fill: parent
+                source: btn.iconFile.indexOf("/") >= 0 ? btn.iconFile : root._icon + btn.iconFile
+                iconColor: btn.iconColor
+            }
+
+            // Okunmamış bildirim: zilin sağ üstünde 5x5 mercan-kırmızı nokta.
+            Rectangle {
+                visible: btn.badge
+                width: 5
+                height: 5
+                radius: 2.5
+                color: "#F87171"
+                x: Math.round(parent.width - width + 1)
+                y: -1
+            }
         }
 
         MouseArea {
@@ -103,36 +113,27 @@ Item {
 
     Row {
         id: capsuleRow
-        anchors.centerIn: parent
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
         spacing: 1
 
         CapsuleButton {
             iconFile: AppState.dndEnabled
                 ? "notifications-disabled-symbolic.svg"
-                : AppState.hasNotifs
-                    ? "notifications-unread-symbolic.svg"
-                    : "notifications-symbolic.svg"
+                : "notifications-symbolic.svg"
             iconSize: 17
-            iconColor: AppState.dndEnabled
-                ? (root.theme ? root.theme.textMuted : "#8E8E96")
-                : (root.theme ? root.theme.accentBright : "#E4E4E8")
-            dot: !AppState.dndEnabled && AppState.hasNotifs
+            iconColor: AppState.dndEnabled ? "#6E6E77" : "#E4E4E8"
+            badge: AppState.hasNotifs
             onClicked: root.notifyClicked()
         }
 
         CapsuleButton {
-            iconFile: NetworkService.wifiEnabled
-                ? (NetworkService.connectedWifi
-                    ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
-                    : "network-wireless-signal-none-symbolic.svg")
-                : "network-wireless-signal-none-symbolic.svg"
+            iconFile: NetworkService.wifiSignalIcon(
+                NetworkService.connectedSignal,
+                NetworkService.wifiEnabled && !!NetworkService.connectedWifi)
             iconSize: 17
-            iconColor: !NetworkService.wifiEnabled
-                ? (root.theme ? root.theme.textMuted : "#8E8E96")
-                : NetworkService.connectedWifi
-                    ? (root.theme ? root.theme.accentBright : "#E4E4E8")
-                    : (root.theme ? root.theme.text : "#D4D4DA")
-            dot: NetworkService.wifiEnabled && !!NetworkService.connectedWifi
+            iconColor: NetworkService.wifiEnabled && NetworkService.connectedWifi
+                ? "#68D391" : "#6E6E77"
             onClicked: root.wifiClicked()
         }
 
@@ -144,11 +145,8 @@ Item {
                 : "network-bluetooth-inactive-symbolic.svg"
             iconSize: 17
             iconColor: !NetworkService.btEnabled
-                ? (root.theme ? root.theme.textMuted : "#8E8E96")
-                : NetworkService.btConnectedCount > 0
-                    ? (root.theme ? root.theme.accentBright : "#E4E4E8")
-                    : (root.theme ? root.theme.text : "#D4D4DA")
-            dot: NetworkService.btEnabled && NetworkService.btConnectedCount > 0
+                ? "#6E6E77"
+                : NetworkService.btConnectedCount > 0 ? "#63B3ED" : "#E4E4E8"
             onClicked: root.bluetoothClicked()
         }
 
@@ -165,7 +163,8 @@ Item {
             }
 
             Row {
-                anchors.centerIn: parent
+                x: Math.round((parent.width - width) / 2)
+                y: Math.round((parent.height - height) / 2)
                 spacing: 3
                 ColorizedIcon {
                     anchors.verticalCenter: parent.verticalCenter
@@ -180,11 +179,7 @@ Item {
                         return root._icon + "battery-android-frame-2.svg"
                     }
                     iconSize: 18
-                    iconColor: PowerService.chargeLimitReached || root._charging
-                        ? (root.theme ? root.theme.accentBright : "#E4E4E8")
-                        : root._batPct <= 10
-                            ? (root.theme ? root.theme.warn : "#E4E4E8")
-                            : (root.theme ? root.theme.accentBright : "#E4E4E8")
+                    iconColor: "#E4E4E8"
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -194,15 +189,6 @@ Item {
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
                     font.bold: true
                 }
-            }
-
-            Rectangle {
-                visible: root._charging
-                width: 4; height: 4; radius: 2
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 3
-                color: root.theme ? root.theme.accentBright : "#E4E4E8"
             }
 
             MouseArea {
@@ -223,7 +209,7 @@ Item {
                     : "brightness-empty-symbolic.svg"
             }
             iconSize: 17
-            iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
+            iconColor: "#E4E4E8"
             onClicked: root.brightnessClicked()
             onWheeled: (delta) => {
                 var v = Math.max(0.01, Math.min(1, BrightnessService.value + (delta > 0 ? 0.05 : -0.05)))
@@ -241,9 +227,7 @@ Item {
                         ? "audio-volume-high-symbolic.svg"
                         : "audio-volume-medium-symbolic.svg"))
             iconSize: 18
-            iconColor: AudioService.muted
-                ? (root.theme ? root.theme.warn : "#E4E4E8")
-                : (root.theme ? root.theme.accentBright : "#E4E4E8")
+            iconColor: "#E4E4E8"
             onClicked: root.volumeClicked()
             onWheeled: (delta) => {
                 var v = Math.max(0, Math.min(1, AudioService.volume + (delta > 0 ? 0.05 : -0.05)))
@@ -255,7 +239,7 @@ Item {
         CapsuleButton {
             iconFile: "/usr/share/icons/Adwaita/symbolic/actions/view-grid-symbolic.svg"
             iconSize: 16
-            iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
+            iconColor: "#E4E4E8"
             onClicked: root.controlCenterClicked()
         }
 
@@ -268,7 +252,7 @@ Item {
         CapsuleButton {
             iconFile: "system-shutdown-symbolic.svg"
             iconSize: 16
-            iconColor: root.theme ? root.theme.accentBright : "#E4E4E8"
+            iconColor: "#E4E4E8"
             onClicked: root.powerClicked()
         }
     }

@@ -217,9 +217,17 @@ Item {
         return WifiSecurityType.toString(net.security)
     }
 
+    // Bar ikonu: bağlıyken her zaman kalın (excellent) varyant kullanılır.
+    // Sinyal gücüne göre ince/kalın geçişi yalnızca ağ listesinde yapılır.
     function wifiSignalIcon(strength, connected) {
+        return connected
+            ? _icons + "network-wireless-signal-excellent-symbolic.svg"
+            : _icons + "network-wireless-signal-none-symbolic.svg"
+    }
+
+    // Ağ listesi için sinyal gücüne göre kademeli ikon.
+    function wifiNetworkIcon(strength) {
         var s = strength || 0
-        if (!connected && s <= 0) return _icons + "network-wireless-signal-none-symbolic.svg"
         if (s > 0.70) return _icons + "network-wireless-signal-excellent-symbolic.svg"
         if (s > 0.40) return _icons + "network-wireless-signal-ok-symbolic.svg"
         if (s > 0.18) return _icons + "network-wireless-signal-weak-symbolic.svg"

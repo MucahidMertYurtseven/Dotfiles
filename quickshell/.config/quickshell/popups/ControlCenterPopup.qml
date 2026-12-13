@@ -1072,7 +1072,7 @@ Item {
                             anchors.rightMargin: 10
                             spacing: 8
                             ColorizedIcon {
-                                source: NetworkService.wifiSignalIcon(modelData.signalStrength, modelData.connected)
+                                source: NetworkService.wifiNetworkIcon(modelData.signalStrength)
                                 iconSize: 16
                                 iconColor: modelData.connected ? root.accent : root.textColor
                             }
