@@ -15,8 +15,10 @@ QtObject {
     property string lastClosedPopup: ""      // dış tıklamayla kapanan popup
     property double lastClosedAt: 0          // kapanma zamanı (ms)
     property double popupOpenedAt: 0         // açılma zamanı (ms)
-    property string controlCenterTab: "wifi"  // Kontrol Merkezi aktif sekmesi
-    property int controlCenterHeight: 340     // Kontrol Merkezi dinamik yüksekliği
+    property string controlCenterSection: "wifi" // hedef bölüm: wifi/bluetooth/audio/brightness/battery/notifications/power
+    property int controlCenterHeight: 560     // Kontrol Merkezi dinamik yüksekliği
+    property bool controlCenterKeyboard: false // Wi-Fi şifre alanı gibi yazı gerektiren durumlar
+    property int controlCenterRequest: 0     // aynı bölüme tekrar tıklamada scroll/expand tetikleyicisi
 
     // OSD durumu
     property string osdType: ""      // "volume" | "brightness" | "layout"

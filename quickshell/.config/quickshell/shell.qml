@@ -83,6 +83,10 @@ ShellRoot {
     // Popup aç/kapat — aynı isme tekrar tıklanırsa kapat.
     // screenName verilmezse odaklı monitörde açılır.
     function openPopup(name, screenName) {
+        if (_controlCenterAliases[name] !== undefined) {
+            root.openControlCenter(_controlCenterAliases[name], screenName)
+            return
+        }
         var target = screenName
         if (!target)
             target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
@@ -104,26 +108,28 @@ ShellRoot {
         AppState.activePopup = name
     }
 
-    function controlCenterHeightFor(tab) {
-        switch (tab) {
-            case "wifi": return 132 + Math.min(4, NetworkService.wifiNetworksSorted.length) * 42
-            case "bluetooth": return 132 + Math.min(4, NetworkService.btDevicesSorted.length) * 42
-            case "volume": return 250
-            case "brightness": return 208
-            case "battery": return 248
-            case "notifications": return 100 + Math.min(4, notifModel.count) * 52
-            case "power": return 240
-        }
-        return 340
-    }
+    // Eski popup isimlerini Kontrol Merkezi bölümlerine yönlendir.
+    readonly property var _controlCenterAliases: ({
+        wifi: "wifi",
+        bluetooth: "bluetooth",
+        volume: "audio",
+        brightness: "brightness",
+        battery: "battery",
+        notifications: "notifications",
+        power: "power"
+    })
 
-    function openControlCenter(tab, screenName) {
-        var key = tab || "wifi"
-        AppState.controlCenterTab = key
-        AppState.controlCenterHeight = controlCenterHeightFor(key)
+    function openControlCenter(section, screenName) {
+        var key = section || "wifi"
+        AppState.controlCenterSection = key
+        AppState.controlCenterRequest++
+        if (AppState.activePopup !== "controlcenter" || AppState.controlCenterHeight < 420)
+            AppState.controlCenterHeight = 560
         var target = screenName
         if (!target)
             target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        if (!target && Quickshell.screens.length > 0)
+            target = Quickshell.screens[0].name
         if (AppState.activePopup === "controlcenter" && AppState.popupScreen === target)
             return
         root.openPopup("controlcenter", target)
@@ -141,11 +147,9 @@ ShellRoot {
         }
         function popup(name: string): void { root.openPopup(name) }
         function popupOn(name: string, screen: string): void { root.openPopup(name, screen) }
-        function controlCenter(tab: string): void { root.openControlCenter(tab, "") }
-        function controlCenterTab(tab: string): void {
-            AppState.controlCenterTab = tab
-            AppState.controlCenterHeight = root.controlCenterHeightFor(tab)
-        }
+        function controlCenter(section: string): void { root.openControlCenter(section, "") }
+        function controlCenterOn(section: string, screen: string): void { root.openControlCenter(section, screen) }
+        function controlCenterTab(section: string): void { root.openControlCenter(section, "") }
     }
 
     // Klavye düzeni OSD'si: sadece bizim tetiklediğimiz değişimlerde göster.
@@ -177,14 +181,7 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 520
-            case "notifications": return 320
-            case "wifi": return 320
-            case "bluetooth": return 320
-            case "volume": return 320
-            case "brightness": return 320
-            case "battery": return 320
-            case "power": return 320
-            case "controlcenter": return 360
+            case "controlcenter": return 380
             case "island-media": return 520
             case "launcher": return 420
             default: return 1
@@ -195,13 +192,6 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 300
-            case "notifications": return 260
-            case "wifi": return Math.min(420, 240 + Math.min(4, NetworkService.wifiNetworks.length) * 46)
-            case "bluetooth": return Math.min(420, 220 + Math.min(4, NetworkService.btDevices.length) * 46)
-            case "volume": return 470
-            case "brightness": return 300
-            case "battery": return 440
-            case "power": return 225
             case "controlcenter": return AppState.controlCenterHeight
             case "island-media": return 300
             case "launcher": return 460
@@ -401,7 +391,7 @@ ShellRoot {
                         onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name)
                         onBatteryClicked: root.openControlCenter("battery", modelData.name)
                         onBrightnessClicked: root.openControlCenter("brightness", modelData.name)
-                        onVolumeClicked: root.openControlCenter("volume", modelData.name)
+                        onVolumeClicked: root.openControlCenter("audio", modelData.name)
                         onPowerClicked: root.openControlCenter("power", modelData.name)
                     }
                 }
@@ -544,8 +534,9 @@ ShellRoot {
                     return Math.max(0, Math.floor((modelData.width - _pw) / 2))
                 return Math.max(0, modelData.width - _pw - 15)
             }
-            property real _top: (_type === "calendar" || _type === "island-media" || _type === "launcher")
-                ? -44 : 48
+            property real _top: _type === "controlcenter"
+                ? 8
+                : ((_type === "calendar" || _type === "island-media" || _type === "launcher") ? -44 : 48)
             readonly property var _hyprMon: {
                 var list = Hyprland.monitors.values
                 for (var i = 0; i < list.length; i++)
@@ -611,8 +602,10 @@ ShellRoot {
             // arkadaki pencereye yazmayı engellemez (HCI).
             WlrLayershell.keyboardFocus: {
                 if (!visible) return WlrKeyboardFocus.None
-                if (_type === "wifi" || _type === "controlcenter")
-                    return WlrKeyboardFocus.OnDemand
+                if (_type === "controlcenter")
+                    return AppState.controlCenterKeyboard
+                        ? WlrKeyboardFocus.Exclusive
+                        : WlrKeyboardFocus.OnDemand
                 return WlrKeyboardFocus.None
             }
 
@@ -692,83 +685,13 @@ ShellRoot {
                 Loader {
                     anchors.fill: parent
                     active: true
-                    sourceComponent: NotificationPopup {
-                        visible: AppState.activePopup === "notifications" && AppState.popupScreen === modelData.name
-                        theme: glassTheme
-                        open: true
-                        dnd: AppState.dndEnabled
-                        notificationModel: notifModel
-                        onDismissNotif: function(id) { root._dismissNotif(id) }
-                        onClearAll: root._clearAllNotifs()
-                        onToggleDnd: AppState.dndEnabled = !AppState.dndEnabled
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: WifiPopup {
-                        visible: AppState.activePopup === "wifi" && AppState.popupScreen === modelData.name
-                        theme: glassTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: BluetoothPopup {
-                        visible: AppState.activePopup === "bluetooth" && AppState.popupScreen === modelData.name
-                        theme: glassTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: VolumePopup {
-                        visible: AppState.activePopup === "volume" && AppState.popupScreen === modelData.name
-                        theme: glassTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: BrightnessPopup {
-                        visible: AppState.activePopup === "brightness" && AppState.popupScreen === modelData.name
-                        theme: glassTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: PowerPopup {
-                        visible: AppState.activePopup === "battery" && AppState.popupScreen === modelData.name
-                        theme: glassTheme
-                        open: true
-                        mode: PowerService.mode
-                        batteryPct: UPower.displayDevice?.ready ? Math.round((UPower.displayDevice.percentage || 0) * 100) : 0
-                        charging: UPower.displayDevice?.state === 1 || UPower.displayDevice?.state === 4
-                        onModeSelected: function(m) { PowerService.setMode(m) }
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
-                    sourceComponent: PowerMenuPopup {
-                        visible: AppState.activePopup === "power" && AppState.popupScreen === modelData.name
-                        theme: glassTheme
-                        open: true
-                    }
-                }
-                Loader {
-                    anchors.fill: parent
-                    active: true
                     sourceComponent: ControlCenterPopup {
                         visible: AppState.activePopup === "controlcenter" && AppState.popupScreen === modelData.name
                         theme: glassTheme
                         open: true
-                        tab: AppState.controlCenterTab
+                        targetSection: AppState.controlCenterSection
+                        request: AppState.controlCenterRequest
+                        maxHeight: Math.max(420, modelData.height - 80)
                         notificationModel: notifModel
                         onDismissNotif: function(id) { root._dismissNotif(id) }
                         onClearAll: root._clearAllNotifs()
