@@ -63,7 +63,9 @@ Item {
         var nodes = Pipewire.nodes.values
         for (var i = 0; i < nodes.length; i++) {
             var n = nodes[i]
-            if (n.audio && !n.isStream && !n.isSink)
+            // Monitor kaynakları (loopback) mikrofon listesine girmesin.
+            if (n.audio && !n.isStream && !n.isSink
+                    && String(n.name || "").indexOf(".monitor") < 0)
                 out.push(n)
         }
         return _sortedDevices(out, defaultInput)

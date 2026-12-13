@@ -119,18 +119,57 @@ ShellRoot {
         power: "power"
     })
 
-    function openControlCenter(section, screenName) {
-        var key = section || "wifi"
-        AppState.controlCenterSection = key
-        AppState.controlCenterRequest++
-        if (AppState.activePopup !== "controlcenter" || AppState.controlCenterHeight < 420)
-            AppState.controlCenterHeight = 560
+    function controlCenterPageHeight(page) {
+        switch (page) {
+            case "home": return 356
+            case "battery": return 380
+            case "brightness": return 360
+            case "power": return 360
+            default: return 400
+        }
+    }
+
+    function openControlCenter(section, screenName, smartFirst) {
+        var key = section || "home"
+        var mainGroup = ["wifi", "bluetooth", "battery", "brightness", "audio"].indexOf(key) >= 0
         var target = screenName
         if (!target)
             target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
         if (!target && Quickshell.screens.length > 0)
             target = Quickshell.screens[0].name
-        if (AppState.activePopup === "controlcenter" && AppState.popupScreen === target)
+
+        var activeHere = AppState.activePopup === "controlcenter"
+            && AppState.popupScreen === target
+        var page = key
+
+        if (smartFirst) {
+            if (activeHere) {
+                if (mainGroup) {
+                    if (AppState.controlCenterPage === "home") {
+                        root.closeActivePopup()
+                        return
+                    }
+                    page = "home"
+                } else {
+                    if (AppState.controlCenterPage === key) {
+                        root.closeActivePopup()
+                        return
+                    }
+                    page = key
+                }
+            } else {
+                page = mainGroup ? "home" : key
+            }
+        } else if (activeHere && AppState.controlCenterPage === key) {
+            root.closeActivePopup()
+            return
+        }
+
+        AppState.controlCenterSection = page
+        AppState.controlCenterPage = page
+        AppState.controlCenterRequest++
+        AppState.controlCenterHeight = controlCenterPageHeight(page)
+        if (activeHere)
             return
         root.openPopup("controlcenter", target)
     }
@@ -181,7 +220,7 @@ ShellRoot {
         if (!type) return 1
         switch (type) {
             case "calendar": return 520
-            case "controlcenter": return 380
+            case "controlcenter": return 336
             case "island-media": return 520
             case "launcher": return 420
             default: return 1
@@ -204,7 +243,13 @@ ShellRoot {
     // ============================================================
 
     // Bildirim listesi — ListModel kullanarak Repeater ile uyumlu
-    ListModel { id: notifModel }
+    ListModel {
+        id: notifModel
+        onCountChanged: {
+            AppState.notifCount = count
+            AppState.hasNotifs = count > 0
+        }
+    }
 
     // Tek bir bildirimi kaldır
     function _dismissNotif(id) {
@@ -286,11 +331,6 @@ ShellRoot {
 
         // Geçmiş bildirimler (son 20)
         property var notifHistory: []
-
-        // Takip edilen bildirim değiştiğinde AppState'i güncelle
-        onTrackedNotificationsChanged: {
-            AppState.hasNotifs = trackedNotifications.length > 0
-        }
     }
 
     // ============================================================
@@ -386,13 +426,13 @@ ShellRoot {
 
                     RightCapsuleWidget {
                         theme: glassTheme
-                        onNotifyClicked: root.openControlCenter("notifications", modelData.name)
-                        onWifiClicked: root.openControlCenter("wifi", modelData.name)
-                        onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name)
-                        onBatteryClicked: root.openControlCenter("battery", modelData.name)
-                        onBrightnessClicked: root.openControlCenter("brightness", modelData.name)
-                        onVolumeClicked: root.openControlCenter("audio", modelData.name)
-                        onPowerClicked: root.openControlCenter("power", modelData.name)
+                        onNotifyClicked: root.openControlCenter("notifications", modelData.name, true)
+                        onWifiClicked: root.openControlCenter("wifi", modelData.name, true)
+                        onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name, true)
+                        onBatteryClicked: root.openControlCenter("battery", modelData.name, true)
+                        onBrightnessClicked: root.openControlCenter("brightness", modelData.name, true)
+                        onVolumeClicked: root.openControlCenter("audio", modelData.name, true)
+                        onPowerClicked: root.openControlCenter("power", modelData.name, true)
                     }
                 }
             }
@@ -590,8 +630,9 @@ ShellRoot {
             implicitHeight: _ph
             Behavior on implicitHeight {
                 NumberAnimation {
-                    duration: popupWindow._type === "controlcenter" ? 180 : 0
-                    easing.type: Easing.OutCubic
+                    duration: popupWindow._type === "controlcenter" ? 400 : 0
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 0.92
                 }
             }
             exclusiveZone: 0
@@ -691,7 +732,6 @@ ShellRoot {
                         open: true
                         targetSection: AppState.controlCenterSection
                         request: AppState.controlCenterRequest
-                        maxHeight: Math.max(420, modelData.height - 80)
                         notificationModel: notifModel
                         onDismissNotif: function(id) { root._dismissNotif(id) }
                         onClearAll: root._clearAllNotifs()

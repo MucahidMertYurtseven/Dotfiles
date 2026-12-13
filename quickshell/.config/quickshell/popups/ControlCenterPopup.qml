@@ -1,7 +1,6 @@
 // ============================================================
-// KONTROL MERKEZİ — 380 px, opak siyah modüler panel
-// Hızlı kontroller + Wi-Fi/Bluetooth + ses + parlaklık + pil
-// + bildirimler + güç/oturum aksiyonları.
+// KONTROL MERKEZİ — 336 px Bento Grid + drill-down sayfalar
+// Opak siyah zemin, #141418 kartlar, #26262B çerçeve.
 // ============================================================
 import QtQuick
 import QtQuick.Controls
@@ -14,9 +13,8 @@ Item {
     id: root
     property Item theme: null
     property bool open: false
-    property string targetSection: "wifi"
+    property string targetSection: "home"
     property int request: 0
-    property int maxHeight: 720
     property var notificationModel: null
 
     signal dismissNotif(int id)
@@ -32,42 +30,74 @@ Item {
     readonly property color brightColor: theme ? theme.textBright : "#F0F0F4"
     readonly property color mutedColor: theme ? theme.textMuted : "#8E8E96"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
-    readonly property int pad: 14
-    readonly property int headerH: 34
     readonly property int _notifCount: notificationModel ? notificationModel.count : 0
-    readonly property real preferredHeight: Math.min(maxHeight,
-        Math.ceil(headerH + 10 + contentColumn.implicitHeight + pad * 2))
 
-    property string expandedSection: "wifi"
+    readonly property string _batteryHealthText: {
+        var b = PowerService.battery
+        if (!b) return "—"
+        var h = b.healthPercentage
+        if (h === undefined || !isFinite(h) || h <= 0) return "—"
+        return Math.round(h <= 1 ? h * 100 : h) + "%"
+    }
+    readonly property string _batteryTimeText: {
+        var b = PowerService.battery
+        if (!b) return "—"
+        var sec = PowerService.onBatteryPower ? (b.timeToEmpty || 0) : (b.timeToFull || 0)
+        if (!sec || sec <= 0) return "—"
+        var m = Math.round(sec / 60)
+        var h = Math.floor(m / 60)
+        m = m % 60
+        return h > 0 ? h + "s " + m + "dk" : m + "dk"
+    }
+
+    property string page: "home"
     property bool wifiPasswordMode: false
     property var pendingWifi: null
     property string wifiError: ""
     property bool brightSync: true
     property string armedAction: ""
 
-    onPreferredHeightChanged: _syncHeight()
-    Component.onCompleted: if (visible) _syncHeight()
+    readonly property int pageHeight: page === "home" ? 356
+        : page === "battery" ? 380
+        : (page === "brightness" || page === "power") ? 360
+        : 400
 
-    function _syncHeight() {
-        if (!visible || width < 200 || preferredHeight < 240)
-            return
-        AppState.controlCenterHeight = preferredHeight
+    onPageHeightChanged: if (visible) AppState.controlCenterHeight = pageHeight
+    onPageChanged: {
+        AppState.controlCenterPage = page
+        AppState.controlCenterHeight = pageHeight
+        if (page !== "wifi")
+            _cancelWifiPassword()
+        if (page !== "power")
+            armedAction = ""
+        _maybeScan()
     }
-
     onVisibleChanged: {
         if (visible) {
             AppState.controlCenterKeyboard = false
             BrightnessService.detectExternal()
-            _syncHeight()
-            _focusSection(targetSection)
+            _gotoPage(targetSection || "home")
+            AppState.controlCenterHeight = pageHeight
+            _maybeScan()
         } else {
             _cancelWifiPassword()
             armedAction = ""
             AppState.controlCenterKeyboard = false
+            _maybeScan()
         }
     }
-    onTargetSectionChanged: if (visible) _focusSection(targetSection)
-    onRequestChanged: if (visible) _focusSection(targetSection)
+    onTargetSectionChanged: if (visible) _gotoPage(targetSection)
+    onRequestChanged: if (visible) _gotoPage(targetSection)
+
+    function _gotoPage(p) {
+        var next = (p === undefined || p === null || p === "") ? "home" : String(p)
+        if (next === page) {
+            AppState.controlCenterPage = page
+            AppState.controlCenterHeight = pageHeight
+            return
+        }
+        page = next
+    }
 
     function closePanel() {
         armedAction = ""
@@ -75,44 +105,21 @@ Item {
         AppState.activePopup = ""
     }
 
-    function _focusSection(section) {
-        if (expandedSection === "wifi" && section !== "wifi")
-            _cancelWifiPassword()
-        if (section === "wifi" || section === "bluetooth") {
-            expandedSection = section
-        } else if (expandedSection === "wifi" || expandedSection === "bluetooth") {
-            expandedSection = ""
-        }
-        sectionScrollTimer.restart()
-    }
-
-    Timer {
-        id: sectionScrollTimer
-        interval: 90
-        repeat: false
-        onTriggered: {
-            // Wi-Fi/Bluetooth açılışında hızlı kontroller görünür kalsın.
-            if (targetSection === "wifi" || targetSection === "bluetooth") {
-                scroll.contentY = 0
-                return
-            }
-            var target = targetSection === "audio" ? audioCard
-                : targetSection === "brightness" ? brightnessCard
-                : targetSection === "battery" ? batteryCard
-                : targetSection === "notifications" ? notificationsCard
-                : targetSection === "power" ? powerCard
-                : connectivityCard
-            if (!target) return
-            var y = Math.max(0, Math.min(scroll.contentHeight - scroll.height, target.y))
-            scroll.contentY = y
-        }
-    }
-
     function _cancelWifiPassword() {
         wifiPasswordMode = false
         pendingWifi = null
         wifiError = ""
         AppState.controlCenterKeyboard = false
+    }
+
+    // Detay sayfası açıkken tara; sayfadan çıkınca taramayı durdur.
+    function _maybeScan() {
+        var scanWifi = visible && page === "wifi" && NetworkService.wifiEnabled
+        if (NetworkService.wifiScanning !== scanWifi)
+            NetworkService.setWifiScanning(scanWifi)
+        var scanBt = visible && page === "bluetooth" && NetworkService.btEnabled
+        if (NetworkService.btDiscovering !== scanBt)
+            NetworkService.setBtScanning(scanBt)
     }
 
     function _wifiClick(net) {
@@ -127,7 +134,6 @@ Item {
             wifiPasswordMode = true
             AppState.controlCenterKeyboard = true
             focusTimer.restart()
-            passwordScrollTimer.restart()
         }
     }
 
@@ -137,20 +143,7 @@ Item {
         _cancelWifiPassword()
     }
 
-    function _startScan() {
-        if (!visible) return
-        if (NetworkService.wifiEnabled) {
-            NetworkService.setWifiScanning(true)
-            wifiScanTimer.restart()
-        }
-        if (NetworkService.btEnabled) {
-            NetworkService.setBtScanning(true)
-            btScanTimer.restart()
-        }
-    }
-
-    function _power(action) {
-        if (action === "reboot" || action === "poweroff") {
+    function _power(action) {        if (action === "reboot" || action === "poweroff") {
             if (armedAction === action) {
                 armedAction = ""
                 Quickshell.execDetached(["systemctl", action === "reboot" ? "reboot" : "poweroff"])
@@ -168,6 +161,52 @@ Item {
         }
     }
 
+    function _shortAudioName(name) {
+        var s = String(name || "")
+        if (s === "") return "Ses"
+        if (/hdmi/i.test(s)) {
+            var m = s.match(/hdmi.*?(\d+)/i)
+            return "HDMI" + (m ? " " + m[1] : "")
+        }
+        if (/headphone|kulaklık/i.test(s)) return "Kulaklık"
+        if (/speaker|hoparlör|analog/i.test(s)) return "Hoparlör"
+        if (/bluetooth/i.test(s)) return "Bluetooth"
+        s = s.replace(/^.*?\bAudio\b/i, "")
+            .replace(/\b(Output|Input|Stereo|Digital|DisplayPort)\b/gi, "")
+            .replace(/\s+/g, " ").trim()
+        if (s === "") return "Ses"
+        return s.length > 18 ? s.substring(0, 17) + "…" : s
+    }
+
+    // Cihaz düğümünü kısa, okunur bir etikete çevir.
+    function _shortDeviceName(node, isInput) {
+        if (!node) return isInput ? "Mikrofon" : "Ses"
+        var d = String(node.description || node.nickname || "")
+        var n = String(node.name || "")
+        var all = (d + " " + n).toLowerCase()
+        if (all.indexOf("monitor") >= 0) return "Monitör"
+        if (isInput) {
+            if (all.indexOf("digital") >= 0 || all.indexOf("mic1") >= 0)
+                return "Dijital Mikrofon"
+            return "Mikrofon"
+        }
+        if (all.indexOf("hdmi") >= 0) {
+            var m = d.match(/hdmi.*?(\d+)/i) || n.match(/hdmi(\d+)/i)
+            return "HDMI" + (m ? " " + m[1] : "")
+        }
+        if (all.indexOf("headset") >= 0 || all.indexOf("headphone") >= 0)
+            return "Kulaklık"
+        if (all.indexOf("speaker") >= 0) return "Hoparlör"
+        if (all.indexOf("bluetooth") >= 0) return "Bluetooth"
+        if (all.indexOf("usb") >= 0) return "USB Ses"
+        return root._shortAudioName(d || n)
+    }
+
+    function _screenName() {
+        var n = String(BrightnessService.deviceName || "")
+        return /intel|backlight|panel/i.test(n) ? "Ekran" : (n || "Ekran")
+    }
+
     Timer {
         id: focusTimer
         interval: 160
@@ -175,30 +214,9 @@ Item {
         onTriggered: if (root.wifiPasswordMode && wifiPassword) wifiPassword.forceActiveFocus()
     }
     Timer {
-        id: passwordScrollTimer
-        interval: 120
-        repeat: false
-        onTriggered: {
-            if (!root.wifiPasswordMode || !wifiPasswordRow)
-                return
-            var p = wifiPasswordRow.mapToItem(contentColumn, 0, 0)
-            var y = Math.max(0, Math.min(scroll.contentHeight - scroll.height, p.y - 8))
-            scroll.contentY = y
-        }
-    }
-    Timer {
-        id: wifiScanTimer
-        interval: 9000; repeat: false
-        onTriggered: NetworkService.setWifiScanning(false)
-    }
-    Timer {
-        id: btScanTimer
-        interval: 9000; repeat: false
-        onTriggered: NetworkService.setBtScanning(false)
-    }
-    Timer {
         id: powerArmTimer
-        interval: 3000; repeat: false
+        interval: 3000
+        repeat: false
         onTriggered: root.armedAction = ""
     }
 
@@ -214,15 +232,13 @@ Item {
         property bool checked: false
         signal toggled()
         width: 40; height: 22; radius: 11
-        color: checked ? (root.theme ? root.theme.active : "#E4E4E8")
-            : (root.theme ? root.theme.empty : "#141418")
-        border.color: checked ? (root.theme ? root.theme.active : "#E4E4E8")
-            : (root.theme ? root.theme.border : "#26262B")
+        color: checked ? root.accent : "#1F1F24"
+        border.color: checked ? root.accent : root.border
         border.width: 1
         Rectangle {
             x: toggle.checked ? parent.width - width - 2 : 2
             y: 2; width: 18; height: 18; radius: 9
-            color: toggle.checked ? "#0A0A0C" : (root.theme ? root.theme.text : "#D4D4DA")
+            color: toggle.checked ? "#0A0A0C" : root.textColor
             Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
         }
         MouseArea {
@@ -232,1003 +248,1408 @@ Item {
         }
     }
 
-    component SectionLabel: Text {
-        text: ""
-        color: root.mutedColor
-        font.pixelSize: 10
-        font.bold: true
-        font.letterSpacing: 0.5
-        font.family: root.fontFamily
-        Layout.fillWidth: true
-    }
-
-    component QuickTile: Rectangle {
-        id: tile
+    component CapsuleSlider: Item {
+        id: cs
+        property real value: 0
         property string iconFile: ""
-        property string labelText: ""
-        property string statusText: ""
-        property bool active: false
-        signal clicked()
-        Layout.fillWidth: true
-        Layout.preferredHeight: 66
-        radius: 12
-        color: tile.active ? root.accent : root.card
-        border.color: tile.active ? root.accent : root.border
-        border.width: 1
-        Behavior on color { ColorAnimation { duration: 140 } }
+        signal moved(real v)
+        height: 26
 
-        Column {
-            anchors.centerIn: parent
-            spacing: 3
-            ColorizedIcon {
-                anchors.horizontalCenter: parent.horizontalCenter
-                source: tile.iconFile.indexOf("/") >= 0 ? tile.iconFile : root._icon + tile.iconFile
-                iconSize: 20
-                iconColor: tile.active ? "#0A0A0C" : root.mutedColor
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: tile.labelText
-                color: tile.active ? "#0A0A0C" : root.textColor
-                font.pixelSize: 10
-                font.bold: true
-                font.family: root.fontFamily
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: tile.width - 12
-                text: tile.statusText
-                color: tile.active ? "#0A0A0C" : root.mutedColor
-                opacity: tile.active ? 0.65 : 1
-                font.pixelSize: 8
-                font.family: root.fontFamily
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
-            }
+        Rectangle {
+            anchors.fill: parent
+            radius: 13
+            color: "#1A1A1F"
+            border.color: root.border
+            border.width: 1
+        }
+        Rectangle {
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: Math.max(0, Math.min(parent.width, parent.width * Math.max(0, Math.min(1, cs.value))))
+            radius: 13
+            color: root.accent
+        }
+        ColorizedIcon {
+            x: 8
+            anchors.verticalCenter: parent.verticalCenter
+            source: cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile
+            iconSize: 13
+            iconColor: (cs.value * cs.width > 20) ? "#0A0A0C" : "#E4E4E8"
         }
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
-            onClicked: tile.clicked()
+            onPressed: (mouse) => cs.moved(Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))))
+            onPositionChanged: (mouse) => {
+                if (pressed)
+                    cs.moved(Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))))
+            }
         }
     }
 
-    component ConnectionRow: Rectangle {
-        id: conn
+    component BentoRow: Rectangle {
+        id: row
         property string iconFile: ""
         property string title: ""
         property string status: ""
-        property bool checked: false
-        property bool expanded: false
+        property bool active: false
         signal toggled()
-        signal rowClicked()
-        Layout.fillWidth: true
-        Layout.preferredHeight: 40
+        signal opened()
+        height: 48
         radius: 8
-        color: connMouse.containsMouse ? root.hover : "transparent"
+        color: rowMouse.containsMouse ? root.hover : "transparent"
 
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 8; anchors.rightMargin: 8
-            spacing: 8
-            ColorizedIcon {
-                source: conn.iconFile.indexOf("/") >= 0 ? conn.iconFile : root._icon + conn.iconFile
-                iconSize: 17
-                iconColor: conn.checked ? root.accent : root.mutedColor
-            }
-            ColumnLayout {
-                Layout.fillWidth: true; spacing: 0
-                Text {
-                    text: conn.title
-                    color: root.brightColor
-                    font.pixelSize: 11; font.bold: true
-                    font.family: root.fontFamily
-                }
-                Text {
-                    text: conn.status
-                    color: root.mutedColor
-                    font.pixelSize: 8
-                    font.family: root.fontFamily
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                }
-            }
-            Toggle {
-                checked: conn.checked
-                onToggled: conn.toggled()
-            }
-            Text {
-                text: "›"
-                color: root.mutedColor
-                font.pixelSize: 15
-                rotation: conn.expanded ? 90 : 0
-                Behavior on rotation { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-            }
-        }
         MouseArea {
-            id: connMouse
+            id: rowMouse
             anchors.fill: parent
-            anchors.rightMargin: 20
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: conn.rowClicked()
+            onClicked: row.opened()
+        }
+
+        Rectangle {
+            id: badge
+            x: 6
+            anchors.verticalCenter: parent.verticalCenter
+            width: 26; height: 26; radius: 13
+            color: row.active ? root.accent : "#1F1F24"
+
+            ColorizedIcon {
+                anchors.centerIn: parent
+                source: row.iconFile.indexOf("/") >= 0 ? row.iconFile : root._icon + row.iconFile
+                iconSize: 14
+                iconColor: row.active ? "#0A0A0C" : root.mutedColor
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: row.toggled()
+            }
+        }
+
+        Column {
+            x: 40
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 62
+            spacing: 1
+            Text {
+                width: parent.width
+                text: row.title
+                color: root.brightColor
+                font.pixelSize: 11
+                font.bold: true
+                font.family: root.fontFamily
+                elide: Text.ElideRight
+            }
+            Text {
+                width: parent.width
+                text: row.status
+                color: root.mutedColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+                elide: Text.ElideRight
+            }
+        }
+
+        Text {
+            anchors.right: parent.right
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+            text: "›"
+            color: root.mutedColor
+            font.pixelSize: 14
+            font.family: root.fontFamily
         }
     }
 
-    component PowerButton: Rectangle {
-        id: pwr
+    component DetailHeader: Item {
+        id: dh
+        property string title: ""
+        signal back()
+        height: 30
+        Rectangle {
+            width: 24; height: 24; radius: 7
+            anchors.verticalCenter: parent.verticalCenter
+            color: backMouse.containsMouse ? root.hover : "transparent"
+            Text {
+                anchors.centerIn: parent
+                text: "←"
+                color: root.textColor
+                font.pixelSize: 14
+                font.family: root.fontFamily
+            }
+            MouseArea {
+                id: backMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: dh.back()
+            }
+        }
+        Text {
+            x: 34
+            anchors.verticalCenter: parent.verticalCenter
+            text: dh.title
+            color: root.brightColor
+            font.pixelSize: 13
+            font.bold: true
+            font.family: root.fontFamily
+        }
+    }
+
+    component PowerAction: Rectangle {
+        id: pa
         property string iconFile: ""
         property string labelText: ""
         property string action: ""
         property bool armed: false
         Layout.fillWidth: true
-        Layout.preferredHeight: 54
-        radius: 10
-        color: pwrMouse.containsMouse || pwr.armed ? root.hover : root.card
-        border.color: pwr.armed ? root.accent : root.border
+        Layout.preferredHeight: 120
+        radius: 12
+        color: paMouse.containsMouse || pa.armed ? root.hover : root.card
+        border.color: pa.armed ? root.accent : root.border
         border.width: 1
-        Behavior on color { ColorAnimation { duration: 120 } }
-
         Column {
             anchors.centerIn: parent
-            spacing: 3
+            spacing: 6
             ColorizedIcon {
                 anchors.horizontalCenter: parent.horizontalCenter
-                source: root._icon + pwr.iconFile
-                iconSize: 18
-                iconColor: pwr.armed ? root.accent : root.textColor
+                source: root._icon + pa.iconFile
+                iconSize: 22
+                iconColor: pa.armed ? root.accent : root.textColor
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: pwr.armed ? "Emin misin?" : pwr.labelText
-                color: pwr.armed ? root.accent : root.textColor
-                font.pixelSize: pwr.armed ? 8 : 9
-                font.bold: pwr.armed
+                text: pa.armed ? "Emin misin?" : pa.labelText
+                color: pa.armed ? root.accent : root.textColor
+                font.pixelSize: pa.armed ? 9 : 10
+                font.bold: pa.armed
                 font.family: root.fontFamily
             }
         }
         MouseArea {
-            id: pwrMouse
+            id: paMouse
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: root._power(pwr.action)
+            onClicked: root._power(pa.action)
         }
     }
 
     // ---- zemin -------------------------------------------------
     Rectangle {
         anchors.fill: parent
-        radius: theme ? theme.popupRadius : 20
-        color: theme ? theme.bgPopup : "#0A0A0C"
+        radius: 20
+        color: "#0A0A0C"
         border.color: root.border
         border.width: 1
     }
 
-    // ---- sabit başlık ------------------------------------------
+    // ============================================================
+    // HOME — Bento Grid
+    // ============================================================
     Item {
-        id: header
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: root.pad
-        anchors.leftMargin: root.pad
-        anchors.rightMargin: root.pad
-        height: root.headerH
+        anchors.fill: parent
+        visible: root.page === "home"
 
-        Column {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 0
-            Text {
-                text: "Kontrol Merkezi"
-                color: root.brightColor
-                font.pixelSize: 13
-                font.bold: true
-                font.family: root.fontFamily
-            }
-            Text {
-                text: "Sistem ve bağlantılar"
-                color: root.mutedColor
-                font.pixelSize: 8
-                font.family: root.fontFamily
-            }
-        }
-
+        // Sol bağlantı kartı
         Rectangle {
-            width: 26; height: 26; radius: 7
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            color: closeMouse.containsMouse ? root.hover : "transparent"
-            Text {
-                anchors.centerIn: parent
-                text: "×"
-                color: root.textColor
-                font.pixelSize: 15
-                font.family: root.fontFamily
-            }
-            MouseArea {
-                id: closeMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.closePanel()
-            }
-        }
-    }
+            x: 12; y: 12; width: 190; height: 160
+            radius: 16
+            color: root.card
+            border.color: root.border
+            border.width: 1
 
-    // ---- kaydırılabilir içerik ---------------------------------
-    Flickable {
-        id: scroll
-        anchors.top: header.bottom
-        anchors.topMargin: 10
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.leftMargin: root.pad
-        anchors.rightMargin: root.pad
-        anchors.bottomMargin: root.pad
-        clip: true
-        contentWidth: width
-        contentHeight: contentColumn.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
+            Column {
+                x: 4; y: 8
+                width: 182
+                spacing: 0
 
-        Column {
-            id: contentColumn
-            width: scroll.width
-            spacing: 10
-
-            // Hızlı kontroller
-            RowLayout {
-                width: parent.width
-                spacing: 8
-                QuickTile {
+                BentoRow {
+                    width: parent.width
                     iconFile: NetworkService.wifiEnabled
                         ? (NetworkService.connectedWifi
                             ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
                             : "network-wireless-signal-none-symbolic.svg")
                         : "network-wireless-signal-none-symbolic.svg"
-                    labelText: "Wi-Fi"
-                    statusText: NetworkService.wifiEnabled
-                        ? (NetworkService.connectedSsid || "Açık")
+                    title: "Wi-Fi"
+                    status: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedSsid || "Ağ seçilmedi")
                         : "Kapalı"
                     active: NetworkService.wifiEnabled
-                    onClicked: {
+                    onToggled: {
                         NetworkService.toggleWifi()
                         root._cancelWifiPassword()
                     }
+                    onOpened: root._gotoPage("wifi")
                 }
-                QuickTile {
+
+                BentoRow {
+                    width: parent.width
                     iconFile: NetworkService.btEnabled
                         ? (NetworkService.btConnectedCount > 0
                             ? "network-bluetooth-connected-symbolic.svg"
                             : "network-bluetooth-activated-symbolic.svg")
                         : "network-bluetooth-inactive-symbolic.svg"
-                    labelText: "Bluetooth"
-                    statusText: NetworkService.btEnabled
+                    title: "Bluetooth"
+                    status: NetworkService.btEnabled
                         ? (NetworkService.btConnectedDevice
                             ? NetworkService.btDisplayName(NetworkService.btConnectedDevice)
-                            : "Açık")
+                            : "Cihaz seçilmedi")
                         : "Kapalı"
                     active: NetworkService.btEnabled
-                    onClicked: NetworkService.toggleBt()
+                    onToggled: NetworkService.toggleBt()
+                    onOpened: root._gotoPage("bluetooth")
                 }
-                QuickTile {
+
+                BentoRow {
+                    width: parent.width
                     iconFile: AppState.dndEnabled
                         ? "notifications-disabled-symbolic.svg"
-                        : "notifications-symbolic.svg"
-                    labelText: "Rahatsız Etme"
-                    statusText: AppState.dndEnabled ? "Açık" : "Kapalı"
+                        : (AppState.hasNotifs
+                            ? "notifications-unread-symbolic.svg"
+                            : "notifications-symbolic.svg")
+                    title: "Bildirimler"
+                    status: AppState.dndEnabled
+                        ? "Sessiz"
+                        : (root._notifCount > 0 ? root._notifCount + " yeni" : "Temiz")
                     active: AppState.dndEnabled
-                    onClicked: root.toggleDnd()
+                    onToggled: root.toggleDnd()
+                    onOpened: root._gotoPage("notifications")
+                }
+            }
+        }
+
+        // Sağ üst: Pil kartı
+        Rectangle {
+            x: 210; y: 12; width: 114; height: 98
+            radius: 16
+            color: root.card
+            border.color: root.border
+            border.width: 1
+
+            ColorizedIcon {
+                x: 10; y: 10
+                source: {
+                    var p = Math.round((PowerService.battery?.percentage || 0) * 100)
+                    if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
+                    if (PowerService.onBatteryPower === false) return root._icon + "battery-android-frame-charging.svg"
+                    if (p > 90) return root._icon + "battery-android-frame-full.svg"
+                    if (p > 50) return root._icon + "battery-android-frame-5.svg"
+                    if (p > 20) return root._icon + "battery-android-frame-3.svg"
+                    return root._icon + "battery-android-frame-2.svg"
+                }
+                iconSize: 18
+                iconColor: root.accent
+            }
+            Text {
+                x: 34; y: 8
+                text: Math.round((PowerService.battery?.percentage || 0) * 100) + "%"
+                color: root.brightColor
+                font.pixelSize: 18
+                font.bold: true
+                font.family: root.fontFamily
+            }
+            Text {
+                x: 12; y: 38
+                width: 90
+                text: PowerService.onBatteryPower ? "Pilde" : "Prizde"
+                color: root.mutedColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+                elide: Text.ElideRight
+            }
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: 8
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 8
+                text: "›"
+                color: root.mutedColor
+                font.pixelSize: 14
+                font.family: root.fontFamily
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root._gotoPage("battery")
+            }
+        }
+
+        // Oto Tasarruf
+        Rectangle {
+            x: 210; y: 118; width: 54; height: 54
+            radius: 14
+            color: PowerService.autoBatterySaver ? root.accent : root.card
+            border.color: PowerService.autoBatterySaver ? root.accent : root.border
+            border.width: 1
+            ColorizedIcon {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -7
+                source: root._icon + "eco-symbolic.svg"
+                iconSize: 17
+                iconColor: PowerService.autoBatterySaver ? "#0A0A0C" : root.mutedColor
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 7
+                text: "Tasarruf"
+                color: PowerService.autoBatterySaver ? "#0A0A0C" : root.mutedColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
+            }
+        }
+
+        // Güç
+        Rectangle {
+            x: 270; y: 116; width: 54; height: 54
+            radius: 14
+            color: root.card
+            border.color: root.border
+            border.width: 1
+            ColorizedIcon {
+                anchors.centerIn: parent
+                anchors.verticalCenterOffset: -7
+                source: root._icon + "system-shutdown-symbolic.svg"
+                iconSize: 18
+                iconColor: root.accent
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 7
+                text: "Güç"
+                color: root.mutedColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+            }
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root._gotoPage("power")
+            }
+        }
+
+        // Parlaklık
+        Rectangle {
+            x: 12; y: 182; width: 312; height: 72
+            radius: 16
+            color: root.card
+            border.color: root.border
+            border.width: 1
+
+            Text {
+                x: 12; anchors.top: parent.top; anchors.topMargin: 9
+                text: "Parlaklık"
+                color: root.textColor
+                font.pixelSize: 10; font.bold: true
+                font.family: root.fontFamily
+            }
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: 30
+                anchors.top: parent.top
+                anchors.topMargin: 9
+                text: Math.round(BrightnessService.value * 100) + "%"
+                color: root.mutedColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+            }
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.top: parent.top
+                anchors.topMargin: 5
+                text: "›"
+                color: root.mutedColor
+                font.pixelSize: 14
+                font.family: root.fontFamily
+            }
+            CapsuleSlider {
+                x: 12; y: 36
+                width: 288
+                value: BrightnessService.value
+                iconFile: "brightness-high-symbolic.svg"
+                onMoved: (v) => BrightnessService.setValue(v)
+            }
+            MouseArea {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: 34
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root._gotoPage("brightness")
+            }
+        }
+
+        // Ses
+        Rectangle {
+            x: 12; y: 264; width: 312; height: 80
+            radius: 16
+            color: root.card
+            border.color: root.border
+            border.width: 1
+
+            Text {
+                x: 12; anchors.top: parent.top; anchors.topMargin: 9
+                text: "Ses"
+                color: root.textColor
+                font.pixelSize: 10; font.bold: true
+                font.family: root.fontFamily
+            }
+            Text {
+                x: 44; anchors.top: parent.top; anchors.topMargin: 9
+                width: 160
+                text: root._shortAudioName(AudioService.deviceName)
+                color: root.mutedColor
+                font.pixelSize: 8
+                font.family: root.fontFamily
+                elide: Text.ElideRight
+            }
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: 12
+                anchors.top: parent.top
+                anchors.topMargin: 9
+                text: Math.round(AudioService.volume * 100) + "%"
+                color: root.mutedColor
+                font.pixelSize: 9
+                font.family: root.fontFamily
+            }
+            CapsuleSlider {
+                x: 12; y: 42
+                width: 252
+                value: AudioService.volume
+                iconFile: "audio-volume-high-symbolic.svg"
+                onMoved: (v) => AudioService.setVolume(v)
+            }
+            Rectangle {
+                x: 274; y: 42; width: 26; height: 26; radius: 13
+                color: volMouse.containsMouse ? root.hover : root.card
+                border.color: root.border
+                border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    text: "›"
+                    color: root.textColor
+                    font.pixelSize: 14
+                    font.family: root.fontFamily
+                }
+                MouseArea {
+                    id: volMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root._gotoPage("volume")
+                }
+            }
+        }
+    }
+
+    // ============================================================
+    // DETAY SAYFALARI
+    // ============================================================
+    Item {
+        anchors.fill: parent
+        visible: root.page !== "home"
+
+        DetailHeader {
+            x: 12; y: 12; width: 312
+            title: root.page === "wifi" ? "Wi-Fi"
+                : root.page === "bluetooth" ? "Bluetooth"
+                : root.page === "notifications" ? "Bildirimler"
+                : root.page === "volume" ? "Ses"
+                : root.page === "brightness" ? "Parlaklık"
+                : root.page === "battery" ? "Pil"
+                : root.page === "power" ? "Güç" : "Kontrol Merkezi"
+            onBack: root._gotoPage("home")
+        }
+
+        // ---- Wi-Fi ----
+        ColumnLayout {
+            visible: root.page === "wifi"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.topMargin: 52
+            anchors.bottomMargin: 12
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 7
+                ColorizedIcon {
+                    source: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedWifi
+                            ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
+                            : root._icon + "network-wireless-signal-none-symbolic.svg")
+                        : root._icon + "network-wireless-signal-none-symbolic.svg"
+                    iconSize: 17
+                    iconColor: NetworkService.wifiEnabled ? root.accent : root.mutedColor
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedSsid || "Ağ seçilmedi")
+                        : "Wi-Fi Kapalı"
+                    color: root.brightColor
+                    font.pixelSize: 11; font.bold: true
+                    font.family: root.fontFamily
+                    elide: Text.ElideRight
+                }
+                Toggle {
+                    checked: NetworkService.wifiEnabled
+                    onToggled: {
+                        NetworkService.toggleWifi()
+                        root._cancelWifiPassword()
+                    }
                 }
             }
 
-            // Bağlantı kartı
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "AĞLAR"
+                    color: root.mutedColor
+                    font.pixelSize: 9; font.bold: true
+                    font.letterSpacing: 0.5
+                    font.family: root.fontFamily
+                }
+                Rectangle {
+                    implicitWidth: scanWifiText.implicitWidth + 14
+                    implicitHeight: 20; radius: 5
+                    color: NetworkService.wifiScanning ? root.accent : root.hover
+                    Text {
+                        id: scanWifiText
+                        anchors.centerIn: parent
+                        text: NetworkService.wifiScanning ? "Durdur" : "Tara"
+                        color: NetworkService.wifiScanning ? "#0A0A0C" : root.textColor
+                        font.pixelSize: 8
+                        font.family: root.fontFamily
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: NetworkService.setWifiScanning(!NetworkService.wifiScanning)
+                    }
+                }
+            }
+
             Rectangle {
-                id: connectivityCard
-                width: parent.width
-                implicitHeight: connectivityCol.implicitHeight + 24
-                radius: 14
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 10
                 color: root.card
                 border.color: root.border
                 border.width: 1
+                clip: true
 
-                ColumnLayout {
-                    id: connectivityCol
+                ListView {
+                    id: wifiList
                     anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 8
-
-                    SectionLabel { text: "BAĞLANTI" }
-
-                    ConnectionRow {
-                        iconFile: NetworkService.wifiEnabled
-                            ? (NetworkService.connectedWifi
-                                ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
-                                : "network-wireless-signal-none-symbolic.svg")
-                            : "network-wireless-signal-none-symbolic.svg"
-                        title: "Wi-Fi"
-                        status: NetworkService.wifiEnabled
-                            ? (NetworkService.connectedSsid || "Ağ seçilmedi")
-                            : "Kapalı"
-                        checked: NetworkService.wifiEnabled
-                        expanded: root.expandedSection === "wifi"
-                        onToggled: {
-                            NetworkService.toggleWifi()
-                            root._cancelWifiPassword()
-                        }
-                        onRowClicked: {
-                            if (!NetworkService.wifiEnabled) return
-                            if (root.expandedSection === "wifi") {
-                                root.expandedSection = ""
-                                root._cancelWifiPassword()
-                            } else {
-                                root.expandedSection = "wifi"
-                            }
+                    anchors.margins: 4
+                    clip: true
+                    spacing: 2
+                    model: NetworkService.wifiNetworksSorted
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AsNeeded
+                        width: 3
+                        contentItem: Rectangle {
+                            implicitWidth: 3; radius: 1.5
+                            color: root.mutedColor; opacity: 0.55
                         }
                     }
-
-                    ColumnLayout {
-                        visible: root.expandedSection === "wifi"
-                        Layout.fillWidth: true
-                        spacing: 6
-
+                    delegate: Rectangle {
+                        id: wifiRow
+                        width: wifiList.width
+                        height: 36
+                        radius: 6
+                        color: wifiRowMouse.containsMouse ? root.hover : "transparent"
                         RowLayout {
-                            Layout.fillWidth: true
-                            SectionLabel { text: "AĞLAR" }
-                            Rectangle {
-                                implicitWidth: scanWifiText.implicitWidth + 14
-                                implicitHeight: 20; radius: 5
-                                color: NetworkService.wifiScanning ? root.accent : root.hover
-                                Text {
-                                    id: scanWifiText
-                                    anchors.centerIn: parent
-                                    text: NetworkService.wifiScanning ? "Durdur" : "Tara"
-                                    color: NetworkService.wifiScanning ? "#0A0A0C" : root.textColor
-                                    font.pixelSize: 8
-                                    font.family: root.fontFamily
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (NetworkService.wifiScanning)
-                                            NetworkService.setWifiScanning(false)
-                                        else
-                                            NetworkService.setWifiScanning(true)
-                                    }
-                                }
-                            }
-                        }
-
-                        ListView {
-                            id: wifiList
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(180, Math.max(36,
-                                NetworkService.wifiNetworksSorted.length * 36))
-                            clip: true
-                            spacing: 2
-                            model: NetworkService.wifiNetworksSorted
-                            boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: ScrollBar {
-                                policy: ScrollBar.AsNeeded
-                                width: 3
-                                contentItem: Rectangle {
-                                    implicitWidth: 3; radius: 1.5
-                                    color: root.border
-                                }
-                            }
-
-                            delegate: Rectangle {
-                                id: wifiRow
-                                width: wifiList.width
-                                height: 36
-                                radius: 6
-                                color: wifiRowMouse.containsMouse ? root.hover : "transparent"
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 7; anchors.rightMargin: 7
-                                    spacing: 7
-                                    ColorizedIcon {
-                                        source: NetworkService.wifiSignalIcon(modelData.signalStrength, modelData.connected)
-                                        iconSize: 15
-                                        iconColor: modelData.connected ? root.accent : root.textColor
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData.name || "?"
-                                        color: root.textColor
-                                        font.pixelSize: 10
-                                        font.family: root.fontFamily
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        text: modelData.connected ? "bağlı"
-                                            : NetworkService.wifiIsSecured(modelData) ? "kilitli" : "açık"
-                                        color: modelData.connected ? root.accent : root.mutedColor
-                                        font.pixelSize: 8
-                                        font.family: root.fontFamily
-                                    }
-                                    Text {
-                                        text: modelData.connected ? "Kes"
-                                            : modelData.known ? "Unut" : ""
-                                        color: root.mutedColor
-                                        font.pixelSize: 8
-                                        font.family: root.fontFamily
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            anchors.margins: -3
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: {
-                                                if (modelData.connected)
-                                                    NetworkService.disconnectWifi()
-                                                else
-                                                    NetworkService.forgetWifi(modelData)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: wifiRowMouse
-                                    anchors.fill: parent
-                                    anchors.rightMargin: 34
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root._wifiClick(modelData)
-                                }
-                            }
-                        }
-
-                        Text {
-                            visible: NetworkService.wifiEnabled && NetworkService.wifiNetworksSorted.length === 0
-                            text: NetworkService.wifiScanning ? "Ağ taranıyor…" : "Ağ bulunamadı"
-                            color: root.mutedColor
-                            font.pixelSize: 9
-                            font.family: root.fontFamily
-                        }
-
-                        RowLayout {
-                            id: wifiPasswordRow
-                            visible: root.wifiPasswordMode
-                            Layout.fillWidth: true
+                            anchors.fill: parent
+                            anchors.leftMargin: 6; anchors.rightMargin: 6
                             spacing: 6
-                            TextField {
-                                id: wifiPassword
+                            ColorizedIcon {
+                                source: NetworkService.wifiSignalIcon(modelData.signalStrength, modelData.connected)
+                                iconSize: 14
+                                iconColor: modelData.connected ? root.accent : root.textColor
+                            }
+                            Text {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 30
-                                leftPadding: 9; rightPadding: 9
-                                placeholderText: "Wi-Fi şifresi"
-                                echoMode: TextInput.Password
-                                color: root.brightColor
-                                placeholderTextColor: root.mutedColor
+                                text: modelData.name || "?"
+                                color: root.textColor
                                 font.pixelSize: 10
                                 font.family: root.fontFamily
-                                background: Rectangle {
-                                    radius: 7
-                                    color: root.hover
-                                    border.color: wifiPassword.activeFocus ? root.accent : root.border
-                                    border.width: 1
-                                }
-                                onAccepted: root._submitWifi()
+                                elide: Text.ElideRight
                             }
-                            Rectangle {
-                                width: 50; height: 30; radius: 7
-                                color: root.accent
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "Bağlan"
-                                    color: "#0A0A0C"
-                                    font.pixelSize: 8; font.bold: true
-                                    font.family: root.fontFamily
-                                }
+                            Text {
+                                text: modelData.connected ? "bağlı"
+                                    : NetworkService.wifiIsSecured(modelData) ? "kilitli" : "açık"
+                                color: modelData.connected ? root.accent : root.mutedColor
+                                font.pixelSize: 8
+                                font.family: root.fontFamily
+                            }
+                            Text {
+                                text: modelData.connected ? "Kes"
+                                    : modelData.known ? "Unut" : ""
+                                color: root.mutedColor
+                                font.pixelSize: 8
+                                font.family: root.fontFamily
                                 MouseArea {
                                     anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root._submitWifi()
-                                }
-                            }
-                            Rectangle {
-                                width: 26; height: 30; radius: 7
-                                color: root.hover
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: "×"
-                                    color: root.textColor
-                                    font.pixelSize: 13
-                                    font.family: root.fontFamily
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root._cancelWifiPassword()
-                                }
-                            }
-                        }
-
-                        Text {
-                            visible: root.wifiError !== ""
-                            Layout.fillWidth: true
-                            text: root.wifiError
-                            color: root.mutedColor
-                            font.pixelSize: 8
-                            wrapMode: Text.Wrap
-                            font.family: root.fontFamily
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        height: 1
-                        color: root.border
-                        opacity: 0.7
-                    }
-
-                    ConnectionRow {
-                        iconFile: NetworkService.btEnabled
-                            ? (NetworkService.btConnectedCount > 0
-                                ? "network-bluetooth-connected-symbolic.svg"
-                                : "network-bluetooth-activated-symbolic.svg")
-                            : "network-bluetooth-inactive-symbolic.svg"
-                        title: "Bluetooth"
-                        status: NetworkService.btEnabled
-                            ? (NetworkService.btConnectedDevice
-                                ? NetworkService.btDisplayName(NetworkService.btConnectedDevice)
-                                : "Cihaz seçilmedi")
-                            : "Kapalı"
-                        checked: NetworkService.btEnabled
-                        expanded: root.expandedSection === "bluetooth"
-                        onToggled: NetworkService.toggleBt()
-                        onRowClicked: {
-                            if (!NetworkService.btEnabled) return
-                            root._cancelWifiPassword()
-                            root.expandedSection = root.expandedSection === "bluetooth" ? "" : "bluetooth"
-                        }
-                    }
-
-                    ColumnLayout {
-                        visible: root.expandedSection === "bluetooth"
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            SectionLabel { text: "CİHAZLAR" }
-                            Rectangle {
-                                implicitWidth: scanBtText.implicitWidth + 14
-                                implicitHeight: 20; radius: 5
-                                color: NetworkService.btDiscovering ? root.accent : root.hover
-                                Text {
-                                    id: scanBtText
-                                    anchors.centerIn: parent
-                                    text: NetworkService.btDiscovering ? "Durdur" : "Tara"
-                                    color: NetworkService.btDiscovering ? "#0A0A0C" : root.textColor
-                                    font.pixelSize: 8
-                                    font.family: root.fontFamily
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
+                                    anchors.margins: -3
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        if (NetworkService.btDiscovering)
-                                            NetworkService.setBtScanning(false)
+                                        if (modelData.connected)
+                                            NetworkService.disconnectWifi()
                                         else
-                                            NetworkService.setBtScanning(true)
+                                            NetworkService.forgetWifi(modelData)
                                     }
                                 }
                             }
                         }
+                        MouseArea {
+                            id: wifiRowMouse
+                            anchors.fill: parent
+                            anchors.rightMargin: 34
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root._wifiClick(modelData)
+                        }
+                    }
+                }
+            }
 
-                        ListView {
-                            id: btList
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(180, Math.max(36,
-                                NetworkService.btDevicesSorted.length * 38))
-                            clip: true
-                            spacing: 2
-                            model: NetworkService.btEnabled ? NetworkService.btDevicesSorted : []
-                            boundsBehavior: Flickable.StopAtBounds
-                            ScrollBar.vertical: ScrollBar {
-                                policy: ScrollBar.AsNeeded
-                                width: 3
-                                contentItem: Rectangle {
-                                    implicitWidth: 3; radius: 1.5
-                                    color: root.border
-                                }
+            RowLayout {
+                visible: root.wifiPasswordMode
+                Layout.fillWidth: true
+                spacing: 6
+                TextField {
+                    id: wifiPassword
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 30
+                    leftPadding: 9; rightPadding: 9
+                    placeholderText: "Wi-Fi şifresi"
+                    echoMode: TextInput.Password
+                    color: root.brightColor
+                    placeholderTextColor: root.mutedColor
+                    font.pixelSize: 10
+                    font.family: root.fontFamily
+                    background: Rectangle {
+                        radius: 7
+                        color: "#1A1A1F"
+                        border.color: wifiPassword.activeFocus ? root.accent : root.border
+                        border.width: 1
+                    }
+                    onAccepted: root._submitWifi()
+                }
+                Rectangle {
+                    width: 50; height: 30; radius: 7
+                    color: root.accent
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Bağlan"
+                        color: "#0A0A0C"
+                        font.pixelSize: 8; font.bold: true
+                        font.family: root.fontFamily
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root._submitWifi()
+                    }
+                }
+                Rectangle {
+                    width: 26; height: 30; radius: 7
+                    color: "#1A1A1F"
+                    Text {
+                        anchors.centerIn: parent
+                        text: "×"
+                        color: root.textColor
+                        font.pixelSize: 13
+                        font.family: root.fontFamily
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root._cancelWifiPassword()
+                    }
+                }
+            }
+
+            Text {
+                visible: root.wifiError !== ""
+                Layout.fillWidth: true
+                text: root.wifiError
+                color: root.mutedColor
+                font.pixelSize: 8
+                wrapMode: Text.Wrap
+                font.family: root.fontFamily
+            }
+        }
+
+        // ---- Bluetooth ----
+        ColumnLayout {
+            visible: root.page === "bluetooth"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.topMargin: 52
+            anchors.bottomMargin: 12
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 7
+                ColorizedIcon {
+                    source: NetworkService.btEnabled
+                        ? (NetworkService.btConnectedCount > 0
+                            ? root._icon + "network-bluetooth-connected-symbolic.svg"
+                            : root._icon + "network-bluetooth-activated-symbolic.svg")
+                        : root._icon + "network-bluetooth-inactive-symbolic.svg"
+                    iconSize: 17
+                    iconColor: NetworkService.btEnabled ? root.accent : root.mutedColor
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: NetworkService.btEnabled
+                        ? (NetworkService.btConnectedDevice
+                            ? NetworkService.btDisplayName(NetworkService.btConnectedDevice)
+                            : "Bluetooth Açık")
+                        : "Bluetooth Kapalı"
+                    color: root.brightColor
+                    font.pixelSize: 11; font.bold: true
+                    font.family: root.fontFamily
+                    elide: Text.ElideRight
+                }
+                Toggle {
+                    checked: NetworkService.btEnabled
+                    onToggled: NetworkService.toggleBt()
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "CİHAZLAR"
+                    color: root.mutedColor
+                    font.pixelSize: 9; font.bold: true
+                    font.letterSpacing: 0.5
+                    font.family: root.fontFamily
+                }
+                Rectangle {
+                    implicitWidth: scanBtText.implicitWidth + 14
+                    implicitHeight: 20; radius: 5
+                    color: NetworkService.btDiscovering ? root.accent : root.hover
+                    Text {
+                        id: scanBtText
+                        anchors.centerIn: parent
+                        text: NetworkService.btDiscovering ? "Durdur" : "Tara"
+                        color: NetworkService.btDiscovering ? "#0A0A0C" : root.textColor
+                        font.pixelSize: 8
+                        font.family: root.fontFamily
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: NetworkService.setBtScanning(!NetworkService.btDiscovering)
+                    }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 10
+                color: root.card
+                border.color: root.border
+                border.width: 1
+                clip: true
+
+                ListView {
+                    id: btList
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    clip: true
+                    spacing: 2
+                    model: NetworkService.btEnabled ? NetworkService.btDevicesSorted : []
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AsNeeded
+                        width: 3
+                        contentItem: Rectangle {
+                            implicitWidth: 3; radius: 1.5
+                            color: root.mutedColor; opacity: 0.55
+                        }
+                    }
+                    delegate: Rectangle {
+                        id: btRow
+                        width: btList.width
+                        height: 38
+                        radius: 6
+                        color: btRowMouse.containsMouse || modelData.connected ? root.hover : "transparent"
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 6; anchors.rightMargin: 6
+                            spacing: 6
+                            ColorizedIcon {
+                                source: NetworkService.btIconSource(modelData)
+                                iconSize: 14
+                                iconColor: modelData.connected ? root.accent : root.textColor
                             }
-
-                            delegate: Rectangle {
-                                id: btRow
-                                width: btList.width
-                                height: 38
-                                radius: 6
-                                color: btRowMouse.containsMouse || modelData.connected ? root.hover : "transparent"
-
-                                RowLayout {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: 7; anchors.rightMargin: 7
-                                    spacing: 7
-                                    ColorizedIcon {
-                                        source: NetworkService.btIconSource(modelData)
-                                        iconSize: 15
-                                        iconColor: modelData.connected ? root.accent : root.textColor
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: NetworkService.btDisplayName(modelData)
-                                        color: root.textColor
-                                        font.pixelSize: 10
-                                        font.family: root.fontFamily
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        visible: NetworkService.btBatteryPct(modelData) >= 0
-                                        text: Math.max(0, NetworkService.btBatteryPct(modelData)) + "%"
-                                        color: root.mutedColor
-                                        font.pixelSize: 8
-                                        font.family: root.fontFamily
-                                    }
-                                    Text {
-                                        text: modelData.connected ? "bağlı" : "bağlan"
-                                        color: modelData.connected ? root.accent : root.mutedColor
-                                        font.pixelSize: 8
-                                        font.family: root.fontFamily
-                                    }
-                                    Text {
-                                        text: modelData.paired ? "Unut" : ""
-                                        color: root.mutedColor
-                                        font.pixelSize: 8
-                                        font.family: root.fontFamily
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            anchors.margins: -3
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: NetworkService.forgetBt(modelData)
-                                        }
-                                    }
-                                }
-
+                            Text {
+                                Layout.fillWidth: true
+                                text: NetworkService.btDisplayName(modelData)
+                                color: root.textColor
+                                font.pixelSize: 10
+                                font.family: root.fontFamily
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                visible: NetworkService.btBatteryPct(modelData) >= 0
+                                text: Math.max(0, NetworkService.btBatteryPct(modelData)) + "%"
+                                color: root.mutedColor
+                                font.pixelSize: 8
+                                font.family: root.fontFamily
+                            }
+                            Text {
+                                text: modelData.connected ? "bağlı" : "bağlan"
+                                color: modelData.connected ? root.accent : root.mutedColor
+                                font.pixelSize: 8
+                                font.family: root.fontFamily
+                            }
+                            Text {
+                                visible: modelData.connected
+                                text: "Kes"
+                                color: root.mutedColor
+                                font.pixelSize: 8
+                                font.family: root.fontFamily
                                 MouseArea {
-                                    id: btRowMouse
                                     anchors.fill: parent
-                                    anchors.rightMargin: 34
-                                    hoverEnabled: true
+                                    anchors.margins: -3
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: NetworkService.connectBt(modelData)
                                 }
                             }
-                        }
-
-                        Text {
-                            visible: NetworkService.btEnabled && NetworkService.btDevicesSorted.length === 0
-                            text: NetworkService.btDiscovering ? "Cihaz taranıyor…" : "Cihaz bulunamadı"
-                            color: root.mutedColor
-                            font.pixelSize: 9
-                            font.family: root.fontFamily
-                        }
-                    }
-                }
-            }
-
-            // Ses kartı
-            Rectangle {
-                id: audioCard
-                width: parent.width
-                implicitHeight: audioCol.implicitHeight + 24
-                radius: 14
-                color: root.card
-                border.color: root.border
-                border.width: 1
-
-                ColumnLayout {
-                    id: audioCol
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 7
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        SectionLabel { text: "SES" }
-                        Text {
-                            text: AudioService.deviceName
-                            color: root.mutedColor
-                            font.pixelSize: 8
-                            font.family: root.fontFamily
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        ColorizedIcon {
-                            source: AudioService.muted ? root._icon + "audio-volume-muted-symbolic.svg"
-                                : (AudioService.volume === 0 ? root._icon + "audio-volume-off-symbolic.svg"
-                                    : AudioService.volume >= 0.5 ? root._icon + "audio-volume-high-symbolic.svg"
-                                    : root._icon + "audio-volume-medium-symbolic.svg")
-                            iconSize: 20
-                            iconColor: AudioService.muted ? root.mutedColor : root.accent
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: AudioService.muted ? "Sessiz" : "Çıkış"
-                            color: root.brightColor
-                            font.pixelSize: 13; font.bold: true
-                            font.family: root.fontFamily
-                        }
-                        Rectangle {
-                            width: 34; height: 26; radius: 7
-                            color: root.hover
-                            ColorizedIcon {
-                                anchors.centerIn: parent
-                                source: AudioService.muted ? root._icon + "audio-volume-muted-symbolic.svg"
-                                    : root._icon + "audio-volume-high-symbolic.svg"
-                                iconSize: 14
-                                iconColor: AudioService.muted ? root.mutedColor : root.textColor
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: AudioService.toggleMute()
-                            }
-                        }
-                    }
-
-                    LevelSlider {
-                        Layout.fillWidth: true
-                        showValue: true
-                        theme: root.theme
-                        value: AudioService.volume
-                        muted: AudioService.muted
-                        onMoved: function(v) { AudioService.setVolume(v) }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 8
-                        ColorizedIcon {
-                            source: AudioService.micMuted
-                                ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
-                                : root._icon + "microphone-sensitivity-high-symbolic.svg"
-                            iconSize: 17
-                            iconColor: AudioService.micMuted ? root.mutedColor : root.accent
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: AudioService.micName
-                            color: root.textColor
-                            font.pixelSize: 10
-                            font.family: root.fontFamily
-                            elide: Text.ElideRight
-                        }
-                        Rectangle {
-                            width: 30; height: 24; radius: 6
-                            color: root.hover
-                            ColorizedIcon {
-                                anchors.centerIn: parent
-                                source: AudioService.micMuted
-                                    ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
-                                    : root._icon + "microphone-sensitivity-high-symbolic.svg"
-                                iconSize: 13
-                                iconColor: AudioService.micMuted ? root.mutedColor : root.textColor
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: AudioService.toggleMicMute()
-                            }
-                        }
-                    }
-
-                    LevelSlider {
-                        Layout.fillWidth: true
-                        showValue: true
-                        theme: root.theme
-                        value: AudioService.micVolume
-                        muted: AudioService.micMuted
-                        onMoved: function(v) { AudioService.setMicVolume(v) }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; height: 1; color: root.border; opacity: 0.7 }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        SectionLabel { text: "ÇIKIŞ" }
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: implicitHeight
-                        spacing: 4
-                        Repeater {
-                            model: AudioService.outputDevices
-                            DeviceChip {
-                                theme: root.theme
-                                label: AudioService._label(modelData)
-                                selected: AudioService.defaultOutput === modelData
-                                onClicked: AudioService.setDefaultOutput(modelData)
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        SectionLabel { text: "GİRİŞ" }
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: implicitHeight
-                        spacing: 4
-                        Repeater {
-                            model: AudioService.inputDevices
-                            DeviceChip {
-                                theme: root.theme
-                                label: AudioService._label(modelData)
-                                selected: AudioService.defaultInput === modelData
-                                onClicked: AudioService.setDefaultInput(modelData)
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        Layout.fillWidth: true
-                        height: 32
-                        radius: 8
-                        color: appsMouse.containsMouse ? root.hover : "transparent"
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 8; anchors.rightMargin: 8
                             Text {
-                                Layout.fillWidth: true
-                                text: "Uygulama sesleri"
-                                color: root.textColor
-                                font.pixelSize: 10
-                                font.family: root.fontFamily
-                            }
-                            Text {
-                                text: AudioService.appStreams.length
+                                text: modelData.paired ? "Unut" : ""
                                 color: root.mutedColor
-                                font.pixelSize: 9
+                                font.pixelSize: 8
                                 font.family: root.fontFamily
-                            }
-                            Text {
-                                text: "›"
-                                color: root.mutedColor
-                                font.pixelSize: 14
-                                rotation: root.expandedSection === "apps" ? 90 : 0
-                                Behavior on rotation { NumberAnimation { duration: 140 } }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -3
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: NetworkService.forgetBt(modelData)
+                                }
                             }
                         }
                         MouseArea {
-                            id: appsMouse
+                            id: btRowMouse
                             anchors.fill: parent
+                            anchors.rightMargin: modelData.connected ? 70 : 34
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: root.expandedSection = root.expandedSection === "apps" ? "" : "apps"
+                            onClicked: {
+                                if (!modelData.connected)
+                                    NetworkService.connectBt(modelData)
+                            }
                         }
                     }
+                }
+            }
+        }
 
-                    ColumnLayout {
-                        visible: root.expandedSection === "apps"
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Repeater {
-                            model: AudioService.appStreams
+        // ---- Bildirimler ----
+        ColumnLayout {
+            visible: root.page === "notifications"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.topMargin: 52
+            anchors.bottomMargin: 12
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: AppState.dndEnabled ? "RAHATSIZ ETMEYİN AÇIK" : "BİLDİRİMLER"
+                    color: root.mutedColor
+                    font.pixelSize: 9; font.bold: true
+                    font.letterSpacing: 0.5
+                    font.family: root.fontFamily
+                }
+                Text {
+                    visible: root._notifCount > 0
+                    text: "Temizle"
+                    color: root.mutedColor
+                    font.pixelSize: 8
+                    font.family: root.fontFamily
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.clearAll()
+                    }
+                }
+                Toggle {
+                    checked: AppState.dndEnabled
+                    onToggled: root.toggleDnd()
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 10
+                color: root.card
+                border.color: root.border
+                border.width: 1
+                clip: true
+
+                ListView {
+                    id: notifList
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    clip: true
+                    spacing: 2
+                    model: root.notificationModel
+                    boundsBehavior: Flickable.StopAtBounds
+                    visible: root._notifCount > 0
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AsNeeded
+                        width: 3
+                        contentItem: Rectangle {
+                            implicitWidth: 3; radius: 1.5
+                            color: root.mutedColor; opacity: 0.55
+                        }
+                    }
+                    delegate: Rectangle {
+                        width: notifList.width
+                        height: 46
+                        radius: 6
+                        color: notifMouse.containsMouse ? root.hover : "transparent"
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 7; anchors.rightMargin: 7
+                            spacing: 6
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 2
-                                RowLayout {
+                                spacing: 1
+                                Text {
                                     Layout.fillWidth: true
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData ? String(modelData.name) : ""
-                                        color: root.textColor
-                                        font.pixelSize: 10
-                                        font.family: root.fontFamily
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        text: modelData && modelData.audio
-                                            ? (modelData.audio.muted ? "Sessiz" : Math.round(modelData.audio.volume * 100) + "%")
-                                            : ""
-                                        color: root.mutedColor
-                                        font.pixelSize: 8
-                                        font.family: root.fontFamily
-                                    }
-                                    Rectangle {
-                                        width: 26; height: 22; radius: 5
-                                        color: root.hover
-                                        ColorizedIcon {
-                                            anchors.centerIn: parent
-                                            source: modelData && modelData.audio && modelData.audio.muted
-                                                ? root._icon + "audio-volume-muted-symbolic.svg"
-                                                : root._icon + "audio-volume-high-symbolic.svg"
-                                            iconSize: 12
-                                            iconColor: root.textColor
-                                        }
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: AudioService.toggleAppMute(modelData)
-                                        }
-                                    }
+                                    text: model.summary || "Bildirim"
+                                    color: root.textColor
+                                    font.pixelSize: 10; font.bold: true
+                                    font.family: root.fontFamily
+                                    elide: Text.ElideRight
                                 }
-                                LevelSlider {
+                                Text {
                                     Layout.fillWidth: true
-                                    showValue: false
-                                    theme: root.theme
-                                    value: modelData && modelData.audio ? modelData.audio.volume : 0
-                                    muted: modelData && modelData.audio ? modelData.audio.muted : false
-                                    onMoved: function(v) { AudioService.setAppVolume(modelData, v) }
+                                    visible: (model.body || "") !== ""
+                                    text: model.body || ""
+                                    color: root.mutedColor
+                                    font.pixelSize: 8
+                                    font.family: root.fontFamily
+                                    elide: Text.ElideRight
+                                }
+                            }
+                            Text {
+                                text: "×"
+                                color: root.mutedColor
+                                font.pixelSize: 14
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -3
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.dismissNotif(model.id)
                                 }
                             }
                         }
-                        Text {
-                            visible: AudioService.appStreams.length === 0
-                            text: "Aktif uygulama sesi yok"
-                            color: root.mutedColor
-                            font.pixelSize: 9
-                            font.family: root.fontFamily
+                        MouseArea {
+                            id: notifMouse
+                            anchors.fill: parent
+                            anchors.rightMargin: 26
+                            hoverEnabled: true
+                        }
+                    }
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: root._notifCount === 0
+                    text: "Bildirim yok"
+                    color: root.mutedColor
+                    font.pixelSize: 9
+                    font.family: root.fontFamily
+                }
+            }
+        }
+
+        // ---- Ses ----
+        ColumnLayout {
+            visible: root.page === "volume"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.topMargin: 52
+            anchors.bottomMargin: 12
+            spacing: 6
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 7
+                ColorizedIcon {
+                    source: AudioService.muted ? root._icon + "audio-volume-muted-symbolic.svg"
+                        : root._icon + "audio-volume-high-symbolic.svg"
+                    iconSize: 17
+                    iconColor: AudioService.muted ? root.mutedColor : root.accent
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root._shortAudioName(AudioService.deviceName)
+                    color: root.textColor
+                    font.pixelSize: 10
+                    font.family: root.fontFamily
+                    elide: Text.ElideRight
+                }
+                Text {
+                    text: Math.round(AudioService.volume * 100) + "%"
+                    color: root.mutedColor
+                    font.pixelSize: 9; font.bold: true
+                    font.family: root.fontFamily
+                }
+                Rectangle {
+                    width: 26; height: 24; radius: 6
+                    color: root.hover
+                    ColorizedIcon {
+                        anchors.centerIn: parent
+                        source: AudioService.muted ? root._icon + "audio-volume-muted-symbolic.svg"
+                            : root._icon + "audio-volume-high-symbolic.svg"
+                        iconSize: 13
+                        iconColor: root.textColor
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: AudioService.toggleMute()
+                    }
+                }
+            }
+            LevelSlider {
+                Layout.fillWidth: true
+                theme: root.theme
+                value: AudioService.volume
+                muted: AudioService.muted
+                onMoved: function(v) { AudioService.setVolume(v) }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 7
+                ColorizedIcon {
+                    source: AudioService.micMuted
+                        ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
+                        : root._icon + "microphone-sensitivity-high-symbolic.svg"
+                    iconSize: 16
+                    iconColor: AudioService.micMuted ? root.mutedColor : root.accent
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: root._shortDeviceName(AudioService.defaultInput, true)
+                    color: root.textColor
+                    font.pixelSize: 9
+                    font.family: root.fontFamily
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    width: 26; height: 22; radius: 5
+                    color: root.hover
+                    ColorizedIcon {
+                        anchors.centerIn: parent
+                        source: AudioService.micMuted
+                            ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
+                            : root._icon + "microphone-sensitivity-high-symbolic.svg"
+                        iconSize: 12
+                        iconColor: root.textColor
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: AudioService.toggleMicMute()
+                    }
+                }
+            }
+            LevelSlider {
+                Layout.fillWidth: true
+                showValue: true
+                theme: root.theme
+                value: AudioService.micVolume
+                muted: AudioService.micMuted
+                onMoved: function(v) { AudioService.setMicVolume(v) }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: "ÇIKIŞ"
+                color: root.mutedColor
+                font.pixelSize: 8; font.bold: true
+                font.letterSpacing: 0.5
+                font.family: root.fontFamily
+            }
+            Flickable {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 28
+                contentWidth: outRow.implicitWidth
+                contentHeight: height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Row {
+                    id: outRow
+                    spacing: 4
+                    Repeater {
+                        model: AudioService.outputDevices
+                        DeviceChip {
+                            theme: root.theme
+                            label: root._shortDeviceName(modelData, false)
+                            selected: AudioService.defaultOutput === modelData
+                            onClicked: AudioService.setDefaultOutput(modelData)
                         }
                     }
                 }
             }
 
-            // Parlaklık kartı
+            Text {
+                Layout.fillWidth: true
+                text: "GİRİŞ"
+                color: root.mutedColor
+                font.pixelSize: 8; font.bold: true
+                font.letterSpacing: 0.5
+                font.family: root.fontFamily
+            }
+            Flickable {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 28
+                contentWidth: inRow.implicitWidth
+                contentHeight: height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                Row {
+                    id: inRow
+                    spacing: 4
+                    Repeater {
+                        model: AudioService.inputDevices
+                        DeviceChip {
+                            theme: root.theme
+                            label: root._shortDeviceName(modelData, true)
+                            selected: AudioService.defaultInput === modelData
+                            onClicked: AudioService.setDefaultInput(modelData)
+                        }
+                    }
+                }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: "UYGULAMALAR"
+                color: root.mutedColor
+                font.pixelSize: 8; font.bold: true
+                font.letterSpacing: 0.5
+                font.family: root.fontFamily
+            }
             Rectangle {
-                id: brightnessCard
-                width: parent.width
-                implicitHeight: brightnessCol.implicitHeight + 24
-                radius: 14
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 10
+                color: root.card
+                border.color: root.border
+                border.width: 1
+                clip: true
+
+                ListView {
+                    id: appList
+                    anchors.fill: parent
+                    anchors.margins: 4
+                    clip: true
+                    spacing: 2
+                    model: AudioService.appStreams
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar {
+                        policy: ScrollBar.AsNeeded
+                        width: 3
+                        contentItem: Rectangle {
+                            implicitWidth: 3; radius: 1.5
+                            color: root.mutedColor; opacity: 0.55
+                        }
+                    }
+                    delegate: Item {
+                        width: appList.width
+                        height: 58
+                        RowLayout {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            height: 28
+                            anchors.leftMargin: 4; anchors.rightMargin: 4
+                            spacing: 6
+                            Text {
+                                Layout.fillWidth: true
+                                text: modelData ? String(modelData.name) : ""
+                                color: root.textColor
+                                font.pixelSize: 9
+                                font.family: root.fontFamily
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                text: modelData && modelData.audio
+                                    ? (modelData.audio.muted ? "Sessiz" : Math.round(modelData.audio.volume * 100) + "%")
+                                    : ""
+                                color: root.mutedColor
+                                font.pixelSize: 8
+                                font.family: root.fontFamily
+                            }
+                            Rectangle {
+                                width: 24; height: 20; radius: 5
+                                color: root.hover
+                                ColorizedIcon {
+                                    anchors.centerIn: parent
+                                    source: modelData && modelData.audio && modelData.audio.muted
+                                        ? root._icon + "audio-volume-muted-symbolic.svg"
+                                        : root._icon + "audio-volume-high-symbolic.svg"
+                                    iconSize: 11
+                                    iconColor: root.textColor
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: AudioService.toggleAppMute(modelData)
+                                }
+                            }
+                        }
+                        LevelSlider {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.leftMargin: 4; anchors.rightMargin: 4
+                            height: 24
+                            theme: root.theme
+                            value: modelData && modelData.audio ? modelData.audio.volume : 0
+                            muted: modelData && modelData.audio ? modelData.audio.muted : false
+                            onMoved: function(v) { AudioService.setAppVolume(modelData, v) }
+                        }
+                    }
+                }
+                Text {
+                    anchors.centerIn: parent
+                    visible: AudioService.appStreams.length === 0
+                    text: "Aktif uygulama sesi yok"
+                    color: root.mutedColor
+                    font.pixelSize: 9
+                    font.family: root.fontFamily
+                }
+            }
+        }
+
+        // ---- Parlaklık ----
+        ColumnLayout {
+            visible: root.page === "brightness"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.topMargin: 52
+            anchors.bottomMargin: 12
+            spacing: 8
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "Birlikte ayarla"
+                    color: root.mutedColor
+                    font.pixelSize: 9
+                    font.family: root.fontFamily
+                }
+                Toggle {
+                    checked: root.brightSync
+                    onToggled: root.brightSync = !root.brightSync
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 12
                 color: root.card
                 border.color: root.border
                 border.width: 1
 
                 ColumnLayout {
-                    id: brightnessCol
                     anchors.fill: parent
                     anchors.margins: 12
-                    spacing: 7
+                    spacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
-                        SectionLabel { text: "PARLAKLIK" }
-                        Text {
-                            text: "Birlikte"
-                            color: root.mutedColor
-                            font.pixelSize: 8
-                            font.family: root.fontFamily
-                        }
-                        Toggle {
-                            checked: root.brightSync
-                            onToggled: root.brightSync = !root.brightSync
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
+                        spacing: 8
                         ColorizedIcon {
                             source: root._icon + "computer-symbolic.svg"
-                            iconSize: 16
+                            iconSize: 17
                             iconColor: root.accent
                         }
-                        Text {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: BrightnessService.deviceName
-                            color: root.textColor
-                            font.pixelSize: 10
-                            font.family: root.fontFamily
-                            elide: Text.ElideRight
+                            spacing: 0
+                            Text {
+                                Layout.fillWidth: true
+                                text: root._screenName()
+                                color: root.textColor
+                                font.pixelSize: 11; font.bold: true
+                                font.family: root.fontFamily
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Dahili ekran"
+                                color: root.mutedColor
+                                font.pixelSize: 8
+                                font.family: root.fontFamily
+                                elide: Text.ElideRight
+                            }
                         }
                         Text {
                             text: Math.round(BrightnessService.value * 100) + "%"
-                            color: root.mutedColor
-                            font.pixelSize: 9; font.bold: true
+                            color: root.brightColor
+                            font.pixelSize: 15; font.bold: true
                             font.family: root.fontFamily
                         }
                     }
+                    Item { Layout.fillHeight: true }
                     LevelSlider {
                         Layout.fillWidth: true
                         theme: root.theme
@@ -1240,35 +1661,62 @@ Item {
                                 BrightnessService.setValue(v)
                         }
                     }
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 12
+                color: root.card
+                border.color: root.border
+                border.width: 1
+                opacity: BrightnessService.externalAvailable ? 1 : 0.55
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 4
 
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: 8
                         ColorizedIcon {
                             source: root._icon + "computer-symbolic.svg"
-                            iconSize: 16
+                            iconSize: 17
                             iconColor: BrightnessService.externalAvailable ? root.accent : root.mutedColor
                         }
-                        Text {
+                        ColumnLayout {
                             Layout.fillWidth: true
-                            text: BrightnessService.externalName
-                            color: BrightnessService.externalAvailable ? root.textColor : root.mutedColor
-                            font.pixelSize: 10
-                            font.family: root.fontFamily
-                            elide: Text.ElideRight
+                            spacing: 0
+                            Text {
+                                Layout.fillWidth: true
+                                text: BrightnessService.externalName
+                                color: BrightnessService.externalAvailable ? root.textColor : root.mutedColor
+                                font.pixelSize: 11; font.bold: true
+                                font.family: root.fontFamily
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                text: "Harici ekran"
+                                color: root.mutedColor
+                                font.pixelSize: 8
+                                font.family: root.fontFamily
+                            }
                         }
                         Text {
                             text: BrightnessService.externalAvailable
                                 ? Math.round(BrightnessService.externalValue * 100) + "%" : "yok"
-                            color: root.mutedColor
-                            font.pixelSize: 9; font.bold: true
+                            color: BrightnessService.externalAvailable ? root.brightColor : root.mutedColor
+                            font.pixelSize: 15; font.bold: true
                             font.family: root.fontFamily
                         }
                     }
+                    Item { Layout.fillHeight: true }
                     LevelSlider {
                         Layout.fillWidth: true
                         theme: root.theme
                         enabled: BrightnessService.externalAvailable
-                        opacity: BrightnessService.externalAvailable ? 1 : 0.45
                         value: BrightnessService.externalValue
                         onMoved: function(v) {
                             if (root.brightSync) BrightnessService.setBoth(v)
@@ -1277,288 +1725,240 @@ Item {
                     }
                 }
             }
+        }
 
-            // Pil kartı
-            Rectangle {
-                id: batteryCard
-                width: parent.width
-                implicitHeight: batteryCol.implicitHeight + 24
-                radius: 14
-                color: root.card
-                border.color: root.border
-                border.width: 1
+        // ---- Pil ----
+        ColumnLayout {
+            visible: root.page === "battery"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.topMargin: 52
+            anchors.bottomMargin: 12
+            spacing: 7
 
-                ColumnLayout {
-                    id: batteryCol
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 7
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
+                ColorizedIcon {
+                    source: {
+                        var p = Math.round((PowerService.battery?.percentage || 0) * 100)
+                        if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
+                        if (PowerService.onBatteryPower === false) return root._icon + "battery-android-frame-charging.svg"
+                        if (p > 90) return root._icon + "battery-android-frame-full.svg"
+                        if (p > 50) return root._icon + "battery-android-frame-5.svg"
+                        if (p > 20) return root._icon + "battery-android-frame-3.svg"
+                        return root._icon + "battery-android-frame-2.svg"
+                    }
+                    iconSize: 22
+                    iconColor: root.accent
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: Math.round((PowerService.battery?.percentage || 0) * 100) + "%"
+                    color: root.brightColor
+                    font.pixelSize: 22; font.bold: true
+                    font.family: root.fontFamily
+                }
+                Text {
+                    text: PowerService.onBatteryPower ? "pilde" : "prizde"
+                    color: root.mutedColor
+                    font.pixelSize: 9
+                    font.family: root.fontFamily
+                }
+            }
 
-                    RowLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "ŞARJ SINIRI (%" + PowerService.chargeThreshold + ")"
+                    color: root.mutedColor
+                    font.pixelSize: 9; font.bold: true
+                    font.letterSpacing: 0.4
+                    font.family: root.fontFamily
+                }
+                Toggle {
+                    checked: PowerService.chargeLimitEnabled
+                    onToggled: PowerService.setChargeLimit(!PowerService.chargeLimitEnabled)
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    Layout.fillWidth: true
+                    text: "OTOMATİK PİL TASARRUFU"
+                    color: root.mutedColor
+                    font.pixelSize: 9; font.bold: true
+                    font.letterSpacing: 0.4
+                    font.family: root.fontFamily
+                }
+                Toggle {
+                    checked: PowerService.autoBatterySaver
+                    onToggled: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
+                }
+            }
+
+            Rectangle { Layout.fillWidth: true; height: 1; color: root.border; opacity: 0.7 }
+            Text {
+                Layout.fillWidth: true
+                text: "GÜÇ MODU"
+                color: root.mutedColor
+                font.pixelSize: 9; font.bold: true
+                font.letterSpacing: 0.4
+                font.family: root.fontFamily
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Repeater {
+                    model: PowerService.modes
+                    delegate: Rectangle {
                         Layout.fillWidth: true
-                        spacing: 8
-                        ColorizedIcon {
-                            source: {
-                                var p = Math.round((PowerService.battery?.percentage || 0) * 100)
-                                if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
-                                if (PowerService.onBatteryPower === false) return root._icon + "battery-android-frame-charging.svg"
-                                if (p > 90) return root._icon + "battery-android-frame-full.svg"
-                                if (p > 70) return root._icon + "battery-android-frame-6.svg"
-                                if (p > 50) return root._icon + "battery-android-frame-5.svg"
-                                if (p > 30) return root._icon + "battery-android-frame-4.svg"
-                                if (p > 10) return root._icon + "battery-android-frame-3.svg"
-                                return root._icon + "battery-android-frame-2.svg"
-                            }
-                            iconSize: 22
-                            iconColor: root.accent
-                        }
+                        height: 28
+                        radius: 6
+                        color: PowerService.mode === modelData ? root.accent : root.card
                         Text {
-                            Layout.fillWidth: true
-                            text: Math.round((PowerService.battery?.percentage || 0) * 100) + "%"
-                            color: root.brightColor
-                            font.pixelSize: 22; font.bold: true
+                            anchors.centerIn: parent
+                            text: modelData === "Power Saver" ? "Tasarruf"
+                                : modelData === "Performance" ? "Performans"
+                                : modelData === "Balanced" ? "Dengeli" : modelData
+                            color: PowerService.mode === modelData ? "#0A0A0C" : root.textColor
+                            font.pixelSize: 9; font.bold: true
                             font.family: root.fontFamily
                         }
-                        Text {
-                            text: PowerService.onBatteryPower ? "pilde" : "prizde"
-                            color: root.mutedColor
-                            font.pixelSize: 9
-                            font.family: root.fontFamily
-                        }
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        SectionLabel { text: "ŞARJ SINIRI (%" + PowerService.chargeThreshold + ")" }
-                        Toggle {
-                            checked: PowerService.chargeLimitEnabled
-                            onToggled: PowerService.setChargeLimit(!PowerService.chargeLimitEnabled)
-                        }
-                    }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        SectionLabel { text: "OTOMATİK PİL TASARRUFU" }
-                        Toggle {
-                            checked: PowerService.autoBatterySaver
-                            onToggled: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; height: 1; color: root.border; opacity: 0.7 }
-                    SectionLabel { text: "GÜÇ MODU" }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Repeater {
-                            model: PowerService.modes
-                            delegate: Rectangle {
-                                Layout.fillWidth: true
-                                height: 26
-                                radius: 6
-                                color: PowerService.mode === modelData ? root.accent : root.hover
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData === "Power Saver" ? "Tasarruf"
-                                        : modelData === "Performance" ? "Performans"
-                                        : modelData === "Balanced" ? "Dengeli" : modelData
-                                    color: PowerService.mode === modelData ? "#0A0A0C" : root.textColor
-                                    font.pixelSize: 9; font.bold: true
-                                    font.family: root.fontFamily
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: PowerService.setMode(modelData)
-                                }
-                            }
-                        }
-                    }
-
-                    SectionLabel { text: "UYKU ZAMANLAYICI" }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Repeater {
-                            model: PowerService.sleepOptions
-                            delegate: Rectangle {
-                                Layout.fillWidth: true
-                                height: 24
-                                radius: 5
-                                color: PowerService.sleepMinutes === modelData ? root.accent : root.hover
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData === 0 ? "Kapalı" : modelData + " dk"
-                                    color: PowerService.sleepMinutes === modelData ? "#0A0A0C" : root.textColor
-                                    font.pixelSize: 9
-                                    font.family: root.fontFamily
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: PowerService.setSleepMinutes(modelData)
-                                }
-                            }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: PowerService.setMode(modelData)
                         }
                     }
                 }
             }
 
-            // Bildirimler kartı
-            Rectangle {
-                id: notificationsCard
-                width: parent.width
-                implicitHeight: notificationsCol.implicitHeight + 24
-                radius: 14
-                color: root.card
-                border.color: root.border
-                border.width: 1
-
-                ColumnLayout {
-                    id: notificationsCol
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 7
-
-                    RowLayout {
+            Text {
+                Layout.fillWidth: true
+                text: "UYKU ZAMANLAYICI"
+                color: root.mutedColor
+                font.pixelSize: 9; font.bold: true
+                font.letterSpacing: 0.4
+                font.family: root.fontFamily
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Repeater {
+                    model: PowerService.sleepOptions
+                    delegate: Rectangle {
                         Layout.fillWidth: true
-                        SectionLabel { text: "BİLDİRİMLER" }
+                        height: 24
+                        radius: 5
+                        color: PowerService.sleepMinutes === modelData ? root.accent : root.card
                         Text {
-                            visible: root._notifCount > 0
-                            text: "Temizle"
-                            color: root.mutedColor
+                            anchors.centerIn: parent
+                            text: modelData === 0 ? "Kapalı" : modelData + " dk"
+                            color: PowerService.sleepMinutes === modelData ? "#0A0A0C" : root.textColor
                             font.pixelSize: 8
                             font.family: root.fontFamily
-                            MouseArea {
-                                anchors.fill: parent
-                                anchors.margins: -4
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.clearAll()
-                            }
                         }
-                        Toggle {
-                            checked: AppState.dndEnabled
-                            onToggled: root.toggleDnd()
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: PowerService.setSleepMinutes(modelData)
                         }
                     }
-
-                    ListView {
-                        id: notifList
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(200, Math.max(0, root._notifCount * 46))
-                        visible: root._notifCount > 0
-                        clip: true
-                        spacing: 2
-                        model: root.notificationModel
-                        boundsBehavior: Flickable.StopAtBounds
-
-                        delegate: Rectangle {
-                            width: notifList.width
-                            height: 44
-                            radius: 6
-                            color: notifMouse.containsMouse ? root.hover : "transparent"
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 7; anchors.rightMargin: 7
-                                spacing: 6
-                                ColumnLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 1
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: model.summary || "Bildirim"
-                                        color: root.textColor
-                                        font.pixelSize: 10; font.bold: true
-                                        font.family: root.fontFamily
-                                        elide: Text.ElideRight
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        visible: (model.body || "") !== ""
-                                        text: model.body || ""
-                                        color: root.mutedColor
-                                        font.pixelSize: 8
-                                        font.family: root.fontFamily
-                                        elide: Text.ElideRight
-                                    }
-                                }
-                                Text {
-                                    text: "×"
-                                    color: root.mutedColor
-                                    font.pixelSize: 14
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        anchors.margins: -3
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.dismissNotif(model.id)
-                                    }
-                                }
-                            }
-                            MouseArea {
-                                id: notifMouse
-                                anchors.fill: parent
-                                anchors.rightMargin: 26
-                                hoverEnabled: true
-                            }
-                        }
-                    }
-
+                }
+            }
+            Item { Layout.fillHeight: true }
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: root.border
+                opacity: 0.7
+                visible: root._batteryHealthText !== "—" || root._batteryTimeText !== "—"
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 22
+                visible: root._batteryHealthText !== "—" || root._batteryTimeText !== "—"
+                ColumnLayout {
+                    spacing: 1
+                    visible: root._batteryHealthText !== "—"
                     Text {
-                        visible: root._notifCount === 0
-                        text: "Bildirim yok"
+                        text: "PİL SAĞLIĞI"
                         color: root.mutedColor
-                        font.pixelSize: 9
+                        font.pixelSize: 8; font.bold: true
+                        font.letterSpacing: 0.4
+                        font.family: root.fontFamily
+                    }
+                    Text {
+                        text: root._batteryHealthText
+                        color: root.textColor
+                        font.pixelSize: 11; font.bold: true
                         font.family: root.fontFamily
                     }
                 }
+                ColumnLayout {
+                    spacing: 1
+                    visible: root._batteryTimeText !== "—"
+                    Text {
+                        text: PowerService.onBatteryPower ? "KALAN SÜRE" : "DOLUM SÜRESİ"
+                        color: root.mutedColor
+                        font.pixelSize: 8; font.bold: true
+                        font.letterSpacing: 0.4
+                        font.family: root.fontFamily
+                    }
+                    Text {
+                        text: root._batteryTimeText
+                        color: root.textColor
+                        font.pixelSize: 11; font.bold: true
+                        font.family: root.fontFamily
+                    }
+                }
+                Item { Layout.fillWidth: true }
             }
-
-            // Güç çubuğu
-            RowLayout {
-                id: powerCard
-                width: parent.width
-                spacing: 8
-                PowerButton {
-                    iconFile: "system-lock-screen-symbolic.svg"
-                    labelText: "Kilit"
-                    action: "lock"
-                }
-                PowerButton {
-                    iconFile: "system-suspend-symbolic.svg"
-                    labelText: "Uyku"
-                    action: "suspend"
-                }
-                PowerButton {
-                    iconFile: "system-reboot-symbolic.svg"
-                    labelText: "Yeniden Başlat"
-                    action: "reboot"
-                    armed: root.armedAction === "reboot"
-                }
-                PowerButton {
-                    iconFile: "system-shutdown-symbolic.svg"
-                    labelText: "Kapat"
-                    action: "poweroff"
-                    armed: root.armedAction === "poweroff"
-                }
-            }
-
-            Item { width: 1; height: 1 }
         }
-    }
 
-    // İnce scroll göstergesi
-    Rectangle {
-        parent: scroll
-        visible: scroll.contentHeight > scroll.height
-        width: 3
-        radius: 1.5
-        x: scroll.width - width
-        height: Math.max(24,
-            scroll.height * scroll.height / Math.max(1, scroll.contentHeight))
-        y: Math.max(0, Math.min(scroll.height - height,
-            (scroll.contentY / Math.max(1, scroll.contentHeight - scroll.height))
-                * (scroll.height - height)))
-        color: root.mutedColor
-        opacity: 0.55
-        z: 20
+        // ---- Güç ----
+        GridLayout {
+            visible: root.page === "power"
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            anchors.topMargin: 52
+            anchors.bottomMargin: 12
+            columns: 2
+            columnSpacing: 8
+            rowSpacing: 8
+
+            PowerAction {
+                iconFile: "system-lock-screen-symbolic.svg"
+                labelText: "Kilit"
+                action: "lock"
+            }
+            PowerAction {
+                iconFile: "system-suspend-symbolic.svg"
+                labelText: "Uyku"
+                action: "suspend"
+            }
+            PowerAction {
+                iconFile: "system-reboot-symbolic.svg"
+                labelText: "Yeniden Başlat"
+                action: "reboot"
+                armed: root.armedAction === "reboot"
+            }
+            PowerAction {
+                iconFile: "system-shutdown-symbolic.svg"
+                labelText: "Kapat"
+                action: "poweroff"
+                armed: root.armedAction === "poweroff"
+            }
+        }
     }
 }
