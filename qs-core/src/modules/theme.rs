@@ -32,8 +32,8 @@ const L_EMPTY: f64 = 0.22;
 const L_HOVER: f64 = 0.36;
 const L_TEXT_MUTED: f64 = 0.66;
 const L_ACTIVE: f64 = 0.78;
-const L_ACCENT_BRIGHT: f64 = 0.84;
-const L_ACCENT_TEXT: f64 = 0.88;
+const L_ACCENT_BRIGHT: f64 = 0.68;
+const L_ACCENT_TEXT: f64 = 0.74;
 const L_TEXT: f64 = 0.84;
 const L_TEXT_BRIGHT: f64 = 0.98;
 const L_ACTIVE_TEXT: f64 = 0.12;
@@ -263,12 +263,12 @@ fn derive(source: (u8, u8, u8)) -> HashMap<String, String> {
     p.insert("active".into(), hex3(hsl_to_rgb(h, sat, L_ACTIVE)));
     p.insert("accentBright".into(), hex3(hsl_to_rgb(
         h,
-        (sat * 1.15).clamp(0.30, 0.58),
+        (sat * 1.35).clamp(0.55, 0.88),
         L_ACCENT_BRIGHT,
     )));
     p.insert("accentText".into(), hex3(hsl_to_rgb(
         h,
-        (sat * 0.95).clamp(0.22, 0.45),
+        (sat * 1.20).clamp(0.48, 0.80),
         L_ACCENT_TEXT,
     )));
     p.insert("text".into(), hex3(hsl_to_rgb(h, sat * 0.08, L_TEXT)));
