@@ -10,12 +10,13 @@ import qs.components
 Item {
     id: root
     property Item theme: null
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal wifiClicked()
     signal bluetoothClicked()
 
-        height: 32
+    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+
+    height: 32
     width: innerRow.width + 16
 
     Rectangle {
@@ -36,13 +37,15 @@ Item {
                 width: 24; height: 32
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: root._icon + NetworkService.wifiSignalName(
-                        NetworkService.connectedSignal,
-                        !!NetworkService.connectedWifi,
-                        NetworkService.wifiEnabled)
+                    source: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedWifi
+                            ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
+                            : root._icon + "network-wireless-signal-none-symbolic.svg")
+                        : root._icon + "network-wireless-signal-none-symbolic.svg"
                     iconSize: 16
-                    iconColor: !NetworkService.wifiEnabled || !NetworkService.connectedWifi
-                        ? "#52525B" : "#E4E4E8"
+                    iconColor: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedWifi ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.text : "#c2c5c6"))
+                        : (theme ? theme.textMuted : "#8E8E96")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -60,12 +63,15 @@ Item {
                 width: 28; height: 32
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: root._icon + (!NetworkService.btEnabled
-                        ? "bluetooth_disabled.svg"
-                        : NetworkService.btConnectedCount > 0 ? "bluetooth_connected.svg" : "bluetooth.svg")
-                    iconSize: 16
-                    iconColor: !NetworkService.btEnabled ? "#52525B"
-                        : NetworkService.btConnectedCount > 0 ? "#E4E4E8" : "#9A9AA2"
+                    source: NetworkService.btEnabled
+                        ? (NetworkService.btConnectedCount > 0
+                            ? root._icon + "network-bluetooth-connected-symbolic.svg"
+                            : root._icon + "network-bluetooth-activated-symbolic.svg")
+                        : root._icon + "network-bluetooth-inactive-symbolic.svg"
+                    iconSize: 18
+                    iconColor: NetworkService.btEnabled
+                        ? (NetworkService.btConnectedCount > 0 ? (theme ? theme.green : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))
+                        : (theme ? theme.textMuted : "#8E8E96")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

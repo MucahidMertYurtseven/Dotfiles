@@ -21,6 +21,7 @@ Item {
     signal clearAll()
     signal toggleDnd()
 
+    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
     readonly property color card: theme ? theme.empty : "#141418"
     readonly property color hover: theme ? theme.hover : "#1A1A1F"
     readonly property color border: theme ? theme.border : "#26262B"
@@ -28,7 +29,6 @@ Item {
     readonly property color textColor: "#E4E4E8"
     readonly property color brightColor: theme ? theme.textBright : "#F0F0F4"
     readonly property color mutedColor: "#9A9AA2"
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
     readonly property int _notifCount: notificationModel ? notificationModel.count : 0
 
@@ -300,8 +300,7 @@ Item {
     component CapsuleSlider: Item {
         id: cs
         property real value: 0
-        property string iconType: ""
-        property bool iconMuted: false
+        property string iconFile: ""
         property bool showIcon: true
         property bool showValue: true
         property real valueRightMargin: 14
@@ -342,26 +341,12 @@ Item {
             }
         }
         ColorizedIcon {
-            visible: cs.showIcon && cs.iconType === "brightness"
+            visible: cs.showIcon
             x: cs.innerPad
             anchors.verticalCenter: parent.verticalCenter
-            source: root._icon + BrightnessService.brightnessIconName(cs.displayValue)
-            iconSize: 14
-            iconColor: "#E4E4E8"
-        }
-        ColorizedIcon {
-            visible: cs.showIcon && cs.iconType === "volume"
-            x: cs.innerPad
-            anchors.verticalCenter: parent.verticalCenter
-            source: root._icon + AudioService.volumeIconName(cs.displayValue, cs.iconMuted)
-            iconSize: 14
-            iconColor: "#E4E4E8"
-        }
-        ColorizedIcon {
-            visible: cs.showIcon && cs.iconType === "microphone"
-            x: cs.innerPad
-            anchors.verticalCenter: parent.verticalCenter
-            source: root._icon + (cs.iconMuted ? "mic_off.svg" : "mic.svg")
+            source: cs.showIcon && cs.iconFile !== ""
+                ? (cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile)
+                : ""
             iconSize: 14
             iconColor: "#E4E4E8"
         }
@@ -386,26 +371,12 @@ Item {
             height: cs.height
             clip: true
             ColorizedIcon {
-                visible: cs.showIcon && cs.iconType === "brightness"
+                visible: cs.showIcon
                 x: cs.innerPad
                 anchors.verticalCenter: parent.verticalCenter
-                source: root._icon + BrightnessService.brightnessIconName(cs.displayValue)
-                iconSize: 14
-                iconColor: "#0A0A0C"
-            }
-            ColorizedIcon {
-                visible: cs.showIcon && cs.iconType === "volume"
-                x: cs.innerPad
-                anchors.verticalCenter: parent.verticalCenter
-                source: root._icon + AudioService.volumeIconName(cs.displayValue, cs.iconMuted)
-                iconSize: 14
-                iconColor: "#0A0A0C"
-            }
-            ColorizedIcon {
-                visible: cs.showIcon && cs.iconType === "microphone"
-                x: cs.innerPad
-                anchors.verticalCenter: parent.verticalCenter
-                source: root._icon + (cs.iconMuted ? "mic_off.svg" : "mic.svg")
+                source: cs.showIcon && cs.iconFile !== ""
+                    ? (cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile)
+                    : ""
                 iconSize: 14
                 iconColor: "#0A0A0C"
             }
@@ -456,16 +427,10 @@ Item {
 
     component BentoRow: Rectangle {
         id: row
-        property string iconKind: ""
+        property string iconFile: ""
         property string title: ""
         property string status: ""
         property bool active: false
-        property bool dnd: false
-        property bool wifiEnabled: false
-        property bool wifiConnected: false
-        property real wifiStrength: 0
-        property bool btEnabled: false
-        property bool btConnected: false
         signal toggled()
         signal opened()
         height: 42
@@ -488,26 +453,10 @@ Item {
             color: row.active ? root.accent : "#1F1F24"
 
             ColorizedIcon {
-                visible: row.iconKind === "wifi"
                 anchors.centerIn: parent
-                source: root._icon + NetworkService.wifiSignalName(
-                    row.wifiStrength, row.wifiConnected, row.wifiEnabled)
-                iconSize: 15
-                iconColor: row.active ? "#0A0A0C" : "#9A9AA2"
-            }
-            ColorizedIcon {
-                visible: row.iconKind === "bluetooth"
-                anchors.centerIn: parent
-                source: root._icon + (row.btEnabled ? "bluetooth.svg" : "bluetooth_disabled.svg")
-                iconSize: 15
-                iconColor: row.active ? "#0A0A0C" : "#9A9AA2"
-            }
-            ColorizedIcon {
-                visible: row.iconKind === "bell"
-                anchors.centerIn: parent
-                source: root._icon + (row.dnd ? "notifications_off.svg" : "notifications.svg")
-                iconSize: 15
-                iconColor: row.active ? "#0A0A0C" : "#9A9AA2"
+                source: row.iconFile.indexOf("/") >= 0 ? row.iconFile : root._icon + row.iconFile
+                iconSize: 13
+                iconColor: row.active ? "#0A0A0C" : root.mutedColor
             }
 
             MouseArea {
@@ -541,19 +490,20 @@ Item {
             }
         }
 
-        ColorizedIcon {
+        Text {
             anchors.right: parent.right
             anchors.rightMargin: 6
             anchors.verticalCenter: parent.verticalCenter
-            source: root._icon + "chevron_right.svg"
-            iconSize: 14
-            iconColor: "#9A9AA2"
+            text: "›"
+            color: root.mutedColor
+            font.pixelSize: 13
+            font.family: root.fontFamily
         }
     }
 
     component BentoTile: Rectangle {
         id: tile
-        property string tileKind: ""
+        property string iconFile: ""
         property string primary: ""
         property string caption: ""
         property int primarySize: 11
@@ -567,44 +517,11 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 1
-            Item {
-                width: 28
-                height: 18
+            ColorizedIcon {
                 anchors.horizontalCenter: parent.horizontalCenter
-
-                ColorizedIcon {
-                    visible: tile.tileKind === "battery"
-                    anchors.centerIn: parent
-                    source: root._icon + PowerService.batteryIconName(
-                        (PowerService.battery?.percentage || 0) * 100,
-                        PowerService.battery ? (PowerService.battery.state === 1 || PowerService.battery.state === 4) : false)
-                    iconSize: 18
-                    iconColor: PowerService.battery && PowerService.battery.state === 1
-                        ? "#34C759"
-                        : (PowerService.battery?.percentage || 0) * 100 <= 20 ? "#EF4444" : "#E4E4E8"
-                }
-                ColorizedIcon {
-                    visible: tile.tileKind === "profile"
-                    anchors.centerIn: parent
-                    source: root._icon + (PowerService.displayMode === "Power Saver" ? "eco.svg"
-                        : PowerService.displayMode === "Performance" ? "bolt.svg" : "balance.svg")
-                    iconSize: 16
-                    iconColor: "#E4E4E8"
-                }
-                ColorizedIcon {
-                    visible: tile.tileKind === "notifications"
-                    anchors.centerIn: parent
-                    source: root._icon + (AppState.dndEnabled ? "notifications_off.svg" : "notifications.svg")
-                    iconSize: 16
-                    iconColor: "#E4E4E8"
-                }
-                ColorizedIcon {
-                    visible: tile.tileKind === "power"
-                    anchors.centerIn: parent
-                    source: root._icon + "power_settings_new.svg"
-                    iconSize: 16
-                    iconColor: "#E4E4E8"
-                }
+                source: tile.iconFile.indexOf("/") >= 0 ? tile.iconFile : root._icon + tile.iconFile
+                iconSize: 14
+                iconColor: root.accent
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -653,11 +570,12 @@ Item {
             width: 24; height: 24; radius: 7
             anchors.verticalCenter: parent.verticalCenter
             color: backMouse.containsMouse ? root.hover : "transparent"
-            ColorizedIcon {
+            Text {
                 anchors.centerIn: parent
-                source: root._icon + "arrow_back.svg"
-                iconSize: 15
-                iconColor: "#E4E4E8"
+                text: "←"
+                color: root.textColor
+                font.pixelSize: 14
+                font.family: root.fontFamily
             }
             MouseArea {
                 id: backMouse
@@ -713,7 +631,7 @@ Item {
 
     component PowerRow: Rectangle {
         id: pr
-        property string iconName: ""
+        property string iconFile: ""
         property string labelText: ""
         property string action: ""
         property bool armed: false
@@ -733,9 +651,9 @@ Item {
                 color: pr.armed ? "#0A0A0C" : "#1F1F24"
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: root._icon + pr.iconName
+                    source: pr.iconFile.indexOf("/") >= 0 ? pr.iconFile : root._icon + pr.iconFile
                     iconSize: 14
-                    iconColor: "#E4E4E8"
+                    iconColor: pr.armed ? root.accent : root.textColor
                 }
             }
             Text {
@@ -797,6 +715,7 @@ Item {
             height: root.pageHeight
         }
     }
+
 
     ParallelAnimation {
         id: capsuleOpenAnim
@@ -876,10 +795,11 @@ Item {
 
                 BentoRow {
                     width: parent.width
-                    iconKind: "wifi"
-                    wifiEnabled: NetworkService.wifiEnabled
-                    wifiConnected: !!NetworkService.connectedWifi
-                    wifiStrength: NetworkService.connectedSignal
+                    iconFile: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedWifi
+                            ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
+                            : "network-wireless-signal-none-symbolic.svg")
+                        : "network-wireless-signal-none-symbolic.svg"
                     title: "Wi-Fi"
                     status: NetworkService.wifiStatusText
                     active: NetworkService.wifiEnabled
@@ -892,9 +812,11 @@ Item {
 
                 BentoRow {
                     width: parent.width
-                    iconKind: "bluetooth"
-                    btEnabled: NetworkService.btEnabled
-                    btConnected: NetworkService.btConnectedCount > 0
+                    iconFile: NetworkService.btEnabled
+                        ? (NetworkService.btConnectedCount > 0
+                            ? "network-bluetooth-connected-symbolic.svg"
+                            : "network-bluetooth-activated-symbolic.svg")
+                        : "network-bluetooth-inactive-symbolic.svg"
                     title: "Bluetooth"
                     status: NetworkService.btStatusText
                     active: NetworkService.btEnabled
@@ -904,8 +826,7 @@ Item {
 
                 BentoRow {
                     width: parent.width
-                    iconKind: "bell"
-                    dnd: AppState.dndEnabled
+                    iconFile: AppState.notifIcon
                     title: "Rahatsız Etme"
                     status: AppState.dndEnabled ? "Sessiz" : "Kapalı"
                     active: AppState.dndEnabled
@@ -924,14 +845,14 @@ Item {
             Row {
                 spacing: 8
                 BentoTile {
-                    tileKind: "battery"
+                    iconFile: PowerService.batteryIcon
                     primary: PowerService.batteryPercentText
                     caption: PowerService.onBatteryPower ? "Pilde" : "Prizde"
                     primarySize: 12
                     onClicked: root._gotoPage("battery")
                 }
                 BentoTile {
-                    tileKind: "profile"
+                    iconFile: PowerService.modeIcon
                     primary: PowerService.modeLabel
                     primarySize: 10
                     onClicked: PowerService.setMode(PowerService.nextMode())
@@ -940,7 +861,7 @@ Item {
             Row {
                 spacing: 8
                 BentoTile {
-                    tileKind: "notifications"
+                    iconFile: AppState.notifIcon
                     primary: AppState.dndEnabled
                         ? "Sessiz"
                         : (AppState.notifCount > 0 ? AppState.notifCount + " Yeni" : "Temiz")
@@ -948,7 +869,7 @@ Item {
                     onClicked: root._gotoPage("notifications")
                 }
                 BentoTile {
-                    tileKind: "power"
+                    iconFile: "system-shutdown-symbolic.svg"
                     primary: "Güç"
                     primarySize: 11
                     onClicked: root._gotoPage("power")
@@ -962,7 +883,7 @@ Item {
             width: 242; height: 34
             value: BrightnessService.value
             holdWhileDragging: true
-            iconType: "brightness"
+            iconFile: "brightness-high-symbolic.svg"
             onMoved: (v) => BrightnessService.setValue(v)
             onReleased: BrightnessService.flushValue()
         }
@@ -971,11 +892,12 @@ Item {
             color: brightDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
-            ColorizedIcon {
+            Text {
                 anchors.centerIn: parent
-                source: root._icon + "chevron_right.svg"
-                iconSize: 15
-                iconColor: "#E4E4E8"
+                text: "›"
+                color: root.textColor
+                font.pixelSize: 16
+                font.family: root.fontFamily
             }
             MouseArea {
                 id: brightDetail
@@ -991,8 +913,7 @@ Item {
             x: 10; y: 206
             width: 242; height: 34
             value: AudioService.volume
-            iconType: "volume"
-            iconMuted: AudioService.muted
+            iconFile: "audio-volume-high-symbolic.svg"
             onMoved: (v) => AudioService.setVolume(v)
         }
         Rectangle {
@@ -1000,11 +921,12 @@ Item {
             color: volumeDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
-            ColorizedIcon {
+            Text {
                 anchors.centerIn: parent
-                source: root._icon + "chevron_right.svg"
-                iconSize: 15
-                iconColor: "#E4E4E8"
+                text: "›"
+                color: root.textColor
+                font.pixelSize: 16
+                font.family: root.fontFamily
             }
             MouseArea {
                 id: volumeDetail
@@ -1057,13 +979,13 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 ColorizedIcon {
+                    source: NetworkService.wifiEnabled
+                        ? (NetworkService.connectedWifi
+                            ? NetworkService.wifiSignalIcon(NetworkService.connectedSignal, true)
+                            : root._icon + "network-wireless-signal-none-symbolic.svg")
+                        : root._icon + "network-wireless-signal-none-symbolic.svg"
                     iconSize: 16
-                    source: root._icon + NetworkService.wifiSignalName(
-                        NetworkService.connectedSignal,
-                        !!NetworkService.connectedWifi,
-                        NetworkService.wifiEnabled)
-                    iconColor: NetworkService.wifiEnabled && NetworkService.connectedWifi
-                        ? root.accent : (NetworkService.wifiEnabled ? "#52525B" : root.mutedColor)
+                    iconColor: NetworkService.wifiEnabled ? root.accent : root.mutedColor
                 }
                 Text {
                     Layout.fillWidth: true
@@ -1150,10 +1072,9 @@ Item {
                             anchors.rightMargin: 10
                             spacing: 8
                             ColorizedIcon {
+                                source: NetworkService.wifiSignalIcon(modelData.signalStrength, modelData.connected)
                                 iconSize: 16
-                                source: root._icon + NetworkService.wifiSignalName(
-                                    modelData.signalStrength, modelData.connected, true)
-                                iconColor: modelData.connected ? "#E4E4E8" : "#52525B"
+                                iconColor: modelData.connected ? root.accent : root.textColor
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -1204,9 +1125,9 @@ Item {
                             }
                             ColorizedIcon {
                                 visible: modelData.known
-                                source: root._icon + "delete.svg"
-                                iconSize: 14
-                                iconColor: "#9A9AA2"
+                                source: "/usr/share/icons/Adwaita/symbolic/places/user-trash-symbolic.svg"
+                                iconSize: 12
+                                iconColor: root.mutedColor
                                 MouseArea {
                                     anchors.fill: parent
                                     anchors.margins: -4
@@ -1327,9 +1248,13 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 ColorizedIcon {
-                    source: root._icon + (NetworkService.btEnabled ? "bluetooth.svg" : "bluetooth_disabled.svg")
+                    source: NetworkService.btEnabled
+                        ? (NetworkService.btConnectedCount > 0
+                            ? root._icon + "network-bluetooth-connected-symbolic.svg"
+                            : root._icon + "network-bluetooth-activated-symbolic.svg")
+                        : root._icon + "network-bluetooth-inactive-symbolic.svg"
                     iconSize: 16
-                    iconColor: NetworkService.btEnabled ? "#E4E4E8" : "#9A9AA2"
+                    iconColor: NetworkService.btEnabled ? root.accent : root.mutedColor
                 }
                 Text {
                     Layout.fillWidth: true
@@ -1413,9 +1338,9 @@ Item {
                             anchors.rightMargin: 10
                             spacing: 8
                             ColorizedIcon {
-                                source: root._icon + NetworkService.btIconName(modelData)
+                                source: NetworkService.btIconSource(modelData)
                                 iconSize: 16
-                                iconColor: modelData.connected ? "#E4E4E8" : "#E4E4E8"
+                                iconColor: modelData.connected ? root.accent : root.textColor
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -1465,9 +1390,9 @@ Item {
                             }
                             ColorizedIcon {
                                 visible: modelData.paired
-                                source: root._icon + "delete.svg"
-                                iconSize: 14
-                                iconColor: "#9A9AA2"
+                                source: "/usr/share/icons/Adwaita/symbolic/places/user-trash-symbolic.svg"
+                                iconSize: 12
+                                iconColor: root.mutedColor
                                 MouseArea {
                                     anchors.fill: parent
                                     anchors.margins: -4
@@ -1529,9 +1454,11 @@ Item {
                     anchors.rightMargin: 10
                     spacing: 8
                     ColorizedIcon {
+                        source: AppState.dndEnabled
+                            ? root._icon + "notifications-disabled-symbolic.svg"
+                            : root._icon + "notifications-symbolic.svg"
                         iconSize: 16
-                        source: root._icon + (AppState.dndEnabled ? "notifications_off.svg" : "notifications.svg")
-                        iconColor: "#E4E4E8"
+                        iconColor: AppState.dndEnabled ? root.accent : root.textColor
                     }
                     Text {
                         Layout.fillWidth: true
@@ -1641,8 +1568,7 @@ Item {
                             height: 28
                             valueRightMargin: 12
                             value: AudioService.volume
-                            iconType: "volume"
-                            iconMuted: AudioService.muted
+                            iconFile: "audio-volume-high-symbolic.svg"
                             onMoved: (v) => AudioService.setVolume(v)
                         }
 
@@ -1653,9 +1579,11 @@ Item {
                             border.width: 1
                             ColorizedIcon {
                                 anchors.centerIn: parent
-                                iconSize: 15
-                                source: root._icon + (AudioService.muted ? "volume_off.svg" : "volume_up.svg")
-                                iconColor: AudioService.muted ? "#0A0A0C" : "#E4E4E8"
+                                source: AudioService.muted
+                                    ? root._icon + "audio-volume-muted-symbolic.svg"
+                                    : root._icon + "audio-volume-high-symbolic.svg"
+                                iconSize: 14
+                                iconColor: AudioService.muted ? "#0A0A0C" : root.textColor
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -1745,8 +1673,7 @@ Item {
                             height: 28
                             valueRightMargin: 12
                             value: AudioService.micVolume
-                            iconType: "microphone"
-                            iconMuted: AudioService.micMuted
+                            iconFile: "microphone-sensitivity-high-symbolic.svg"
                             onMoved: (v) => AudioService.setMicVolume(v)
                         }
 
@@ -1757,9 +1684,11 @@ Item {
                             border.width: 1
                             ColorizedIcon {
                                 anchors.centerIn: parent
-                                iconSize: 15
-                                source: root._icon + (AudioService.micMuted ? "mic_off.svg" : "mic.svg")
-                                iconColor: AudioService.micMuted ? "#0A0A0C" : "#E4E4E8"
+                                source: AudioService.micMuted
+                                    ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
+                                    : root._icon + "microphone-sensitivity-high-symbolic.svg"
+                                iconSize: 14
+                                iconColor: AudioService.micMuted ? "#0A0A0C" : root.textColor
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -1932,9 +1861,9 @@ Item {
                         Layout.preferredHeight: 18
                         spacing: 7
                         ColorizedIcon {
-                            source: root._icon + "monitor.svg"
-                            iconSize: 15
-                            iconColor: "#E4E4E8"
+                            source: root._icon + "computer-symbolic.svg"
+                            iconSize: 14
+                            iconColor: root.accent
                         }
                         Text {
                             Layout.fillWidth: true
@@ -1995,9 +1924,9 @@ Item {
                         Layout.preferredHeight: 18
                         spacing: 7
                         ColorizedIcon {
-                            source: root._icon + "monitor.svg"
-                            iconSize: 15
-                            iconColor: BrightnessService.externalAvailable ? "#E4E4E8" : "#9A9AA2"
+                            source: root._icon + "computer-symbolic.svg"
+                            iconSize: 14
+                            iconColor: BrightnessService.externalAvailable ? root.accent : root.mutedColor
                         }
                         Text {
                             Layout.fillWidth: true
@@ -2056,13 +1985,9 @@ Item {
                 Layout.fillWidth: true
                 spacing: 8
                 ColorizedIcon {
-                    source: root._icon + PowerService.batteryIconName(
-                        (PowerService.battery?.percentage || 0) * 100,
-                        PowerService.battery ? (PowerService.battery.state === 1 || PowerService.battery.state === 4) : false)
+                    source: root._icon + PowerService.batteryIcon
                     iconSize: 22
-                    iconColor: PowerService.battery && PowerService.battery.state === 1
-                        ? "#34C759"
-                        : (PowerService.battery?.percentage || 0) * 100 <= 20 ? "#EF4444" : "#E4E4E8"
+                    iconColor: root.accent
                 }
                 Text {
                     text: PowerService.batteryPercentText
@@ -2326,29 +2251,29 @@ Item {
             spacing: 5
 
             PowerRow {
-                iconName: "lock.svg"
+                iconFile: "system-lock-screen-symbolic.svg"
                 labelText: "Ekranı Kilitle"
                 action: "lock"
             }
             PowerRow {
-                iconName: "bedtime.svg"
+                iconFile: "system-suspend-symbolic.svg"
                 labelText: "Uyku Modu"
                 action: "suspend"
             }
             PowerRow {
-                iconName: "logout.svg"
+                iconFile: "/usr/share/icons/Adwaita/symbolic/actions/system-log-out-symbolic.svg"
                 labelText: "Oturumu Kapat"
                 action: "logout"
                 armed: root.armedAction === "logout"
             }
             PowerRow {
-                iconName: "restart_alt.svg"
+                iconFile: "system-reboot-symbolic.svg"
                 labelText: "Yeniden Başlat"
                 action: "reboot"
                 armed: root.armedAction === "reboot"
             }
             PowerRow {
-                iconName: "power_settings_new.svg"
+                iconFile: "system-shutdown-symbolic.svg"
                 labelText: "Bilgisayarı Kapat"
                 action: "poweroff"
                 armed: root.armedAction === "poweroff"

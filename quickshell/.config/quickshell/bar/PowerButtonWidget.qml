@@ -4,17 +4,17 @@
 // ============================================================
 import QtQuick
 import Quickshell
-import qs.services
 import qs.components
 
 Item {
     id: root
     property Item theme: null
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal powerClicked()
 
-        height: 32
+    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+
+    height: 32
     width: powerInner.width + 16
 
     Rectangle {
@@ -33,9 +33,9 @@ Item {
 
             ColorizedIcon {
                 anchors.centerIn: parent
-                source: root._icon + "power_settings_new.svg"
-                iconSize: 16
-                iconColor: "#E4E4E8"
+                source: root._icon + "system-shutdown-symbolic.svg"
+                iconSize: 14
+                iconColor: theme ? theme.accentBright : "#E4E4E8"
             }
 
             MouseArea {

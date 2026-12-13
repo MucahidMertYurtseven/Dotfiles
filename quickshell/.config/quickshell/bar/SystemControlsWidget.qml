@@ -12,13 +12,14 @@ import qs.components
 Item {
     id: root
     property Item theme: null
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal batteryClicked()
     signal brightnessClicked()
     signal volumeClicked()
 
-        // -- Pil durumu --
+    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+
+    // -- Pil durumu --
     property int _batPct: 80
     property bool _charging: false
 
@@ -57,26 +58,39 @@ Item {
 
             // Pil yüzdesi
             Item {
-                width: 62
-                height: 32
+                width: 62; height: 32
 
                 Row {
                     anchors.centerIn: parent
                     spacing: 3
+
                     ColorizedIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        source: root._icon + PowerService.batteryIconName(root._batPct, root._charging)
+                        source: {
+                            if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
+                            if (root._charging) return root._icon + "battery-android-frame-charging.svg"
+                            if (root._batPct > 90) return root._icon + "battery-android-frame-full.svg"
+                            if (root._batPct > 70) return root._icon + "battery-android-frame-6.svg"
+                            if (root._batPct > 50) return root._icon + "battery-android-frame-5.svg"
+                            if (root._batPct > 30) return root._icon + "battery-android-frame-4.svg"
+                            if (root._batPct > 10) return root._icon + "battery-android-frame-3.svg"
+                            return root._icon + "battery-android-frame-2.svg"
+                        }
                         iconSize: 20
-                        iconColor: root._charging ? "#34C759"
-                            : root._batPct <= 20 ? "#EF4444" : "#E4E4E8"
+                        iconColor: PowerService.chargeLimitReached
+                            ? (theme ? theme.green : "#E4E4E8")
+                            : (root._batPct <= 10 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8"))
                     }
+
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "%" + root._batPct
-                        color: theme ? theme.text : "#E4E4E8"
-                        font.pixelSize: 12
-                        font.weight: Font.Medium
+                        text: root._batPct + "%"
+                        color: PowerService.chargeLimitReached
+                            ? (theme ? theme.green : "#E4E4E8")
+                            : (theme ? theme.text : "#c2c5c6")
+                        font.pixelSize: 14
                         font.family: theme ? theme.fontFamily : "Inter"
+                        font.bold: true
                     }
                 }
 
@@ -96,9 +110,15 @@ Item {
                 width: 26; height: 32
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: root._icon + BrightnessService.brightnessIconName(BrightnessService.value)
+                    source: {
+                        var pct = Math.round((BrightnessService.value ?? 1) * 100)
+                        return root._icon + (pct > 60 ? "brightness-high-symbolic.svg"
+                            : pct > 20 ? "brightness-medium-symbolic.svg"
+                            : pct > 0 ? "brightness-low-symbolic.svg"
+                            : "brightness-empty-symbolic.svg")
+                    }
                     iconSize: 18
-                    iconColor: "#E4E4E8"
+                    iconColor: theme ? theme.accentBright : "#E4E4E8"
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true
@@ -122,9 +142,12 @@ Item {
                 width: 26; height: 32
                 ColorizedIcon {
                     anchors.centerIn: parent
-                    source: root._icon + AudioService.volumeIconName(AudioService.volume, AudioService.muted)
+                    source: AudioService.muted ? root._icon + "audio-volume-muted-symbolic.svg"
+                        : (AudioService.volume === 0 ? root._icon + "audio-volume-off-symbolic.svg"
+                            : (AudioService.volume >= 0.50 ? root._icon + "audio-volume-high-symbolic.svg"
+                                : root._icon + "audio-volume-medium-symbolic.svg"))
                     iconSize: 20
-                    iconColor: "#E4E4E8"
+                    iconColor: AudioService.muted ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.accentBright : "#E4E4E8")
                 }
                 MouseArea {
                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; hoverEnabled: true

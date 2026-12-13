@@ -14,6 +14,7 @@ Item {
     id: root
     visible: false
 
+    readonly property string _icons: Quickshell.shellDir + "/bar/icons/"
     // ---------------- Wi-Fi ----------------
     readonly property var wifiDevice: {
         var list = Networking.devices.values
@@ -216,14 +217,13 @@ Item {
         return WifiSecurityType.toString(net.security)
     }
 
-    function wifiSignalName(strength, connected, enabled) {
-        if (enabled === false) return "signal_wifi_off.svg"
-        if (!connected) return "signal_wifi_0_bar.svg"
+    function wifiSignalIcon(strength, connected) {
         var s = strength || 0
-        if (s > 0.75) return "signal_wifi_4_bar.svg"
-        if (s > 0.50) return "network_wifi_3_bar.svg"
-        if (s > 0.25) return "network_wifi_2_bar.svg"
-        return "network_wifi_1_bar.svg"
+        if (!connected && s <= 0) return _icons + "network-wireless-signal-none-symbolic.svg"
+        if (s > 0.70) return _icons + "network-wireless-signal-excellent-symbolic.svg"
+        if (s > 0.40) return _icons + "network-wireless-signal-ok-symbolic.svg"
+        if (s > 0.18) return _icons + "network-wireless-signal-weak-symbolic.svg"
+        return _icons + "network-wireless-signal-none-symbolic.svg"
     }
 
 
@@ -293,16 +293,19 @@ Item {
         return Math.round(b <= 1.0 ? b * 100 : b)
     }
 
-    function btIconName(dev) {
-        if (!dev) return "bluetooth.svg"
+    function btIconSource(dev) {
+        if (!dev) return _icons + "network-bluetooth-activated-symbolic.svg"
         var ic = String(dev.icon || "")
         if (ic.indexOf("audio") >= 0 || ic.indexOf("headset") >= 0 || ic.indexOf("headphone") >= 0)
-            return "headphones.svg"
+            return _icons + "audio-volume-high-symbolic.svg"
         if (ic.indexOf("keyboard") >= 0)
-            return "keyboard.svg"
+            return _icons + "input-keyboard-symbolic.svg"
         if (ic.indexOf("mouse") >= 0)
-            return "mouse.svg"
-        return "bluetooth.svg"
+            return _icons + "computer-symbolic.svg"
+        var sys = ic.length > 0 ? Quickshell.iconPath(ic) : ""
+        if (sys && String(sys).length > 0)
+            return sys
+        return _icons + "network-bluetooth-activated-symbolic.svg"
     }
 
     // ---------------- Eski API uyumluluğu ----------------

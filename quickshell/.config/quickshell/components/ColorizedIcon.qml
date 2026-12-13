@@ -34,9 +34,6 @@ Item {
     MultiEffect {
         anchors.fill: parent
         source: img
-        // Material Symbols SVG'leri siyah dolgulu gelir; MultiEffect'in
-        // colorization'ı çarpma tabanlı olduğu için önce beyaza çekilir.
-        brightness: 1.0
         colorization: 1.0
         colorizationColor: root.iconColor
     }

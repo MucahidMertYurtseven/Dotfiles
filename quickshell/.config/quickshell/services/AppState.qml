@@ -12,6 +12,9 @@ QtObject {
     property bool dndEnabled: false          // rahatsız etmeyin
     property bool hasNotifs: false           // okunmamış bildirim var mı
     property int notifCount: 0               // takip edilen bildirim sayısı
+    readonly property string notifIcon: dndEnabled
+        ? "notifications-disabled-symbolic.svg"
+        : hasNotifs ? "notifications-unread-symbolic.svg" : "notifications-symbolic.svg"
     property string lastClosedPopup: ""      // dış tıklamayla kapanan popup
     property double lastClosedAt: 0          // kapanma zamanı (ms)
     property double popupOpenedAt: 0         // açılma zamanı (ms)

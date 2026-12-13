@@ -26,6 +26,10 @@ Item {
     readonly property string modeLabel: displayMode === "Power Saver"
         ? "Tasarruf"
         : displayMode === "Performance" ? "Performans" : "Dengeli"
+    readonly property string modeIcon: displayMode === "Power Saver"
+        ? "eco-symbolic.svg"
+        : displayMode === "Performance" ? "bolt-symbolic.svg" : "balance-symbolic.svg"
+
     function profileLabel(m) {
         switch (m) {
             case "Power Saver": return "Tasarruf"
@@ -60,6 +64,15 @@ Item {
         return pct >= chargeThreshold - 1 && battery.state !== 1
     }
 
+    readonly property string batteryIcon: {
+        var p = Math.round((battery?.percentage || 0) * 100)
+        if (chargeLimitReached) return "battery-limit-symbolic.svg"
+        if (onBatteryPower === false) return "battery-android-frame-charging.svg"
+        if (p > 90) return "battery-android-frame-full.svg"
+        if (p > 50) return "battery-android-frame-5.svg"
+        if (p > 20) return "battery-android-frame-3.svg"
+        return "battery-android-frame-2.svg"
+    }
 
     function _prettyProfile(raw) {
         if (raw === "power-saver") return "Power Saver"
@@ -80,19 +93,6 @@ Item {
         } else if (pendingTimer.running) {
             verifyTimer.restart()
         }
-    }
-
-    function batteryIconName(percent, charging) {
-        if (charging) return "battery_android_bolt.svg"
-        var p = Math.round(percent || 0)
-        if (p <= 20) return "battery_android_alert.svg"
-        if (p <= 30) return "battery_android_1.svg"
-        if (p <= 45) return "battery_android_2.svg"
-        if (p <= 60) return "battery_android_3.svg"
-        if (p <= 75) return "battery_android_4.svg"
-        if (p <= 85) return "battery_android_5.svg"
-        if (p <= 95) return "battery_android_6.svg"
-        return "battery_android_full.svg"
     }
 
     function setMode(m) {

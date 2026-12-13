@@ -32,13 +32,6 @@ Item {
     // ALSA'ya yansıt (qs-core üzerinden, shell/process yok).
     onMutedChanged: if (coreAudio.ready) coreAudio.send("alsa_mute_sync", { muted: root.muted })
 
-    function volumeIconName(value, muted) {
-        if (muted || !value || value <= 0) return "volume_off.svg"
-        if (value <= 0.33) return "volume_mute.svg"
-        if (value <= 0.66) return "volume_down.svg"
-        return "volume_up.svg"
-    }
-
     function _label(n) {
         if (!n) return ""
         return n.description || n.nickname || n.name || "Bilinmeyen cihaz"

@@ -26,13 +26,6 @@ Item {
     property bool _internalDirty: false
     property bool _externalDirty: false
 
-    function brightnessIconName(v) {
-        var n = Math.max(0, Math.min(1, v || 0))
-        if (n <= 0.33) return "brightness_low.svg"
-        if (n <= 0.66) return "brightness_medium.svg"
-        return "brightness_high.svg"
-    }
-
     function _clamp(v) { return Math.max(0.01, Math.min(1, v)) }
 
     function setValue(v) {

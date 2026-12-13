@@ -11,11 +11,12 @@ import qs.components
 Item {
     id: root
     property Item theme: null
-    readonly property string _icon: Quickshell.shellDir + "/assets/icons/"
 
     signal notifyClicked()
 
-        height: 32
+    readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
+
+    height: 32
     width: notifInner.width + 16
 
     // Bar modülü arkaplanı
@@ -36,9 +37,13 @@ Item {
             // Duruma göre ikon: DND / var / yok
             ColorizedIcon {
                 anchors.centerIn: parent
-                source: root._icon + (AppState.dndEnabled ? "notifications_off.svg" : "notifications.svg")
-                iconSize: 16
-                iconColor: AppState.dndEnabled ? "#9A9AA2" : "#E4E4E8"
+                source: AppState.dndEnabled ? root._icon + "notifications-disabled-symbolic.svg"
+                    : AppState.hasNotifs ? root._icon + "notifications-unread-symbolic.svg"
+                    : root._icon + "notifications-symbolic.svg"
+                iconSize: 18
+                iconColor: AppState.dndEnabled
+                    ? (theme ? theme.warn : "#E4E4E8")
+                    : (theme ? theme.accentBright : "#E4E4E8")
             }
 
             MouseArea {
