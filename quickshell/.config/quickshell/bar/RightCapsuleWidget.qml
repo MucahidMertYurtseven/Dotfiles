@@ -3,6 +3,7 @@
 // ses ve güç. Tıklamalar Kontrol Merkezi'nde ilgili bölümü açar.
 // ============================================================
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Services.UPower
 import qs.services
@@ -122,7 +123,7 @@ Item {
                 ? "notifications-disabled-symbolic.svg"
                 : "notifications-symbolic.svg"
             iconSize: 17
-            iconColor: "#E4E4E8"
+            iconColor: AppState.dndEnabled ? "#6E6E77" : "#E4E4E8"
             badge: AppState.hasNotifs
             onClicked: root.notifyClicked()
         }
@@ -183,7 +184,7 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "%" + root._batPct
+                    text: root._batPct + "%"
                     color: root.theme ? root.theme.text : "#D4D4DA"
                     font.pixelSize: 11
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
@@ -236,22 +237,50 @@ Item {
             }
         }
 
-        CapsuleButton {
-            iconFile: "/usr/share/icons/Adwaita/symbolic/actions/view-grid-symbolic.svg"
-            iconSize: 16
-            iconColor: "#E4E4E8"
-            opacity: 1.0
-            onClicked: root.controlCenterClicked()
+        // Kontrol Merkezi (4 kare) butonu. Adwaita grid ikonu koyu
+        // dolgulu (#2e3436) geldiği için ColorizedIcon'un çarpma
+        // tabanlı renklendirmesinde sönük kalır. Bu tek ikon için
+        // önce beyaza çekilip tam #E4E4E8'e boyanır.
+        Item {
+            width: 28
+            height: 32
+
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 2
+                radius: 7
+                color: ccHover.containsMouse ? (root.theme ? root.theme.hover : "#1A1A1F") : "transparent"
+                Behavior on color { ColorAnimation { duration: 120 } }
+            }
+
+            ColorizedIcon {
+                id: ccIcon
+                anchors.centerIn: parent
+                source: "/usr/share/icons/Adwaita/symbolic/actions/view-grid-symbolic.svg"
+                iconSize: 16
+                iconColor: "#E4E4E8"
+            }
+
+            ColorOverlay {
+                anchors.fill: ccIcon
+                source: ccIcon
+                color: "#E4E4E8"
+                opacity: 1.0
+            }
+
+            MouseArea {
+                id: ccHover
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.controlCenterClicked()
+            }
         }
 
-        Item {
-            width: 15; height: 14
+        Rectangle {
+            width: 1; height: 16; radius: 1
             anchors.verticalCenter: parent.verticalCenter
-            Rectangle {
-                anchors.centerIn: parent
-                width: 1; height: 14
-                color: "#2E2E34"
-            }
+            color: root.theme ? root.theme.border : "#26262B"
         }
 
         CapsuleButton {
