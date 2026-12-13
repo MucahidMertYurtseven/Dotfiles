@@ -6,6 +6,7 @@
 // ============================================================
 import QtQuick
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import qs.services
 import qs.components
@@ -168,13 +169,28 @@ Item {
         anchors.fill: parent
         radius: root.cornerRadius
         color: "#0A0A0C"
-        border.color: "transparent"
-        border.width: 0
+        border.color: root.expanded ? "#222226" : "#2a2a2e"
+        border.width: 1
         clip: true
+
+        Rectangle {
+            id: contentMask
+            width: contentHost.width
+            height: contentHost.height
+            radius: root.cornerRadius
+            color: "white"
+            visible: false
+        }
 
         Item {
             id: contentHost
             anchors.fill: parent
+            // Genişlemiş içerik, dış kapsülün yuvarlak köşelerine göre
+            // kırpılır; böylece sağ üstte sivri dikdörtgen taşması olmaz.
+            layer.enabled: root.expanded
+            layer.effect: OpacityMask {
+                maskSource: contentMask
+            }
 
             // ===== KAPALI: saat =====
             Item {
