@@ -21,7 +21,7 @@ Item {
 
     readonly property bool hovered: cardMouse.containsMouse || closeMouse.containsMouse
 
-    implicitHeight: Math.max(58, content.implicitHeight + 20)
+    implicitHeight: Math.max(60, content.implicitHeight + 24)
     height: implicitHeight
     width: parent ? parent.width : 0
 
@@ -46,10 +46,10 @@ Item {
     RowLayout {
         id: content
         anchors.fill: parent
-        anchors.leftMargin: 10
-        anchors.rightMargin: 10
-        anchors.topMargin: 10
-        anchors.bottomMargin: 10
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        anchors.topMargin: 12
+        anchors.bottomMargin: 12
         spacing: 8
 
         Rectangle {
@@ -60,7 +60,7 @@ Item {
                 ? (card.theme ? card.theme.warn : "#E4E4E8")
                 : card.urgency === 1
                     ? (card.theme ? card.theme.text : "#D4D4DA")
-                    : (card.theme ? card.theme.textMuted : "#8E8E96")
+                    : "#9A9AA2"
         }
 
         ColumnLayout {
@@ -72,7 +72,7 @@ Item {
                 Layout.fillWidth: true
                 text: card.summary
                 color: card.theme ? card.theme.textBright : "#F0F0F4"
-                font.pixelSize: 11
+                font.pixelSize: 12
                 font.bold: true
                 font.family: card.theme ? card.theme.fontFamily : "Inter"
                 elide: Text.ElideRight
@@ -82,8 +82,8 @@ Item {
                 Layout.fillWidth: true
                 visible: card.body !== ""
                 text: card.body
-                color: card.theme ? card.theme.text : "#D4D4DA"
-                font.pixelSize: 10
+                color: "#9A9AA2"
+                font.pixelSize: 11
                 font.family: card.theme ? card.theme.fontFamily : "Inter"
                 wrapMode: Text.WordWrap
                 maximumLineCount: card.bodyMaxLines
@@ -111,13 +111,13 @@ Item {
                     width: 8; height: 1.5; radius: 0.75
                     anchors.centerIn: parent
                     rotation: 45
-                    color: card.theme ? card.theme.text : "#D4D4DA"
+                    color: "#9A9AA2"
                 }
                 Rectangle {
                     width: 8; height: 1.5; radius: 0.75
                     anchors.centerIn: parent
                     rotation: -45
-                    color: card.theme ? card.theme.text : "#D4D4DA"
+                    color: "#9A9AA2"
                 }
             }
 
