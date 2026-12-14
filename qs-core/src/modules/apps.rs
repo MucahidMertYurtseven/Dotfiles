@@ -416,15 +416,96 @@ fn clean_exec(exec: &str) -> String {
         }
     }
     // Uçlardaki boşluğu al; iç boşluklara (tırnaklı argümanlara) dokunma.
-    out.trim().to_string()
+    let mut trimmed = out.trim().to_string();
+    // Alan kodu kalkınca argümansız kalan `--` ayracını temizle
+    // (ör. Signal: "signal-desktop -- %u" -> "signal-desktop --").
+    loop {
+        let t = trimmed.trim_end();
+        if t == "--" {
+            trimmed = String::new();
+            break;
+        }
+        if let Some(stripped) = t.strip_suffix(" --") {
+            trimmed = stripped.trim_end().to_string();
+            continue;
+        }
+        break;
+    }
+    trimmed
 }
 
-/// Arch Linux'ta Electron 44 (ve üzeri) uygulamaları, Chromium sandbox'ı
-/// kurulamadığında `SIGTRAP` ile çöküyor. `opencode-desktop` ve
-/// `docker-desktop` bu bayraklarla başlatılmalı.
-fn needs_electron_workaround(exec: &str, file: &str) -> bool {
+/// Electron/Chromium tabanlı uygulamalar. Arch Linux'ta Electron 44
+/// sandbox'ı kurulamadığında SIGTRAP ile çöküyor; ayrıca Ozone platform
+/// ipucu verilmezse pencere bazı oturumlarda arka planda kalabiliyor.
+fn is_electron_app(exec: &str, file: &str) -> bool {
     let hay = format!("{exec} {file}").to_lowercase();
-    hay.contains("opencode") || hay.contains("docker") || hay.contains("electron")
+    const NEEDLES: &[&str] = &[
+        "signal-desktop",
+        "opencode",
+        "docker",
+        "electron",
+        "discord",
+        "obsidian",
+        "spotify",
+        "vscode",
+        "codium",
+        "code ",
+        "/code",
+        "chromium",
+        "chrome",
+        "brave",
+    ];
+    NEEDLES.iter().any(|n| hay.contains(n))
+}
+
+fn apply_electron_flags(cmd: &str) -> String {
+    let mut base = cmd.trim_end().to_string();
+    // Olası başıboş `--` ayracını temizle.
+    if let Some(s) = base.strip_suffix(" --") {
+        base = s.trim_end().to_string();
+    }
+    let lower = base.to_lowercase();
+    let has_flag = |flag: &str| -> bool {
+        lower
+            .split_whitespace()
+            .any(|tok| tok == flag || tok.starts_with(&format!("{flag}=")))
+    };
+    let mut extras: Vec<&str> = Vec::new();
+    if !has_flag("--no-sandbox") {
+        extras.push("--no-sandbox");
+    }
+    if !has_flag("--disable-gpu-sandbox") {
+        extras.push("--disable-gpu-sandbox");
+    }
+    if !has_flag("--ozone-platform-hint") {
+        extras.push("--ozone-platform-hint=auto");
+    }
+    // Bu sistemde Electron/Chromium GPU süreci pencereyi hiç map etmiyor
+    // (uygulama arka planda kalıyor); yazılım render ile görünür açılıyor.
+    if !has_flag("--disable-gpu") {
+        extras.push("--disable-gpu");
+    }
+    if extras.is_empty() {
+        base
+    } else if base.is_empty() {
+        extras.join(" ")
+    } else {
+        format!("{base} {}", extras.join(" "))
+    }
+}
+
+/// systemd --user servisinden miras kalan ve D-Bus/notify davranışını bozan
+/// değişkenleri alt süreçlerden kaldırır.
+fn strip_systemd_env_std(cmd: &mut std::process::Command) {
+    for key in ["INVOCATION_ID", "JOURNAL_STREAM", "NOTIFY_SOCKET"] {
+        cmd.env_remove(key);
+    }
+}
+
+fn strip_systemd_env_tokio(cmd: &mut tokio::process::Command) {
+    for key in ["INVOCATION_ID", "JOURNAL_STREAM", "NOTIFY_SOCKET"] {
+        cmd.env_remove(key);
+    }
 }
 
 fn command_exists(cmd: &str) -> bool {
@@ -458,12 +539,63 @@ fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
-/// Uygulamayı qs-core süreç grubundan bağımsız, tam oturum ortamıyla başlatır.
-/// `setsid` yeni bir oturum açar; böylece qs-core yeniden başladığında
-/// (`KillMode=process` ile) uygulamalar kapanmaz.
+fn lua_escape(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', " ")
+        .replace('\r', " ")
+}
+
+/// Birincil yol: Hyprland compositor üzerinden başlat (`hyprctl dispatch exec`).
+/// Hyprland bu oturumda Lua config kullandığı için burada `hl.dsp.exec_cmd`
+/// biçimi kabul edilir; eski/klasik config'lerde `dispatch exec -- <cmd>`
+/// denenir. Başarılıysa `Ok(())` döner.
+async fn spawn_via_hyprctl(cmd: &str) -> Result<(), String> {
+    // 1) Klasik Hyprland: hyprctl dispatch exec -- <komut>
+    let mut classic = tokio::process::Command::new("hyprctl");
+    classic.arg("dispatch").arg("exec").arg("--").arg(cmd);
+    strip_systemd_env_tokio(&mut classic);
+    if let Ok(out) = classic.output().await {
+        if out.status.success() {
+            let text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let lc = text.to_lowercase();
+            if !lc.contains("error") && !lc.contains("unknown request") {
+                return Ok(());
+            }
+        }
+    }
+
+    // 2) Hyprland 0.57 Lua config: hyprctl dispatch hl.dsp.exec_cmd("...")
+    let lua = format!("hl.dsp.exec_cmd(\"{}\")", lua_escape(cmd));
+    let mut lua_cmd = tokio::process::Command::new("hyprctl");
+    lua_cmd.arg("dispatch").arg(&lua);
+    strip_systemd_env_tokio(&mut lua_cmd);
+    if let Ok(out) = lua_cmd.output().await {
+        if out.status.success() {
+            let text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let lc = text.to_lowercase();
+            if !lc.contains("error") && !lc.contains("unknown request") {
+                return Ok(());
+            }
+        }
+    }
+    Err("hyprctl dispatch exec başarısız".into())
+}
+
+/// Fallback: qs-core süreç grubundan bağımsız ve systemd ortamı temizlenmiş
+/// şekilde `setsid` ile başlat.
 fn spawn_detached(cmd: &str, cwd: Option<&Path>) -> std::io::Result<std::process::Child> {
     let mut c = std::process::Command::new("setsid");
     c.arg("sh").arg("-c").arg(cmd);
+    strip_systemd_env_std(&mut c);
     if let Some(dir) = cwd {
         if dir.is_dir() {
             c.current_dir(dir);
@@ -493,13 +625,13 @@ async fn launch_app(a: &Arc<Apps>, args: &Value) {
         return;
     }
 
-    // Electron 44 SIGTRAP koruması.
-    if needs_electron_workaround(&cmd, file) {
-        cmd = format!("{cmd} --no-sandbox --disable-gpu-sandbox");
+    // Electron/Chromium genel bayrakları (SIGTRAP + görünür pencere).
+    if is_electron_app(&cmd, file) {
+        cmd = apply_electron_flags(&cmd);
     }
 
     // Terminal=true olan girişler aktif terminal emülatöründe açılır.
-    let final_cmd = if terminal {
+    let mut final_cmd = if terminal {
         match terminal_launcher() {
             Some(term) => format!("{term} -e sh -c {}", shell_quote(&cmd)),
             None => cmd,
@@ -508,9 +640,32 @@ async fn launch_app(a: &Arc<Apps>, args: &Value) {
         cmd
     };
 
+    // systemd --user ortam değişkenlerini komut düzeyinde de temizle; hyprctl
+    // üzerinden başlatılan çocuklar Hyprland'in ortamını miras aldığı için
+    // `env -u` şart (Docker Desktop INVOCATION_ID görünce pencere açmıyor).
+    final_cmd = format!(
+        "env -u INVOCATION_ID -u JOURNAL_STREAM -u NOTIFY_SOCKET {}",
+        final_cmd
+    );
+
+    // Path= tanımlıysa çalışma dizinini komutun başında uygula.
     let cwd = if path.is_empty() { None } else { Some(Path::new(&path)) };
-    if let Err(e) = spawn_detached(&final_cmd, cwd) {
-        eprintln!("apps_launch: {e}");
+    if let Some(dir) = cwd {
+        if dir.is_dir() {
+            final_cmd = format!("cd {} && {}", shell_quote(&path), final_cmd);
+        }
+    }
+
+    eprintln!("apps_launch: {final_cmd}");
+
+    match spawn_via_hyprctl(&final_cmd).await {
+        Ok(()) => {}
+        Err(e) => {
+            eprintln!("apps_launch: {e}; setsid fallback");
+            if let Err(err) = spawn_detached(&final_cmd, cwd) {
+                eprintln!("apps_launch: {err}");
+            }
+        }
     }
 }
 
