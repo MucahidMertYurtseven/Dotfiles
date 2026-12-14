@@ -12,6 +12,7 @@ import qs.components
 
 Item {
     id: root
+    anchors.fill: parent
     property Item theme: null
     property bool expanded: false
 
