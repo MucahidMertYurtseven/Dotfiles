@@ -16,6 +16,7 @@ hl.config({
         force_default_wallpaper = 0,    -- Set to 0 or 1 to disable the anime mascot wallpapers
         disable_hyprland_logo   =  true, -- If true disables the random hyprland logo / anime girl background. :(
         animate_manual_resizes = false, -- true: resize sırasında her frame GPU yükü, kapatıldı
+        vrr = 0,                        -- HDMI tak-çıkar sırasında VRR kaynaklı titremeleri önle
     },
     -- Hyprland 0.57.2'de VFR anahtarı debug.vfr (varsayılan zaten true).
     debug = {

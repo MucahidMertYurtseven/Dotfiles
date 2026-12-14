@@ -17,6 +17,16 @@ hl.monitor({
     scale    = "1.25",
 })
 
+-- Harici monitör fallback: bilinen isimler (HDMI-A-1 vb.) dışındaki herhangi
+-- bir monitör takıldığında "preferred, auto, 1" ile yerleştirilir. HDMI-A-1
+-- için yukarıdaki özel kural; diğer bağlantılar (DP-1, USB-C dock vb.) bu
+-- kurala düşer ve monitör adı bilinmeden de düzgün ayağa kalkar.
+hl.monitor({
+    output   = "",
+    mode     = "preferred",
+    position = "auto",
+    scale    = "1.0",
+})
 
 hl.monitor({
      output = "WAYLAND-1",

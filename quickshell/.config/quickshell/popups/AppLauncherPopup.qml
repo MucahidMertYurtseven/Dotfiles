@@ -86,12 +86,10 @@ Item {
     function _launchSelected() {
         if (_selectedIndex >= 0 && _selectedIndex < root._filteredApps.length) {
             var app = root._filteredApps[_selectedIndex]
-            if (app.exec) {
-                var cmd = app.exec
-                cmd = cmd.replace(/%[a-zA-Z]/g, "")
-                cmd = cmd.replace(/%%/g, "%")
-                cmd = cmd.trim()
-                core.send("apps_launch", { exec: cmd })
+            if (app.file || app.exec) {
+                // Exec temizliği ve Path/Terminal/Electron bayrakları qs-core
+                // tarafında (apps.rs) yapılır; buraya yalnızca kimlik gönderilir.
+                core.send("apps_launch", { file: app.file || "", exec: app.exec || "" })
                 AppState.activePopup = ""
             }
         }

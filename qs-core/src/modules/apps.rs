@@ -16,6 +16,10 @@ pub struct AppEntry {
     pub icon: String,
     pub comment: String,
     pub file: String,
+    #[serde(default)]
+    pub path: String,
+    #[serde(default)]
+    pub terminal: bool,
 }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
@@ -216,6 +220,7 @@ fn parse_desktop(path: &Path, file: &str, icons: &HashMap<String, String>) -> Op
     let mut exec = None;
     let mut icon = None;
     let mut comment = None;
+    let mut workdir = None;
     let mut no_display = false;
     let mut hidden = false;
     let mut terminal = false;
@@ -238,6 +243,7 @@ fn parse_desktop(path: &Path, file: &str, icons: &HashMap<String, String>) -> Op
             "Exec" => exec = Some(value.to_string()),
             "Icon" => icon = Some(value.to_string()),
             "Comment" => comment = Some(value.to_string()),
+            "Path" => workdir = Some(value.to_string()),
             "NoDisplay" => no_display = value.eq_ignore_ascii_case("true"),
             "Hidden" => hidden = value.eq_ignore_ascii_case("true"),
             "Terminal" => terminal = value.eq_ignore_ascii_case("true"),
@@ -245,7 +251,7 @@ fn parse_desktop(path: &Path, file: &str, icons: &HashMap<String, String>) -> Op
         }
     }
 
-    if no_display || hidden || terminal {
+    if no_display || hidden {
         return None;
     }
     let name = name?;
@@ -261,10 +267,12 @@ fn parse_desktop(path: &Path, file: &str, icons: &HashMap<String, String>) -> Op
     let icon_path = resolve_icon(icon.as_deref().unwrap_or(""), icons);
     Some(AppEntry {
         name,
-        exec,
+        exec: clean_exec(&exec),
         icon: icon_path,
         comment: comment.unwrap_or_default(),
         file: file.to_string(),
+        path: workdir.unwrap_or_default(),
+        terminal,
     })
 }
 
@@ -382,6 +390,130 @@ fn write_favorites(path: &Path, favorites: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Freedesktop `Exec=` alan kodlarını temizler.
+///
+/// `%f/%F/%u/%U/%d/%D/%n/%N/%v/%m` bağımsız değişken olmadan boş string'e
+/// genişler; `%i/%c/%k` (ikon/ad/desktop dosyası) burada bir dosya bağlamı
+/// olmadığı için düşürülür; `%%` literal `%` olur.
+fn clean_exec(exec: &str) -> String {
+    let mut out = String::with_capacity(exec.len());
+    let mut chars = exec.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '%' {
+            match chars.peek() {
+                Some('%') => {
+                    out.push('%');
+                    chars.next();
+                }
+                Some('f' | 'F' | 'u' | 'U' | 'd' | 'D' | 'n' | 'N' | 'v' | 'm'
+                    | 'i' | 'c' | 'k') => {
+                    chars.next();
+                }
+                _ => out.push('%'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    // Uçlardaki boşluğu al; iç boşluklara (tırnaklı argümanlara) dokunma.
+    out.trim().to_string()
+}
+
+/// Arch Linux'ta Electron 44 (ve üzeri) uygulamaları, Chromium sandbox'ı
+/// kurulamadığında `SIGTRAP` ile çöküyor. `opencode-desktop` ve
+/// `docker-desktop` bu bayraklarla başlatılmalı.
+fn needs_electron_workaround(exec: &str, file: &str) -> bool {
+    let hay = format!("{exec} {file}").to_lowercase();
+    hay.contains("opencode") || hay.contains("docker") || hay.contains("electron")
+}
+
+fn command_exists(cmd: &str) -> bool {
+    let Ok(path) = std::env::var("PATH") else {
+        return false;
+    };
+    for dir in path.split(':') {
+        let candidate = Path::new(dir).join(cmd);
+        if candidate.is_file() {
+            return true;
+        }
+    }
+    false
+}
+
+fn terminal_launcher() -> Option<String> {
+    if let Ok(term) = std::env::var("TERMINAL") {
+        if !term.is_empty() && command_exists(&term) {
+            return Some(term);
+        }
+    }
+    for t in ["kitty", "foot", "alacritty", "wezterm", "konsole", "xfce4-terminal"] {
+        if command_exists(t) {
+            return Some(t.to_string());
+        }
+    }
+    None
+}
+
+fn shell_quote(s: &str) -> String {
+    format!("'{}'", s.replace('\'', "'\\''"))
+}
+
+/// Uygulamayı qs-core süreç grubundan bağımsız, tam oturum ortamıyla başlatır.
+/// `setsid` yeni bir oturum açar; böylece qs-core yeniden başladığında
+/// (`KillMode=process` ile) uygulamalar kapanmaz.
+fn spawn_detached(cmd: &str, cwd: Option<&Path>) -> std::io::Result<std::process::Child> {
+    let mut c = std::process::Command::new("setsid");
+    c.arg("sh").arg("-c").arg(cmd);
+    if let Some(dir) = cwd {
+        if dir.is_dir() {
+            c.current_dir(dir);
+        }
+    }
+    c.spawn()
+}
+
+async fn launch_app(a: &Arc<Apps>, args: &Value) {
+    let file = args.get("file").and_then(|v| v.as_str()).unwrap_or("");
+    let raw_exec = args.get("exec").and_then(|v| v.as_str()).unwrap_or("");
+
+    // Dosya adı verildiyse dizindeki tam kaydı kullan (Path/Terminal dahil);
+    // aksi halde gelen exec'i temizleyip varsayılanlarla başlat.
+    let (mut cmd, path, terminal) = if !file.is_empty() {
+        let idx = a.index.read().await;
+        if let Some(entry) = idx.apps.iter().find(|e| e.file == file) {
+            (entry.exec.clone(), entry.path.clone(), entry.terminal)
+        } else {
+            (clean_exec(raw_exec), String::new(), false)
+        }
+    } else {
+        (clean_exec(raw_exec), String::new(), false)
+    };
+
+    if cmd.trim().is_empty() {
+        return;
+    }
+
+    // Electron 44 SIGTRAP koruması.
+    if needs_electron_workaround(&cmd, file) {
+        cmd = format!("{cmd} --no-sandbox --disable-gpu-sandbox");
+    }
+
+    // Terminal=true olan girişler aktif terminal emülatöründe açılır.
+    let final_cmd = if terminal {
+        match terminal_launcher() {
+            Some(term) => format!("{term} -e sh -c {}", shell_quote(&cmd)),
+            None => cmd,
+        }
+    } else {
+        cmd
+    };
+
+    let cwd = if path.is_empty() { None } else { Some(Path::new(&path)) };
+    if let Err(e) = spawn_detached(&final_cmd, cwd) {
+        eprintln!("apps_launch: {e}");
+    }
+}
+
 pub async fn handle(a: &Arc<Apps>, cmd: &str, args: &Value) {
     match cmd {
         "apps_refresh" => a.reload().await,
@@ -390,16 +522,7 @@ pub async fn handle(a: &Arc<Apps>, cmd: &str, args: &Value) {
                 let _ = a.toggle_favorite(file).await;
             }
         }
-        "apps_launch" => {
-            if let Some(exec) = args.get("exec").and_then(|v| v.as_str()) {
-                if !exec.trim().is_empty() {
-                    let _ = tokio::process::Command::new("sh")
-                        .arg("-c")
-                        .arg(exec)
-                        .spawn();
-                }
-            }
-        }
+        "apps_launch" => launch_app(a, args).await,
         _ => {}
     }
 }

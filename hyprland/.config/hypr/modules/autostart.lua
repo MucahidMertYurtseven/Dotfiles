@@ -13,9 +13,11 @@ hl.on("hyprland.start", function ()
     -- Polkit ajani: noctalia kaldirildiginda GUI yetki pencereleri (paket kurma vb.) icin sart
     hl.exec_cmd("bash -c 'pgrep -f polkit-gnome-authentication-agent-1 >/dev/null || /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &'")
 
-    -- qs-core'u quickshell'den once baslat; soket hazir olunca quickshell'i ac
+    -- qs-core ve quickshell'i systemd user servisleri üzerinden başlat.
+    -- Her ikisi de Restart=on-failure ile tanımlıdır; çökme/hotplug sonrası
+    -- systemd otomatik ayağa kaldırır. (Eski çift başlatma bash komutu kaldırıldı.)
     hl.exec_cmd("systemctl --user start qs-core")
-    hl.exec_cmd("bash -c 'for i in $(seq 1 40); do [ -S \"$XDG_RUNTIME_DIR/qs-core.sock\" ] && break; sleep 0.1; done; cp ~/.config/quickshell/bar/Theme.qml.next ~/.config/quickshell/bar/Theme.qml 2>/dev/null; QT_QPA_PLATFORMTHEME= quickshell'")
+    hl.exec_cmd("systemctl --user start quickshell")
 
     -- USB bellekleri otomatik bagla (udiskie kuruluysa)
     hl.exec_cmd("bash -c 'command -v udiskie >/dev/null && (pgrep -x udiskie >/dev/null || udiskie --automount --notify >/dev/null 2>&1 &)'")

@@ -149,6 +149,31 @@ ShellRoot {
         root.openPopup("controlcenter", target)
     }
 
+    // Bir ekran adının hâlâ bağlı olup olmadığını döndürür.
+    function _screenExists(name) {
+        if (!name) return false
+        for (var i = 0; i < Quickshell.screens.length; i++) {
+            var s = Quickshell.screens[i]
+            if (s && s.name === name) return true
+        }
+        return false
+    }
+
+    // HDMI tak-çıkar sırasında açık popup/OSD'nin monitörü kalktıysa
+    // durumu güvenle sıfırla; aksi halde öksüz bir popup state'i kalır ve
+    // ekran geri gelince yanlış yerde açılır.
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            if (AppState.activePopup !== "" && !root._screenExists(AppState.popupScreen)) {
+                root.closeActivePopup()
+            }
+            if (AppState.osdType !== "" && !root._screenExists(AppState.osdScreen)) {
+                AppState.osdType = ""
+            }
+        }
+    }
+
     // IPC: Hyprland bind'ları /tmp dosyası yerine buradan tetikler
     IpcHandler {
         target: "shell"
