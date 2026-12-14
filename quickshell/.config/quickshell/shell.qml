@@ -463,11 +463,12 @@ ShellRoot {
                 item: island
             }
 
-            HyprlandFocusGrab {
-                windows: [islandWindow]
-                active: island.expanded
-                onCleared: root.closeActivePopup()
-            }
+            // Dış tıklamayla kapatma qs-core input modülü (evdev) tarafından
+            // yapılır; HyprlandFocusGrab burada kullanılmaz. Hyprland 0.57.2
+            // regresyonunda focus grab, WlrKeyboardFocus.Exclusive ile
+            // çakışıp açılan takvim/başlatıcı/duvar kağıdı popuplarını anında
+            // "cleared" sanarak kapatıyordu (blink). Tek dış-tıklama kaynağı
+            // evdev + rect_update olmalı.
 
             DynamicIsland {
                 id: island
