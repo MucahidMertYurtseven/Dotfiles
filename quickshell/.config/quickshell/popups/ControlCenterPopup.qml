@@ -2183,7 +2183,7 @@ Item {
                         spacing: 8
                         Text {
                             Layout.fillWidth: true
-                            text: "Uyku Zamanlayıcı"
+                            text: "Kilit / Uyku Zamanlayıcı"
                             color: root.textColor
                             font.pixelSize: 11
                             font.family: root.fontFamily

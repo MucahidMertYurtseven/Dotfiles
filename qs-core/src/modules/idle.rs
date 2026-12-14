@@ -12,14 +12,22 @@ use wayland_protocols::ext::idle_notify::v1::client::{
     ext_idle_notifier_v1::{self, ExtIdleNotifierV1},
 };
 
-const LOCK_AFTER_MS: u64 = 300_000;
 const IDLE_NOTIFY_MS: u32 = 1_000;
 
-fn lock_after_ms() -> u64 {
+fn lock_after_override() -> Option<u64> {
     std::env::var("QS_IDLE_LOCK_MS")
         .ok()
         .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(LOCK_AFTER_MS)
+}
+
+fn lock_after_ms(sleep_minutes: u32, override_ms: Option<u64>) -> u64 {
+    override_ms.unwrap_or_else(|| {
+        if sleep_minutes == 0 {
+            0
+        } else {
+            (sleep_minutes as u64) * 60_000
+        }
+    })
 }
 
 fn lock_cmd() -> String {
@@ -164,7 +172,7 @@ fn spawn_idle_listener(
 pub async fn run(input: Arc<Input>, power: Arc<Power>) {
     let mut locked = false;
     let mut suspended = false;
-    let lock_after = lock_after_ms();
+    let lock_override = lock_after_override();
     let lock_cmd = lock_cmd();
 
     let idle_since = Arc::new(AtomicU64::new(0));
@@ -191,14 +199,26 @@ pub async fn run(input: Arc<Input>, power: Arc<Power>) {
             now_ms().saturating_sub(input.last_activity())
         };
         let sleep_minutes = power.sleep_minutes().await;
+        // Kilit süresi UI'daki zamanlayıcıyı takip eder; 0 = kapalı.
+        // QS_IDLE_LOCK_MS verilmişse manuel override olarak kullanılır.
+        let lock_after = lock_after_ms(sleep_minutes, lock_override);
         if idle < 2_000 {
             locked = false;
             suspended = false;
         }
-        if !locked && idle >= lock_after {
-            let _ = tokio::process::Command::new(&lock_cmd).status().await;
-            locked = true;
-            eprintln!("idle: lock");
+        if lock_after > 0 && !locked && idle >= lock_after {
+            // Kilit komutu uzun süre çalışır (lockscreen açık kalır);
+            // idle döngüsünü bloklamadan ayrı bir task'ta bekle.
+            match tokio::process::Command::new(&lock_cmd).spawn() {
+                Ok(mut child) => {
+                    tokio::spawn(async move {
+                        let _ = child.wait().await;
+                    });
+                    locked = true;
+                    eprintln!("idle: lock ({} ms)", lock_after);
+                }
+                Err(e) => eprintln!("idle: lock failed: {e}"),
+            }
         }
         if sleep_minutes > 0 && !suspended && idle >= (sleep_minutes as u64) * 60_000 {
             let _ = tokio::process::Command::new("systemctl")
@@ -217,4 +237,25 @@ fn now_ms() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lock_after_ms;
+
+    #[test]
+    fn zero_disables_lock() {
+        assert_eq!(lock_after_ms(0, None), 0);
+    }
+
+    #[test]
+    fn follows_ui_minutes() {
+        assert_eq!(lock_after_ms(60, None), 3_600_000);
+        assert_eq!(lock_after_ms(5, None), 300_000);
+    }
+
+    #[test]
+    fn env_override_wins() {
+        assert_eq!(lock_after_ms(60, Some(5_000)), 5_000);
+    }
 }
