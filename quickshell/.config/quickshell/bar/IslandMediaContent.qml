@@ -180,6 +180,81 @@ Item {
     }
 
     // ---- ortak parçalar ----------------------------------------
+    // Sığmayan uzun metinleri kırpmak yerine yumuşakça kaydırır.
+    component MarqueeText: Item {
+        id: marquee
+        property string text: ""
+        property color color: "#FFFFFF"
+        property string fontFamily: "Inter"
+        property int pixelSize: 15
+        property bool bold: false
+        property real scrollX: 0
+
+        clip: true
+
+        readonly property real textWidth: measureText.implicitWidth
+        readonly property bool overflowing: textWidth > width + 0.5
+        readonly property real overflow: Math.max(0, textWidth - width)
+        readonly property int scrollDuration: Math.max(1200,
+            Math.round(overflow / 45 * 1000))
+
+        Text {
+            id: measureText
+            visible: false
+            text: marquee.text
+            font.family: marquee.fontFamily
+            font.pixelSize: marquee.pixelSize
+            font.weight: marquee.bold ? Font.Bold : Font.Medium
+        }
+
+        Text {
+            id: visibleText
+            y: 0
+            text: marquee.text
+            color: marquee.color
+            font.family: marquee.fontFamily
+            font.pixelSize: marquee.pixelSize
+            font.weight: marquee.bold ? Font.Bold : Font.Medium
+            wrapMode: Text.NoWrap
+            elide: Text.ElideNone
+            x: marquee.overflowing
+                ? marquee.scrollX
+                : Math.max(0, (marquee.width - implicitWidth) / 2)
+        }
+
+        SequentialAnimation {
+            id: marqueeAnim
+            running: marquee.overflowing && marquee.visible && marquee.text !== ""
+            loops: Animation.Infinite
+            PauseAnimation { duration: 1200 }
+            NumberAnimation {
+                target: marquee
+                property: "scrollX"
+                from: 0
+                to: -marquee.overflow
+                duration: marquee.scrollDuration
+                easing.type: Easing.InOutSine
+            }
+            PauseAnimation { duration: 1100 }
+            NumberAnimation {
+                target: marquee
+                property: "scrollX"
+                from: -marquee.overflow
+                to: 0
+                duration: marquee.scrollDuration
+                easing.type: Easing.InOutSine
+            }
+        }
+
+        onOverflowingChanged: {
+            if (!overflowing) {
+                marqueeAnim.stop()
+                scrollX = 0
+            }
+        }
+        onTextChanged: scrollX = 0
+    }
+
     component Ctl: Item {
         id: ctl
         property string iconFile: ""
@@ -395,26 +470,23 @@ Item {
                 y: 0
                 source: root.cover
             }
-            Text {
+            MarqueeText {
                 x: 0; y: 182; width: parent.width; height: 20
                 text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
                 color: "#FFFFFF"
-                font.family: root.theme ? root.theme.fontFamily : "Inter"
-                font.pixelSize: 15
-                font.weight: Font.Bold
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
+                fontFamily: root.theme ? root.theme.fontFamily : "Inter"
+                pixelSize: 15
+                bold: true
             }
-            Text {
+            MarqueeText {
                 x: 0; y: 205; width: parent.width; height: 16
                 text: root.hasPlayer
                     ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
                     : "Bir oynatıcı başlat"
                 color: root.text2
-                font.family: root.theme ? root.theme.fontFamily : "Inter"
-                font.pixelSize: 12
-                horizontalAlignment: Text.AlignHCenter
-                elide: Text.ElideRight
+                fontFamily: root.theme ? root.theme.fontFamily : "Inter"
+                pixelSize: 12
+                bold: false
             }
         }
 
