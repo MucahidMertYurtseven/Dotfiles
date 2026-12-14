@@ -127,8 +127,18 @@ Item {
             if (topic !== "lyrics") return
             root.found = !!data.found
             root.synced = !!data.synced
-            root.lines = data.lines || []
-            root.instrumentalSegments = data.instrumentalSegments || []
+            // Enstrümantal (♪) satırlarını tamamen dışarıda bırak; söz
+            // listesi yalnızca söylenen satırlardan oluşsun.
+            var rawLines = data.lines || []
+            var vocalLines = []
+            for (var li = 0; li < rawLines.length; li++) {
+                var ln = rawLines[li]
+                if (!ln || ln.isInstrumental === true) continue
+                if (String(ln.text || "").trim() === "" && (!ln.words || ln.words.length === 0)) continue
+                vocalLines.push(ln)
+            }
+            root.lines = vocalLines
+            root.instrumentalSegments = []
             if (data.artPath) root.artPath = String(data.artPath)
         }
     }

@@ -194,7 +194,12 @@ fn build_payload(
         fetch_lyrics(&agent, title, artist, album, duration, duration_ms, video_id, ytm_active);
     let art_path = cache_art(art_dir, art_url);
     let segments = find_instrumentals(&lines, duration_ms);
-    let lines = insert_instrumentals(lines, segments);
+    // Enstrümantal (♪) satırları UI'a hiç gönderme: söz listesinin
+    // yüksekliği/kaydırması yalnızca söylenen sözlerden oluşsun.
+    let lines: Vec<LyricLine> = insert_instrumentals(lines, segments)
+        .into_iter()
+        .filter(|line| !line.is_instrumental)
+        .collect();
     LyricsData {
         kind: "lyrics".into(),
         track_key: key.into(),
@@ -1565,7 +1570,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v8|{}|{}|{}|{}|{}|{}",
+        "v9|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),

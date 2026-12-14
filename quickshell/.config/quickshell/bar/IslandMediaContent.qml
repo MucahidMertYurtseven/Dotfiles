@@ -442,9 +442,19 @@ Item {
                 highlightFollowsCurrentItem: true
                 highlightMoveDuration: 320
                 highlightMoveVelocity: -1
-                highlightRangeMode: ListView.ApplyRange
-                preferredHighlightBegin: Math.round(lyricsContainer.height * 0.38)
-                preferredHighlightEnd: Math.round(lyricsContainer.height * 0.38) + 40
+                // Aktif söz her zaman dikey merkezde kalır; ilk satır da
+                // ortada başlar, son satır ortada bitirir.
+                highlightRangeMode: ListView.StrictlyEnforceRange
+                preferredHighlightBegin: Math.round((lyricsContainer.height - 40) / 2)
+                preferredHighlightEnd: Math.round((lyricsContainer.height - 40) / 2) + 40
+                header: Item {
+                    width: lyricsList.width
+                    height: Math.max(0, Math.round((lyricsContainer.height - 40) / 2))
+                }
+                footer: Item {
+                    width: lyricsList.width
+                    height: Math.max(0, Math.round((lyricsContainer.height - 40) / 2))
+                }
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
 
@@ -489,8 +499,7 @@ Item {
                             width: lyricsList.width - 34
                             readonly property real mainHeight: Math.max(30,
                                 wordsFlow.implicitHeight + 12,
-                                plainText.visible ? plainText.implicitHeight : 0,
-                                instrumentRow.visible ? instrumentRow.height : 0)
+                                plainText.visible ? plainText.implicitHeight : 0)
                             implicitHeight: mainHeight + (translationText.visible
                                 ? translationText.implicitHeight + 2 : 0)
                             height: implicitHeight
@@ -557,8 +566,7 @@ Item {
 
                             Text {
                                 id: plainText
-                                visible: !lineItem.line.isInstrumental
-                                    && (lineItem.line.words || []).length === 0
+                                visible: (lineItem.line.words || []).length === 0
                                 x: 0
                                 width: rowContent.width
                                 topPadding: 6
@@ -573,46 +581,9 @@ Item {
                                 wrapMode: Text.Wrap
                             }
 
-                            Item {
-                                id: instrumentRow
-                                visible: lineItem.line.isInstrumental === true
-                                width: rowContent.width
-                                height: instrumentBase.implicitHeight + 28
-
-                                Text {
-                                    id: instrumentBase
-                                    x: 4
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: "♪"
-                                    color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
-                                    font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                    font.pixelSize: 26
-                                    font.weight: Font.Bold
-                                }
-                                Item {
-                                    x: 4
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    width: instrumentBase.implicitWidth * (lineItem.isCurrentLine
-                                        ? Math.max(0, Math.min(1,
-                                            (root.smoothPosMs - lineItem.line.startMs)
-                                            / Math.max(1, lineItem.line.endMs - lineItem.line.startMs)))
-                                        : 0)
-                                    height: instrumentBase.implicitHeight
-                                    clip: true
-                                    Text {
-                                        text: "♪"
-                                        color: root.activeFillColor
-                                        font.family: root.theme ? root.theme.fontFamily : "Inter"
-                                        font.pixelSize: 26
-                                        font.weight: Font.Bold
-                                    }
-                                }
-                            }
-
                             Text {
                                 id: translationText
-                                visible: !lineItem.line.isInstrumental
-                                    && String(lineItem.line.translation || "").trim().length > 0
+                                visible: String(lineItem.line.translation || "").trim().length > 0
                                 x: 0
                                 y: rowContent.mainHeight + 2
                                 width: rowContent.width
