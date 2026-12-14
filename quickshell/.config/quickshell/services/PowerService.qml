@@ -130,7 +130,7 @@ Item {
                     // Eski/gecikmeli mod paketlerini yok say.
                 } else if (root._confirmedMode !== ""
                            && data.mode !== root._confirmedMode
-                           && Date.now() - root._confirmedAt < 1200) {
+                           && Date.now() - root._confirmedAt < 2500) {
                     // Onaydan hemen sonra gelen eski paket: yok say.
                 } else {
                     root.mode = data.mode
@@ -158,7 +158,7 @@ Item {
 
     Timer {
         id: pendingTimer
-        interval: 2500
+        interval: 1200
         repeat: false
         onTriggered: {
             if (root.pendingMode !== "") {

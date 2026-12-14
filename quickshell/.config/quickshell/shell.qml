@@ -448,21 +448,25 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: {
                 if (!island.expanded) return WlrKeyboardFocus.None
-                // Yazı gereken yüzler klavyeyi alır; pasif yüzler almaz
+                // Yazı gereken yüzler klavyeyi alır; diğer açık yüzler
+                // Esc gibi tuşları alabilmek için OnDemand kullanır.
                 if (island.activeName === "launcher" || island.activeName === "calendar"
                         || island.activeName === "wallpaper" || island.activeName === "clipboard")
                     return WlrKeyboardFocus.Exclusive
-                return WlrKeyboardFocus.None
+                return WlrKeyboardFocus.OnDemand
             }
 
-            // Giriş yalnızca ada dikdörtgeninde; dışı tıklamayı geçirir
+            // Giriş yalnızca görünür ada dikdörtgeninde; 1400x640
+            // şeffaf yüzey kapalıyken alttaki pencerelerin tıklamalarını
+            // yutmasın.
             mask: Region {
-                x: Math.round(island.x)
-                y: Math.round(island.y)
-                width: Math.round(island.width)
-                height: Math.round(island.height)
-                radius: Math.round(island.cornerRadius)
-                shape: RegionShape.Rect
+                item: island
+            }
+
+            HyprlandFocusGrab {
+                windows: [islandWindow]
+                active: island.expanded
+                onCleared: root.closeActivePopup()
             }
 
             DynamicIsland {
@@ -620,13 +624,17 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Overlay
             // Sadece yazı gereken popup'lar klavye alır. Pasif popup'lar
             // arkadaki pencereye yazmayı engellemez (HCI).
-            WlrLayershell.keyboardFocus: {
+                WlrLayershell.keyboardFocus: {
                 if (!visible) return WlrKeyboardFocus.None
-                if (_type === "controlcenter")
-                    return AppState.controlCenterKeyboard
-                        ? WlrKeyboardFocus.Exclusive
-                        : WlrKeyboardFocus.OnDemand
-                return WlrKeyboardFocus.None
+                if (_type === "controlcenter" && AppState.controlCenterKeyboard)
+                    return WlrKeyboardFocus.Exclusive
+                return WlrKeyboardFocus.OnDemand
+            }
+
+            Shortcut {
+                sequence: "Escape"
+                enabled: popupWindow.visible
+                onActivated: root.closeActivePopup()
             }
 
 
@@ -640,6 +648,11 @@ ShellRoot {
                 opacity: AppState.activePopup !== "" ? 1 : 0
                 scale: AppState.activePopup !== "" ? 1 : 0.88
                 transformOrigin: Item.Top
+                focus: true
+                Keys.onEscapePressed: (event) => {
+                    root.closeActivePopup()
+                    event.accepted = true
+                }
 
                 // ActivePopup değişince animasyonu tetikle
                 Connections {

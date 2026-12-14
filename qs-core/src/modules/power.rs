@@ -4,8 +4,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::RwLock;
 use zbus::Connection;
 
@@ -36,6 +37,9 @@ pub struct Power {
     pub on_battery: Arc<AtomicBool>,
     pub auto_battery: Arc<AtomicBool>,
     ac_profile: Arc<RwLock<String>>,
+    // Yerel profil yazımından sonra PPD'nin gecikmeli/eski
+    // PropertiesChanged yayınlarını yok saymak için.
+    profile_set_at: Arc<AtomicU64>,
 }
 
 impl Power {
@@ -69,6 +73,7 @@ impl Power {
             on_battery: Arc::new(AtomicBool::new(false)),
             auto_battery: Arc::new(AtomicBool::new(auto_battery)),
             ac_profile: Arc::new(RwLock::new("Balanced".into())),
+            profile_set_at: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -241,6 +246,11 @@ impl Power {
             return;
         };
         while let Some(_msg) = stream.next().await {
+            // Az önce biz yazdıysak PPD'nin eski "balanced" paketini
+            // UI'a geri gönderme; gerçek değişim sonraki olayda gelir.
+            if now_ms().saturating_sub(self.profile_set_at.load(Ordering::SeqCst)) < 2500 {
+                continue;
+            }
             if let Ok(active) = proxy.get_property::<String>("ActiveProfile").await {
                 *self.mode.write().await = pretty_profile(&active);
                 self.publish().await;
@@ -321,19 +331,42 @@ impl Power {
 
     pub async fn set_profile(&self, m: &str) -> Result<(), String> {
         let arg = m.to_lowercase().replace(' ', "-");
-        let conn = Connection::system().await.map_err(|e| e.to_string())?;
-        let proxy = zbus::Proxy::new(
-            &conn,
-            "net.hadess.PowerProfiles",
-            "/net/hadess/PowerProfiles",
-            "net.hadess.PowerProfiles",
-        )
-        .await
-        .map_err(|e| e.to_string())?;
-        proxy
-            .set_property("ActiveProfile", arg.as_str())
+        // Yerel yazımdan sonra gelen eski PPD olaylarını bastır.
+        self.profile_set_at.store(now_ms(), Ordering::SeqCst);
+
+        let mut dbus_error = String::new();
+        match Connection::system().await {
+            Ok(conn) => match zbus::Proxy::new(
+                &conn,
+                "net.hadess.PowerProfiles",
+                "/net/hadess/PowerProfiles",
+                "net.hadess.PowerProfiles",
+            )
             .await
-            .map_err(|e| e.to_string())?;
+            {
+                Ok(proxy) => {
+                    if let Err(e) = proxy.set_property("ActiveProfile", arg.as_str()).await {
+                        dbus_error = e.to_string();
+                    }
+                }
+                Err(e) => dbus_error = e.to_string(),
+            },
+            Err(e) => dbus_error = e.to_string(),
+        }
+
+        if !dbus_error.is_empty() {
+            // D-Bus yazımı başarısızsa PPD CLI fallback'i.
+            let ok = tokio::process::Command::new("powerprofilesctl")
+                .args(["set", &arg])
+                .status()
+                .await
+                .map(|s| s.success())
+                .unwrap_or(false);
+            if !ok {
+                return Err(format!("profil yazılamadı: {dbus_error}"));
+            }
+        }
+
         *self.mode.write().await = pretty_profile(&arg);
         self.publish().await;
         Ok(())
@@ -407,6 +440,13 @@ fn pretty_profile(p: &str) -> String {
         "power-saver" => "Power Saver".into(),
         _ => "Balanced".into(),
     }
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 pub async fn handle(p: &Arc<Power>, cmd: &str, args: &Value) {

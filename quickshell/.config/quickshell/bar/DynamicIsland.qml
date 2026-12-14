@@ -73,6 +73,13 @@ Item {
 
     width: targetWidth
     height: targetHeight
+    focus: expanded
+    Keys.onEscapePressed: (event) => {
+        if (root.expanded) {
+            root.closeRequested()
+            event.accepted = true
+        }
+    }
 
     // Tek morph animasyonu: tüm yüzler aynı ince Apple yayını kullanır.
     Behavior on width {
