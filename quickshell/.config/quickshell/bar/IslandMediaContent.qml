@@ -424,14 +424,8 @@ Item {
         }
     }
 
-    // Saf koyu cam zemin
-    Rectangle {
-        anchors.fill: parent
-        radius: 24
-        color: "#0A0A0C"
-        border.color: "#1FFFFFFF"
-        border.width: 1
-    }
+    // Arka plan, kenarlık ve yuvarlak köşeler DynamicIsland'daki ortak bg
+    // katmanından gelir (Takvim ile birebir aynı çerçeve).
 
     // Üst tutamak
     Item {

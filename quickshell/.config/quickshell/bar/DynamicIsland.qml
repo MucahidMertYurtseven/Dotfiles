@@ -68,7 +68,7 @@ Item {
         if (activeName === "clipboard") return Math.min(maxHeight, 360)
         return 32
     }
-    property real cornerRadius: activeName === "calendar" ? 18 : (expanded ? 24 : 16)
+    property real cornerRadius: (activeName === "calendar" || activeName === "island-media") ? 18 : (expanded ? 24 : 16)
     property real anchorShift: activeName === "calendar" && calendarAddOpen ? 150 : 0
 
     width: targetWidth
