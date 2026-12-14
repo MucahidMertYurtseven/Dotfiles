@@ -38,6 +38,7 @@ CORE=(
   xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
   udisks2 udiskie gvfs gvfs-mtp exfatprogs
   qt6-wayland qt5-wayland xdg-user-dirs polkit polkit-gnome gnome-keyring libsecret
+  xorg-xrdb
   inter-font ttf-material-symbols-variable noto-fonts noto-fonts-emoji
   papirus-icon-theme qt6-5compat
 )

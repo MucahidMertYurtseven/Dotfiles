@@ -159,9 +159,20 @@ ShellRoot {
         return false
     }
 
-    // HDMI tak-çıkar sırasında açık popup/OSD'nin monitörü kalktıysa
-    // durumu güvenle sıfırla; aksi halde öksüz bir popup state'i kalır ve
-    // ekran geri gelince yanlış yerde açılır.
+    // HDMI tak-çıkar sırasında (1.0 <-> 1.25 ölçek geçişi) bar/ada yüzeylerini
+    // kısa süre unmap/remap ederek yeni devicePixelRatio ile temiz rasterize
+    // edilmelerini sağla; eski ölçekteki buffer'ların bulanık kalmasını önle.
+    property bool _screensReady: true
+    Timer {
+        id: screenRefreshTimer
+        interval: 120
+        repeat: false
+        onTriggered: root._screensReady = true
+    }
+
+    // Ekran değişiminde açık popup/OSD'nin monitörü kalktıysa durumu güvenle
+    // sıfırla; aksi halde öksüz bir popup state'i kalır ve ekran geri gelince
+    // yanlış yerde açılır.
     Connections {
         target: Quickshell
         function onScreensChanged() {
@@ -171,6 +182,8 @@ ShellRoot {
             if (AppState.osdType !== "" && !root._screenExists(AppState.osdScreen)) {
                 AppState.osdType = ""
             }
+            root._screensReady = false
+            screenRefreshTimer.restart()
         }
     }
 
@@ -368,8 +381,9 @@ ShellRoot {
                 }
                 return null
             }
-            // Tam ekran pencere varken bar otomatik gizlenir
-            visible: !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
+            // Tam ekran pencere varken bar otomatik gizlenir; ekran değişiminde
+            // yüzey yeni ölçekle yeniden oluşturulur.
+            visible: root._screensReady && !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
             anchors.top: true; anchors.left: true; anchors.right: true
             margins.top: 2; margins.left: 15; margins.right: 15
             implicitHeight: 44; color: "transparent"
@@ -458,7 +472,7 @@ ShellRoot {
             readonly property real _maxW: Math.min(1400, modelData.width - 2)
             readonly property real _maxH: Math.min(640, modelData.height - 16)
 
-            visible: !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
+            visible: root._screensReady && !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
             // Bar'ın exclusive zone'u (44 px) bu pencereyi aşağı iter;
             // negatif margin ile yüzeyi ekranın en üstüne geri çekiyoruz.
             anchors.top: true; anchors.left: true

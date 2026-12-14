@@ -46,6 +46,7 @@ Arch Linux / CachyOS üzerinde çalışan **iki katmanlı masaüstü kabuğu**. 
 | `quickshell/quickshell.service` | Quickshell systemd user unit dosyası |
 | `home/.config/` | fish, kitty, alacritty, gtk-3/4, qt6ct, btop, xsettingsd, autostart, mimeapps.list |
 | `opencode/.config/` | OpenCode config/state dosyaları |
+| `greetd/` | Apple Bento greetd giriş ekranı: `config.toml`, `hyprland.lua`, `start-greeter.sh`, `environments`, `greeter/shell.qml`, `install.sh` |
 | `wallpapers/` | Örnek duvar kağıtları |
 | `docs/` | Denetim raporu (`qs-audit.md`), monitör örnekleri |
 | `bootstrap-arch.sh`, `cleanup-cachyos.sh`, `MIGRATE.md` | Kurulum / temizleme / taşıma yardımcıları |
@@ -223,6 +224,34 @@ PY
 
 **Tema dosyaları**: `bar/Theme.qml`, `bar/Theme.qml.next`, `lockscreen/Theme.qml` `qs-core` tarafından canlı üretilir ve gitignore'dadır. Şablonlar `*.qml.example`; `quickshell.service` `ExecStartPre` canlı dosya yoksa örnekten oluşturur.
 
+### Greetd Apple Bento giriş ekranı
+
+```bash
+# Kur / güncelle (mevcut config.toml -> /etc/greetd/config.toml.bak)
+sudo ~/dotfiles/greetd/install.sh
+
+# İzin kontrolü: dizinler 755, dosyalar 644, greeter okuyabilir
+namei -l /etc/greetd/greeter/shell.qml
+stat -c '%a %U:%G %n' /etc/greetd /etc/greetd/greeter /etc/greetd/* /etc/greetd/greeter/*
+
+# Greeter günlükleri
+journalctl -u greetd -f
+journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
+```
+
+- `greetd/config.toml` → `/bin/sh /etc/greetd/start-greeter.sh` (kullanıcı `greeter`).
+- `start-greeter.sh` Wayland env + `Hyprland -c /etc/greetd/hyprland.lua`; Hyprland başlangıcında `quickshell -p /etc/greetd/greeter/shell.qml`.
+- `hyprland.lua`: `eDP-1 1920x1200@60 0x0 1.25`, harici fallback `preferred, auto, 1.0`; süsleme/blur yok.
+- `greeter/shell.qml`: tüm ekranlarda duvar kağıdı (`/etc/greetd/wallpaper`), giriş kartı yalnızca aktif ekranda; `Greetd` auth → `uwsm start -e -D Hyprland hyprland.desktop` ile oturum başlatır.
+- `wallpaper.rs`: duvar kağıdı değişince `/tmp/qs_current_wallpaper.png` + `/etc/greetd/wallpaper` (0644, mert sahipli) güvenli kopya ile güncellenir.
+
+### DPI / HDMI netlik
+
+- `misc.lua`: `ELECTRON_OZONE_PLATFORM_HINT=auto`, `QT_AUTO_SCREEN_SCALE_FACTOR=1`, `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`, `GDK_BACKEND=wayland,x11`.
+- `autostart.lua`: `xrdb -merge <<< "Xft.dpi: 120"` (96×1.25) + `dbus-update-activation-environment --systemd ...` tüm env'leri.
+- `shell.qml`: `Quickshell.screens` değişiminde 120 ms `_screensReady` false → bar/island yüzeyleri yeni `devicePixelRatio` ile yeniden oluşturulur; ayrıca kalkmış ekranın popup/OSD'si sıfırlanır.
+- `monitors.lua`: eDP-1 `1920x1200@60` `1.25`; fallback `"" preferred auto 1.0`; `monitors_local.lua` (gitignore) da açık mode kullanır.
+
 ---
 
 ## 5. Değişiklik Kaydı (Kronolojik)
@@ -239,7 +268,8 @@ PY
 | `92610d0` | Hyprland 0.57.2 `HyprlandFocusGrab` regresyonu nedeniyle grab kaldırıldı; Takvim/Uygulama Seçici/Duvar Kağıdı anında kapanma (blink) sorunu çözüldü; dış tıklama `qs-core` evdev `input` modülünde bırakıldı. |
 | `1d86067` | **Uygulama başlatıcı & dayanıklılık:** `apps.rs` Freedesktop `Exec=` temizliği, `Path=`/`Terminal=true` desteği, Electron 44 `SIGTRAP` koruması; `KillMode=process` + `setsid`; `shell.qml` `Quickshell.screens` değişiminde güvenli popup/OSD sıfırlama (HDMI hotplug); `monitors.lua` isimsiz fallback (`preferred, auto, 1.0`), `misc.lua` `misc:vrr = 0`; `quickshell.service` eklendi; `autostart.lua` çift başlatma bash komutu systemd'ye taşındı. |
 | `d45b391` | **Başlatıcı systemd/Electron düzeltmeleri:** `INVOCATION_ID`/`JOURNAL_STREAM`/`NOTIFY_SOCKET` `env -u` ile temizlendi; birincil başlatma `hyprctl dispatch exec` (Lua `hl.dsp.exec_cmd` fallback'li), yedek `setsid`; Electron/Chromium uygulamalarına `--no-sandbox --disable-gpu-sandbox --ozone-platform-hint=auto --disable-gpu`; `~/.config/electron-flags.conf`; `apps_launch` logu. |
-| Bu denetim | **Config denetimi:** `binds.lua` HyprQuickFrame `-c`→`-p` düzeltmesi; `autostart.lua` DBus yolu `$XDG_RUNTIME_DIR` ve `awww-daemon`/`wl-paste` çift başlatma korumaları; `quickshell.service` `Requires`→`Wants` (qs-core restart'ında quickshell durmaz) + `Theme.qml.example` fallback; `Theme.qml*` git takibinden çıkarıldı, `.example` şablonları ve `.gitignore` eklendi; `README.md` ve `AGENTS.md` oluşturuldu. |
+| `f10f272` | **Config denetimi:** `binds.lua` HyprQuickFrame `-c`→`-p` düzeltmesi; `autostart.lua` DBus yolu `$XDG_RUNTIME_DIR` ve `awww-daemon`/`wl-paste` çift başlatma korumaları; `quickshell.service` `Requires`→`Wants` (qs-core restart'ında quickshell durmaz) + `Theme.qml.example` fallback; `Theme.qml*` git takibinden çıkarıldı, `.example` şablonları ve `.gitignore` eklendi; `README.md` ve `AGENTS.md` oluşturuldu. |
+| Bu commit | **DPI/netlik + Apple Bento greetd:** `misc.lua` native Wayland env'leri (`QT_AUTO_SCREEN_SCALE_FACTOR=1`, `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`), `autostart.lua` `xrdb -merge Xft.dpi: 120` + `dbus-update-activation-environment` genişletmesi, `bootstrap-arch.sh` `xorg-xrdb`; `shell.qml` `onScreensChanged` sonrası `_screensReady` ile bar/ada yüzeylerinin yeni DPR'de unmap/remap yenilemesi; `greetd/` altında Quickshell.Services.Greetd tabanlı çok ekranlı Apple Bento giriş ekranı (saat/tarih/profil, maskeli şifre + sarsılma + OutBack, oturum seçici, güç butonları, greeter Hyprland monitor kuralları); `wallpaper.rs` `/etc/greetd/wallpaper` güvenli senkronu; `install.sh` 755/644 dağıtımı ve yedek. |
 
 ---
 

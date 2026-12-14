@@ -8,7 +8,11 @@ hl.on("hyprland.start", function ()
 
 
     -- DBus/portal ve uygulamalar aynı Wayland/VA-API ortamını görsün
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS ELECTRON_OZONE_PLATFORM_HINT QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME GDK_BACKEND LIBVA_DRIVER_NAME MOZ_ENABLE_WAYLAND")
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP DBUS_SESSION_BUS_ADDRESS ELECTRON_OZONE_PLATFORM_HINT QT_QPA_PLATFORM QT_QPA_PLATFORMTHEME QT_AUTO_SCREEN_SCALE_FACTOR QT_WAYLAND_DISABLE_WINDOWDECORATION GDK_BACKEND LIBVA_DRIVER_NAME MOZ_ENABLE_WAYLAND")
+
+    -- XWayland uygulamaları 1.25 ölçekli eDP-1'de bulanıklaşmasın:
+    -- force_zero_scaling + Xft.dpi: 120 (96 * 1.25).
+    hl.exec_cmd("bash -c 'command -v xrdb >/dev/null 2>&1 && xrdb -merge <<< \"Xft.dpi: 120\" || true'")
 
     -- Polkit ajani: noctalia kaldirildiginda GUI yetki pencereleri (paket kurma vb.) icin sart
     hl.exec_cmd("bash -c 'pgrep -f polkit-gnome-authentication-agent-1 >/dev/null || /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &'")

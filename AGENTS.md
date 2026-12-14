@@ -85,10 +85,24 @@ git diff --name-only HEAD -- \
 ### 2.8 HD köşe / pencere / diğer ironik kurallar
 - Bar kapsüllerinde kenarlık yoktur (`border.width: 0`, `border.color: "transparent"`), `quickshell:bar` `WlrLayer.Top`, `quickshell:island`/`quickshell:popup` `WlrLayer.Overlay`.
 - Bildirim sunucusu Quickshell'dedir; `xfce4-notifyd` ve `kded`/`kwalletd*` user servisleri maskelidir.
-- Monitör: dahili `eDP-1` `1920x1200@60`, `0x0`, scale `1.25`; harici fallback `output=""`, `preferred`, `auto`, `1.0`; `xwayland:force_zero_scaling = true`; `misc:vrr = 0`.
+- Monitör: dahili `eDP-1` `1920x1200@60`, `0x0`, scale `1.25` (`1536×960` tam sayı mantıksal alan); harici fallback `output=""`, `preferred`, `auto`, `1.0`; `xwayland:force_zero_scaling = true`; `misc:vrr = 0`.
 - Hyprland `hyprland.lua` + `modules/*.lua` (Lua config) kullanır; `monitors_local.lua` makineye özeldir, gitignore'dadır.
 - Servisler: `qs-core.service` (`Restart=on-failure`, `RestartSec=1`, `KillMode=process`), `quickshell.service` (`Restart=on-failure`, `RestartSec=1`, `Wants=qs-core.service` — `Requires` değil ki qs-core restart'ında quickshell durmasın).
 - Docker Desktop testlerinde UI'yi doğrudan GPU ile başlatmak Hyprland'i kilitleyebilir; Docker ayarında `DisableHardwareAcceleration: true` tutulur.
+
+### 2.9 DPI / netlik ve HDMI hotplug kuralları
+- `misc.lua`: `ELECTRON_OZONE_PLATFORM_HINT=auto`, `QT_AUTO_SCREEN_SCALE_FACTOR=1`, `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`, `QT_QPA_PLATFORM=wayland;xcb`, `GDK_BACKEND=wayland,x11` korunur; hepsi `dbus-update-activation-environment --systemd` listesinde olmalı.
+- `autostart.lua`: oturum başında `xrdb -merge <<< "Xft.dpi: 120"` (96 × 1.25) çalıştırılır (`xorg-xrdb` kuruluysa; bootstrap paket listesinde). XWayland `force_zero_scaling = true` ile birlikte XWayland uygulamalarını bulanıklaştırmaz.
+- `shell.qml`: `Quickshell.screens` değişiminde (`onScreensChanged`) ekranı kalkmış popup/OSD kapatılır; `_screensReady` 120 ms false yapılıp bar ve ada yüzeyleri yeni `devicePixelRatio` (1.25) ile unmap/remap edilerek temiz rasterize edilir. `0d7166a` ikon netliği ve `ColorizedIcon.qml` yapısı korunur.
+- `monitors_local.lua` (gitignore) da `eDP-1` için açıkça `1920x1200@60` kullanmalı; `preferred` bırakma (scale geçişinde bulanıklık).
+
+### 2.10 Greetd Apple Bento giriş ekranı
+- Kaynak repo `greetd/` altında: `config.toml`, `hyprland.lua`, `start-greeter.sh`, `environments`, `greeter/shell.qml`, `install.sh`. Dağıtım: `sudo ./greetd/install.sh` → `/etc/greetd/` (dizinler 755, dosyalar 644; `greeter` okuyabilir) ve `/etc/greetd/config.toml.bak` yedeği.
+- `Quickshell.Services.Greetd` kullanılır (bu sistemde mevcut); `assembler` `Greetd.createSession("mert")` → `authMessage` cevabı → `Greetd.readyToLaunch` → `Greetd.launch(["/usr/bin/uwsm","start","-e","-D","Hyprland","hyprland.desktop"], ...)`. `onAuthFailure`/`onError` `Greetd.cancelSession()` çağırır, şifreyi temizler ve sarsılma animasyonu tetikler.
+- Bento paleti: zemin `#0A0A0C`, kartlar `#141418` (radius 20–24), kapsüller `#1F1F24` (radius 14–16), ana metin/ikon `#E4E4E8`, ikincil `#9A9AA2`, odak/hazır `#68D391`, oturum bilgisi `#63B3ED`, hata `#F87171`. Açılış animasyonu 400 ms `Easing.OutBack` (`overshoot: 1.4`).
+- Çoklu ekran: `Variants { model: Quickshell.screens }` her ekrana duvar kağıdını (`file:///etc/greetd/wallpaper`, yoksa koyu gradient) çizer; saat/tarih/profil + şifre/oturum + güç butonları yalnızca `root.activeScreen` (fare girişi / `Hyprland.focusedMonitor`) ekranında görünür. Yalnızca aktif PanelWindow `WlrKeyboardFocus.Exclusive` alır.
+- Greeter Hyprland: `eDP-1 1920x1200@60 0x0 1.25`, fallback `output="" preferred auto 1.0`, `xwayland:force_zero_scaling=true`, `vrr=0`.
+- Duvar kağıdı senkronu: `qs-core` `wallpaper_set` sonrası (ve başlangıçta `/tmp/qs_current_wallpaper.png` varsa) `/etc/greetd/wallpaper` dosyasını güvenli kopyayla 0644 olarak günceller; dosya mert kullanıcısına aittir (`install.sh` chown eder).
 
 ---
 

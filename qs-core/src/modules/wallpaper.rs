@@ -36,6 +36,10 @@ impl Wallpaper {
 
     pub async fn start(self: Arc<Self>) {
         self.reload().await;
+        let current = Path::new("/tmp/qs_current_wallpaper.png");
+        if current.exists() {
+            sync_greeter_wallpaper(current).await;
+        }
         self.spawn_watcher();
     }
 
@@ -67,6 +71,7 @@ impl Wallpaper {
             .status()
             .await;
         let _ = tokio::fs::copy(path, "/tmp/qs_current_wallpaper.png").await;
+        sync_greeter_wallpaper(Path::new(path)).await;
     }
 
     fn spawn_watcher(self: &Arc<Self>) {
@@ -116,6 +121,37 @@ impl Wallpaper {
             }
         });
     }
+}
+
+/// Güncel duvar kağıdını greetd giriş ekranıyla senkronlar.
+/// `/etc/greetd/wallpaper` kurulumda mert kullanıcısına ait 0644 dosya olarak
+/// oluşturulur; erişilemezse (kurulmamışsa) sessizce atlanır.
+async fn sync_greeter_wallpaper(src: &Path) {
+    use tokio::io::AsyncWriteExt;
+    let dest = Path::new("/etc/greetd/wallpaper");
+    if !dest.exists() {
+        return;
+    }
+    let Ok(bytes) = tokio::fs::read(src).await else { return };
+    // Küçük tampon dosyaya önce yazıp sonra hedefe kopyala: yarım kalan
+    // okumalarda hedef bozulmasın.
+    let tmp = Path::new("/tmp/qs_greeter_wallpaper.tmp");
+    if tokio::fs::write(tmp, &bytes).await.is_err() {
+        return;
+    }
+    if let Ok(mut f) = tokio::fs::OpenOptions::new()
+        .write(true)
+        .truncate(true)
+        .open(dest)
+        .await
+    {
+        if f.write_all(&bytes).await.is_ok() {
+            let _ = f.flush().await;
+        }
+    }
+    use std::os::unix::fs::PermissionsExt;
+    let _ = tokio::fs::set_permissions(dest, std::fs::Permissions::from_mode(0o644)).await;
+    let _ = tokio::fs::remove_file(tmp).await;
 }
 
 fn scan(dirs: &[PathBuf], thumb_dir: &Path) -> Vec<serde_json::Value> {
