@@ -3,7 +3,7 @@
 -------------------
 hl.on("hyprland.start", function ()
     -- DBus session bus'un calistigindan emin ol (MPRIS icin sart)
-    hl.exec_cmd("bash -c 'if [ ! -S /run/user/1000/bus ]; then dbus-daemon --session --address=unix:path=/run/user/1000/bus --fork; fi'")
+    hl.exec_cmd("bash -c 'if [ ! -S \"$XDG_RUNTIME_DIR/bus\" ]; then dbus-daemon --session --address=unix:path=\"$XDG_RUNTIME_DIR/bus\" --fork; fi'")
 
 
 
@@ -22,8 +22,9 @@ hl.on("hyprland.start", function ()
     -- USB bellekleri otomatik bagla (udiskie kuruluysa)
     hl.exec_cmd("bash -c 'command -v udiskie >/dev/null && (pgrep -x udiskie >/dev/null || udiskie --automount --notify >/dev/null 2>&1 &)'")
 
-    hl.exec_cmd("awww-daemon")
-    hl.exec_cmd("wl-paste --type text --watch cliphist store &")
-    hl.exec_cmd("wl-paste --type image --watch cliphist store &")
+    -- Duvar kağıdı ve pano watcher'ları: yeniden başlatmada çift süreç açma.
+    hl.exec_cmd("bash -c 'pgrep -x awww-daemon >/dev/null || awww-daemon >/dev/null 2>&1 &'")
+    hl.exec_cmd("bash -c 'pgrep -f \"[w]l-paste --type text --watch cliphist\" >/dev/null || (wl-paste --type text --watch cliphist store >/dev/null 2>&1 &)'")
+    hl.exec_cmd("bash -c 'pgrep -f \"[w]l-paste --type image --watch cliphist\" >/dev/null || (wl-paste --type image --watch cliphist store >/dev/null 2>&1 &)'")
 
 end)

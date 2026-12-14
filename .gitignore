@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 # makineye özel (commit edilmez)
 hyprland/.config/hypr/modules/monitors_local.lua
+
+# qs-core duvar kağıdı motoru tarafından canlı üretilen tema dosyaları
+# (şablonlar: *.qml.example)
+quickshell/.config/quickshell/bar/Theme.qml
+quickshell/.config/quickshell/bar/Theme.qml.next
+quickshell/.config/quickshell/lockscreen/Theme.qml

@@ -1,0 +1,254 @@
+# Dotfiles — Hyprland + qs-core + Quickshell
+
+Arch Linux / CachyOS üzerinde çalışan **iki katmanlı masaüstü kabuğu**. Repo kökü `~/.config` altındaki Hyprland/Quickshell configlerinin kaynağıdır (sembolik linklerle bağlanır).
+
+> AI ajanları için bağlayıcı kurallar: [`AGENTS.md`](./AGENTS.md)
+
+---
+
+## 1. Mimari
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Hyprland 0.57.2 (Lua config)                               │
+│  hyprland/.config/hypr/hyprland.lua + modules/*.lua         │
+│  monitors, binds, autostart, decorations, layout, misc      │
+└───────────────┬─────────────────────────────┬───────────────┘
+                │ wayland/evdev/hyprctl      │ systemd --user
+                ▼                             ▼
+┌───────────────────────────────┐   ┌─────────────────────────┐
+│  qs-core (Rust, UNIX socket)  │   │  Quickshell (Qt6/QML)   │
+│  qs-core/src/modules/*        │◄──┤  quickshell/.config/    │
+│  sysmon, brightness, power,   │   │  quickshell/*.qml       │
+│  audio, wifi, calendar, apps, │   │  bar, popups, services, │
+│  wallpaper, theme, weather,   │   │  components, lockscreen │
+│  clipboard, input, idle,      │   └─────────────────────────┘
+│  geometry, lyrics             │
+└───────────────┬───────────────┘
+                │ NDJSON: {"topic": "...", "data": ...}
+                │ komut:  {"cmd": "...", "args": {...}}
+                ▼
+   /run/user/1000/qs-core.sock  (Hub broadcast + snapshot cache)
+```
+
+- **Hyprland**: pencere yöneticisi, Lua config; kısayollar `hl.bind`, otomatik başlatma `modules/autostart.lua`.
+- **qs-core**: Rust async daemon (`tokio`); tüm sistem işleri (ses/parlaklık/güç/uygulama indeksi/takvim/duvar kağıdı/tema/hava/pano/sysmon/evdev input/lyrics) tek UNIX soket üzerinden NDJSON yayınlar. Her bağlanan istemci önce hub önbelleğinin anlık görüntüsünü (snapshot) alır.
+- **Quickshell**: QML arayüzü; her servis bir `CoreClient` (`Socket` + `SplitParser`) ile qs-core'a bağlanır. Bar `PanelWindow` (`quickshell:bar`), ortada `DynamicIsland` (`quickshell:island` overlay, `mask: Region { item: island }`), açılır paneller aynı adanın içinde `Loader` ile yüklenir; Kontrol Merkezi ayrı `quickshell:popup` penceresidir.
+- **systemd --user**: `qs-core.service` ve `quickshell.service` (`Restart=on-failure`, `RestartSec=1`). `qs-core` `KillMode=process` ile çalışır; başlattığı uygulamalar `setsid`/`hyprctl exec` ile ayrık oturumdadır ve qs-core restart'ında kapanmaz.
+
+### Klasör yapısı
+
+| Yol | İçerik |
+|---|---|
+| `hyprland/.config/hypr/` | `hyprland.lua`, `modules/{monitors,monitors_local,binds,autostart,decorations,input,layout,misc,windowrules}.lua`, `scripts/screenshot.sh`, `scripts/70-input-uaccess.rules` |
+| `qs-core/` | Rust daemon: `src/main.rs`, `hub.rs`, `socket.rs`, `hypr.rs`, `modules/*.rs`; `qs-core.service`; `Cargo.toml/lock` |
+| `quickshell/.config/quickshell/` | `shell.qml` (ShellRoot, bar, island, popup, toast, OSD, bildirimler), `bar/`, `popups/`, `components/`, `services/`, `lockscreen/`, `scripts/`, `Theme.qml.example` şablonları |
+| `quickshell/quickshell.service` | Quickshell systemd user unit dosyası |
+| `home/.config/` | fish, kitty, alacritty, gtk-3/4, qt6ct, btop, xsettingsd, autostart, mimeapps.list |
+| `opencode/.config/` | OpenCode config/state dosyaları |
+| `wallpapers/` | Örnek duvar kağıtları |
+| `docs/` | Denetim raporu (`qs-audit.md`), monitör örnekleri |
+| `bootstrap-arch.sh`, `cleanup-cachyos.sh`, `MIGRATE.md` | Kurulum / temizleme / taşıma yardımcıları |
+
+### `~/.config/systemd/user/` bağlantıları
+
+```text
+~/.config/systemd/user/qs-core.service    -> ~/dotfiles/qs-core/qs-core.service
+~/.config/systemd/user/quickshell.service -> ~/dotfiles/quickshell/quickshell.service
+```
+
+---
+
+## 2. Klavye Kısayolları (Hyprland `binds.lua`)
+
+`SUPER` = Ana değiştirici (`mainMod`).
+
+### Uygulamalar ve kabuk
+
+| Kısayol | Eylem | Hedef / komut |
+|---|---|---|
+| `SUPER + B` | Tarayıcı | `zen-browser` |
+| `SUPER + Q` | Terminal | `kitty` |
+| `SUPER + E` | Dosya yöneticisi | `thunar` |
+| `SUPER + C` | Aktif pencereyi kapat | `hl.dsp.window.close()` |
+| `SUPER + V` | Pencereyi yüzdür | `hl.dsp.window.float` |
+| `SUPER + F` | Tam ekran | `hl.dsp.window.fullscreen` |
+| `SUPER + R` | Uygulama Seçici | `qs ipc call shell toggleLauncher` |
+| `SUPER + W` | Duvar Kağıdı Seçici | `qs ipc call shell toggleWallpaper` |
+| `SUPER + P` | Pano Geçmişi | `qs ipc call shell toggleClipboard` |
+| `ALT + SPACE` | Uygulama Seçici | `qs ipc call shell toggleLauncher` |
+| `SUPER + M` | Kontrol Merkezi / Güç | `qs ipc call shell popup power` (alias → `controlCenter power`) |
+| `SUPER + SPACE` | Klavye düzeni OSD + sonraki düzen | `qs ipc call layout next` |
+| `SUPER + L` | Ekran kilidi | `~/.config/quickshell/lockscreen/lock.sh` |
+| `CTRL + ALT + P` | HyprQuickFrame (ekran alıntısı/annotasyon) | `quickshell -p …/HyprQuickFrame/shell.qml` |
+
+### Ekran görüntüsü (`hypr/scripts/screenshot.sh`)
+
+| Kısayol | Mod | Davranış |
+|---|---|---|
+| `Print` | `region` | `slurp` ile bölge seç, `grim`, panoya kopyala, `satty` ile aç |
+| `SUPER + Print` | `full` | Tam ekran |
+| `SHIFT + Print` | `window` | `hyprctl activewindow -j` ile aktif pencere |
+
+Görüntü `~/Pictures/Screenshots/` altına zaman damgalı kaydedilir (`notify-send` bildirimi).
+
+### Pencere yönetimi
+
+| Kısayol | Eylem |
+|---|---|
+| `SUPER + ←/→/↑/↓` | Odak yönü |
+| `SUPER + SHIFT + ←/→/↑/↓` | Pencere taşıma |
+| `SUPER + ALT + H/J/K/L` | Pencere boyutlandırma (30 px, tekrarlı) |
+| `SUPER + Sol tık` | Pencere sürükleme |
+| `SUPER + SHIFT + Sağ tık` | Pencere boyutlandırma (fare) |
+| `SUPER + 1..0` | Çalışma alanına git |
+| `SUPER + SHIFT + 1..0` | Aktif pencereyi çalışma alanına taşı |
+| `SUPER + CTRL + ←/→` | Önceki/sonraki çalışma alanı |
+
+### Ses, parlaklık, güç
+
+| Kısayol | Eylem |
+|---|---|
+| `XF86AudioRaiseVolume` / `LowerVolume` | `wpctl set-volume` ±5% (OSD Quickshell'de) |
+| `XF86AudioMute` | `qs-core ctl audio_mute_toggle` (PipeWire mute + ALSA Master/LED senkronu) |
+| `XF86AudioMicMute` | Mikrofon mute toggle |
+| `XF86MonBrightnessUp` / `Down` | `qs-core ctl brightness_step ±5` |
+| `SUPER + F6` / `F5` | Harici monitör parlaklık (`ddcutil setvcp 10 ±5`) |
+| Kapak kapanınca | `systemctl suspend` |
+
+---
+
+## 3. IPC Komutları
+
+### 3.1 Quickshell IPC (`qs ipc call <target> <fonksiyon> ...`)
+
+| Target | Fonksiyon | Açıklama |
+|---|---|---|
+| `shell` | `toggleLauncher()` | Uygulama Seçici (ada içinde) aç/kapat |
+| `shell` | `toggleWallpaper()` | Duvar Kağıdı seçici aç/kapat |
+| `shell` | `toggleClipboard()` | Pano geçmişi aç/kapat |
+| `shell` | `popup(name)` | Popup aç: `calendar`, `launcher`, `wallpaper`, `clipboard`, `island-media`, `island-weather`, `controlcenter`; alias: `wifi`, `bluetooth`, `volume`→`audio`, `brightness`, `battery`, `notifications`, `power` |
+| `shell` | `popupOn(name, screen)` | Belirli monitörde popup aç |
+| `shell` | `controlCenter(section)` | Kontrol Merkezi bölümü: `home`, `wifi`, `bluetooth`, `notifications`, `battery`, `brightness`, `volume`/`audio`, `power` |
+| `shell` | `controlCenterOn(section, screen)` | Belirli monitörde Kontrol Merkezi |
+| `shell` | `controlCenterTab(section)` | Kontrol Merkezi sekmesi |
+| `shell` | `close()` | Aktif popup'ı kapat |
+| `shell` | `closeIf(name, screen)` | Yalnızca eşleşen popup/ekranı kapat |
+| `layout` | `next()` | Klavye düzenini değiştir (`qs-core hypr_command` + OSD) |
+| `brightness` | `up()` / `down()` | Parlaklık ±5% |
+
+`qs` = `quickshell` komutunun kısa adı. Örnek: `qs ipc call shell popup calendar`.
+
+### 3.2 `qs-core` soket komutları (CoreClient `send`)
+
+NDJSON protokolü: `{"cmd":"<komut>","args":{...}}\n` → yayınlar `{"topic":"<konu>","data":{...}}`.
+
+| Komut (`cmd`) | Args | Topic / açıklama |
+|---|---|---|
+| `brightness_set`, `brightness_external_set`, `brightness_step`, `brightness_refresh`, `brightness_external_detect` | `value`, `delta` | `brightness` |
+| `power_profile_set` | `profile` | `power` (PPD D-Bus + `powerprofilesctl` fallback, 2.5 sn koruma) |
+| `charge_limit_set`, `idle_set`, `auto_battery_set`, `power_refresh`, `suspend` | `on`, `minutes`, `enabled` | `power` / donanım |
+| `apps_refresh`, `apps_toggle_favorite`, `apps_launch` | `file`, `exec` | `apps` (uygulama listesi + başlatıcı) |
+| `calendar_set`, `calendar_refresh` | `events` | `calendar` |
+| `wallpapers_refresh`, `wallpaper_set`, `theme_generate` | `path`, `image`, `auto`, `live` | `wallpapers`, `theme` |
+| `weather_refresh`, `weather_set_city` | `city` | `weather` |
+| `clipboard_refresh`, `clipboard_preview`, `clipboard_copy` | `id`, `kind`, `mime` | `clipboard`, `clipboardPreview`, `clipboardCopy` |
+| `media_volume_get`, `media_volume_set`, `alsa_mute_sync`, `audio_mute_toggle` | `app`, `volume`, `muted` | `mediaVolume`, `audio` |
+| `lyrics_fetch`, `art_cache` | (kilitli LyricsService) | `lyrics`, `art` |
+| `rect_update`, `rect_clear` | `kind` (`island`/`popup`), `type`, `screen`, `x,y,w,h`, `opened_at` | `input` modülü dış tık kapatma |
+| `hypr_command` | `command` | Hyprland soketi komutu |
+| `power_action` | `action`: `logout`, `reboot`, `poweroff`, `suspend`, `lock` | Güç menüsü |
+| `wifi_qr`, `touchpad_auto` | `ssid`, `enabled` | QR/ayar |
+
+### 3.3 `qs-core ctl` (CLI)
+
+```bash
+~/.local/bin/qs-core ctl audio_mute_toggle
+~/.local/bin/qs-core ctl brightness_step 5
+~/.local/bin/qs-core ctl brightness_set 40
+~/.local/bin/qs-core ctl power_refresh
+~/.local/bin/qs-core ctl touchpad_auto 1
+```
+
+---
+
+## 4. Servis Yönetimi ve Hata Ayıklama
+
+```bash
+# Durum
+systemctl --user status qs-core quickshell
+systemctl --user is-active qs-core quickshell
+
+# Yeniden başlatma (quickshell artık qs-core restart'ında durmaz)
+systemctl --user restart qs-core
+systemctl --user restart quickshell
+systemctl --user restart qs-core quickshell
+
+# Loglar
+journalctl --user -u qs-core -f
+journalctl --user -u quickshell -f
+journalctl --user -u qs-core --since "2 min ago" | grep apps_launch
+
+# QML hata sayısı (0 olmalı)
+journalctl --user -u quickshell --since "2 min ago" --no-pager \
+  | grep -aciE "TypeError|ReferenceError|Binding loop|is not a function|Cannot read"
+
+# qs-core derleme + kurulum
+cd ~/dotfiles/qs-core && cargo build --release
+systemctl --user stop qs-core && sleep 0.7
+cp ~/dotfiles/qs-core/target/release/qs-core ~/.local/bin/qs-core
+systemctl --user start qs-core
+systemctl --user restart quickshell
+
+# Hyprland
+hyprctl configerrors
+hyprctl reload
+luac -p ~/dotfiles/hyprland/.config/hypr/modules/*.lua
+
+# IPC
+qs ipc show
+qs ipc call shell popup calendar
+qs ipc call shell toggleLauncher
+qs ipc call shell toggleWallpaper
+
+# Soket testi
+python3 - <<'PY'
+import socket, json, time
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect('/run/user/1000/qs-core.sock')
+s.sendall(json.dumps({'cmd':'apps_refresh','args':{}}).encode()+b'\n')
+time.sleep(0.5); print(s.recv(4096)[:200]); s.close()
+PY
+```
+
+**Tema dosyaları**: `bar/Theme.qml`, `bar/Theme.qml.next`, `lockscreen/Theme.qml` `qs-core` tarafından canlı üretilir ve gitignore'dadır. Şablonlar `*.qml.example`; `quickshell.service` `ExecStartPre` canlı dosya yoksa örnekten oluşturur.
+
+---
+
+## 5. Değişiklik Kaydı (Kronolojik)
+
+| Tarih / Commit | Özet |
+|---|---|
+| `0d7166a` | Bar ikon düzeni geri dönüşü ve CC menü ikon rengi; ikon netliği/renk standartları (Wi-Fi `#68D391`, BT `#63B3ED`, CC `#E4E4E8`, bildirim `#F87171`, pil `%77`). |
+| `d496ba8` | **Performans: ağır işler Rust'a taşındı.** `weather.rs`, `clipboard.rs` eklendi; QML `curl`/`Process`/`cliphist`/`wl-copy` parse'ları kaldırıldı; `PowerService` `powerprofilesctl get` Process'i kaldırıldı; `hypr_command`, `apps_launch`, `wallpaper_set`, `power_action` Rust IPC'ye bağlandı; tema/wallpaper/uygulama başlatma QML süreçlerinden arındırıldı. |
+| `a542801` | Bar kapsül kenarlıkları kaldırıldı (`border.width: 0`); arka plan timer'ları (Calendar 15 sn `running: root.open`, PlayerService `players.length > 0`, DynamicIsland saat 1000 ms) sınırlandı. |
+| `543fe66` | Ölü bar bileşenleri (`NetworkWidget`, `NotificationWidget`, `PowerButtonWidget`, `SystemControlsWidget`), kullanılmayan ikonlar, `DeviceChip`/`LevelSlider` ve Rust ölü alanları temizlendi. |
+| `05fb13a` | `apps_launch` IPC komutu `socket.rs` yönlendirmesine eklendi. |
+| `9a9f866` | Idle kilit zamanlayıcısı UI ayarına bağlandı; kilit bloklamasız (`lock.sh`) hale getirildi; ControlCenter idle ayarı. |
+| `9af1b88` | Dinamik Ada: 1400×640 overlay'e `mask: Region { item: island }` eklendi (kapalıyken tıklama geçişi); açık yüzlerde `WlrLayershell.keyboardFocus` (`Exclusive`/`OnDemand`/`None`) ve `Escape` odaklaması; `power.rs` `powerprofilesctl` fallback + 2.5 sn `Power Saver` koruması; `PowerService` eski paket filtresi 2500 ms. |
+| `92610d0` | Hyprland 0.57.2 `HyprlandFocusGrab` regresyonu nedeniyle grab kaldırıldı; Takvim/Uygulama Seçici/Duvar Kağıdı anında kapanma (blink) sorunu çözüldü; dış tıklama `qs-core` evdev `input` modülünde bırakıldı. |
+| `1d86067` | **Uygulama başlatıcı & dayanıklılık:** `apps.rs` Freedesktop `Exec=` temizliği, `Path=`/`Terminal=true` desteği, Electron 44 `SIGTRAP` koruması; `KillMode=process` + `setsid`; `shell.qml` `Quickshell.screens` değişiminde güvenli popup/OSD sıfırlama (HDMI hotplug); `monitors.lua` isimsiz fallback (`preferred, auto, 1.0`), `misc.lua` `misc:vrr = 0`; `quickshell.service` eklendi; `autostart.lua` çift başlatma bash komutu systemd'ye taşındı. |
+| `d45b391` | **Başlatıcı systemd/Electron düzeltmeleri:** `INVOCATION_ID`/`JOURNAL_STREAM`/`NOTIFY_SOCKET` `env -u` ile temizlendi; birincil başlatma `hyprctl dispatch exec` (Lua `hl.dsp.exec_cmd` fallback'li), yedek `setsid`; Electron/Chromium uygulamalarına `--no-sandbox --disable-gpu-sandbox --ozone-platform-hint=auto --disable-gpu`; `~/.config/electron-flags.conf`; `apps_launch` logu. |
+| Bu denetim | **Config denetimi:** `binds.lua` HyprQuickFrame `-c`→`-p` düzeltmesi; `autostart.lua` DBus yolu `$XDG_RUNTIME_DIR` ve `awww-daemon`/`wl-paste` çift başlatma korumaları; `quickshell.service` `Requires`→`Wants` (qs-core restart'ında quickshell durmaz) + `Theme.qml.example` fallback; `Theme.qml*` git takibinden çıkarıldı, `.example` şablonları ve `.gitignore` eklendi; `README.md` ve `AGENTS.md` oluşturuldu. |
+
+---
+
+## 6. Korunan Kritik Kazanımlar
+
+- **Kilitli 3 dosya** (`lyrics.rs`, `LyricsService.qml`, `IslandMediaContent.qml`) asla değiştirilmez.
+- **Kontrol Merkezi** `312 × 420` dış tuval, `304 px` iç kapsül, `400 ms Easing.OutBack` (`overshoot: 1.4`).
+- **`0d7166a`** ikon netliği/renkleri ve `ColorizedIcon.qml` yapısı.
+- **`9af1b88` / `92610d0`**: `mask: Region { item: island }`, `HyprlandFocusGrab` yok, `Escape` odaklaması, `power.rs` 2.5 sn koruması.
+- **`apps.rs`**: systemd env temizliği, `hyprctl dispatch exec` başlatıcısı, Electron bayrakları.
+- Monitör kuralları: `eDP-1` `1920x1200@60` scale `1.25`, harici fallback `preferred, auto, 1`, `xwayland:force_zero_scaling = true`, `misc:vrr = 0`.
+- `Theme.qml*` canlı üretilir, gitignore'dadır; şablonlar `.example`.

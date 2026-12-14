@@ -1,0 +1,136 @@
+# AGENTS.md — AI Ajanları İçin Zorunlu Kurallar
+
+Bu repo, Arch Linux / CachyOS üzerinde **Hyprland (Lua config) + qs-core (Rust IPC daemon) + Quickshell/QML** tabanlı iki katmanlı bir masaüstü kabuğudur. Her yeni AI oturumu bu dosyayı okumak ve aşağıdaki kurallara uymak zorundadır.
+
+---
+
+## 1. KİLİTLİ DOSYALAR — KESİNLİKLE DOKUNMA
+
+Aşağıdaki 3 dosyada **tek satır bile** değişiklik yapılamaz:
+
+- `qs-core/src/modules/lyrics.rs`
+- `quickshell/.config/quickshell/services/LyricsService.qml`
+- `quickshell/.config/quickshell/bar/IslandMediaContent.qml`
+
+Her commit öncesi doğrulama:
+
+```bash
+cd ~/dotfiles
+git diff --name-only HEAD -- \
+  qs-core/src/modules/lyrics.rs \
+  quickshell/.config/quickshell/services/LyricsService.qml \
+  quickshell/.config/quickshell/bar/IslandMediaContent.qml
+# Çıktı BOŞ olmalı.
+```
+
+---
+
+## 2. DEĞİŞMEZ TASARIM VE TEKNİK KURALLAR
+
+### 2.1 Bento renk paleti (opak monokrom)
+- Arka plan / bar / popup: `#0A0A0C`
+- Yüzey 1 (empty / kart): `#141418`
+- Yüzey 2 / hover: `#1F1F24`
+- Aktif / vurgu / ikon: `#E4E4E8`
+- İkincil metin: `#9A9AA2`
+- Metin: `#D4D4DA`, parlak metin: `#F0F0F4`, kenarlık: `#26262B`
+- Renkler `Theme.qml` tarafından canlı üretilir; QML teması her zaman opaktır (duvar kağıdı rengi arayüze sızmaz). `qs-core` yalnızca Hyprland kenarlığı ve screenshot aracı için `/tmp/qs_theme.json` paletini duvar kağıdından türetir.
+
+### 2.2 `0d7166a` görsel standartları (bozma)
+- `components/ColorizedIcon.qml` yapısına ve bar ikon boyutlarına dokunma.
+- Sağ kapsüldeki 4 kare Kontrol Merkezi menü butonu ikonu: `ColorOverlay` `#E4E4E8`, `opacity: 1.0`.
+- Wi-Fi bağlı ikonu: yumuşak yeşil `#68D391` (kalın varyant sabit).
+- Bluetooth bağlı ikonu: yumuşak mavi `#63B3ED`.
+- Bildirim üst noktası: `#F87171`.
+- Pil yüzdesi formatı: `%77` (yüzde işareti sayının önünde).
+
+### 2.3 Kontrol Merkezi geometri ve animasyon standardı
+- Dış tuval sabit **`312 × 420`** px.
+- İç kapsül genişliği sabit **`304 px`**.
+- Açılış/yükseklik animasyonu: **`400 ms`**, `Easing.OutBack`, `overshoot: 1.4`.
+- Sağ üstten açılır; iç sayfa yükseklikleri `AppState.controlCenterPageHeight()` tek kaynağıdır.
+
+### 2.4 Dinamik Ada, input maskesi ve Esc odağı (`92610d0` / `9af1b88`)
+- `quickshell:island` overlay penceresi `1400 × 640` (`_maxW = min(1400, ekran-2)`, `_maxH = min(640, ekran-16)`), üstte `margins.top: -44`, `exclusiveZone: 0`, `ExclusionMode.Ignore`.
+- **`mask: Region { item: island }`** zorunlu: kapalıyken alttaki pencerelere tıklamayı engellemez.
+- **`HyprlandFocusGrab` KESİNLİKLE KULLANILMAZ** (Hyprland 0.57.2 regresyonu açılan popup'ları `cleared` sanıp anında kapatıyor). Dış tıklama kapatma tek kaynağı **`qs-core` `input` modülü (evdev + `rect_update`/`rect_clear`)** olarak kalır.
+- Açık adada `WlrLayershell.keyboardFocus`: `launcher`/`calendar`/`wallpaper`/`clipboard` için `WlrKeyboardFocus.Exclusive`; diğer açık yüzler için `WlrKeyboardFocus.OnDemand`; kapalıyken `None`.
+- Escape kapatma: `shell.qml` Shortcut + DynamicIsland `Keys.onEscapePressed` + CalendarPopup/AppLauncherPopup odak zinciri korunur (`calendarAddOpen` iken Esc formu kapatır).
+- Popup/launcher `AppState` tek kaynağıdır; `openPopup` aynı isimle tıklamada kapatır ve 300 ms `lastClosedPopup` yarış koruması vardır.
+- HDMI tak-çıkar: `Quickshell.screens` değişiminde ekranı kalkmış popup/OSD durumu güvenle sıfırlanır; `screen == null` güvenli kontrolleri korunur.
+
+### 2.5 Güç profili koruması (`power.rs` / `PowerService.qml`)
+- `qs-core` D-Bus `ActiveProfile` yazımı başarısız olursa `powerprofilesctl set` fallback'i kullanılır.
+- Yerel yazım sonrası **2.5 sn `Power Saver` koruması**: bu süre içinde gelen gecikmiş/eski PPD sinyalleri yok sayılır (`profile_set_at`, `now_ms() - ... < 2500`).
+- `PowerService.qml` içinde `pendingMode` / `_confirmedMode` ve `2500 ms` eski paket filtresi korunur.
+
+### 2.6 `qs-core` uygulama başlatıcı (`apps.rs`)
+- `INVOCATION_ID`, `JOURNAL_STREAM`, `NOTIFY_SOCKET` systemd ortam değişkenleri **komut düzeyinde `env -u ...`** ve `setsid` fallback'inde `env_remove` ile temizlenir (Docker Desktop aksi halde “running under systemd” deyip pencere açmaz).
+- Birincil başlatıcı **`hyprctl dispatch exec -- <komut>`** (Hyprland 0.57 Lua config'de `hl.dsp.exec_cmd("...")` varyantı) ve başarısızsa **temizlenmiş ortamla `setsid sh -c`** fallback'i.
+- Freedesktop `Exec=` alan kodları (`%u %U %f %F %i %c %k %d %D %n %N %v %m`, `%%`) `clean_exec()` ile temizlenir; argümansız kalan `--` ayracı silinir.
+- `Path=` çalışma dizini (`cd '<path>' && ...`), `Terminal=true` için sistem terminali (`$TERMINAL` / `kitty` / `foot` / `alacritty` / `wezterm` / `konsole`) kullanılır.
+- Electron/Chromium tabanlı uygulamalara (`signal-desktop`, `opencode-desktop`, `docker-desktop`, `electron`, `code`/`vscode`, `discord`, `obsidian`, `spotify`, `chromium`, `brave`, `/usr/lib/electron*`) otomatik olarak `--no-sandbox --disable-gpu-sandbox --ozone-platform-hint=auto --disable-gpu` eklenir.
+- `~/.config/electron-flags.conf` (`--no-sandbox`, `--disable-gpu-sandbox`, `--disable-gpu`, `--ozone-platform-hint=auto`) Electron 44 wrapper'ları için genel korumadır.
+- Son çalıştırılan komut `eprintln!("apps_launch: ...")` ile loglanır.
+- `apps_launch` çağrısı QML'den `{ file, exec }` gönderir; `file` varsa güncel `AppIndex` kaydındaki `exec`/`path`/`terminal` kullanılır.
+
+### 2.7 `Theme.qml*` kuralı
+- `quickshell/.config/quickshell/bar/Theme.qml`, `bar/Theme.qml.next`, `lockscreen/Theme.qml` **canlı üretilen** dosyalardır (`qs-core/src/modules/theme.rs` yazar); **git takibine alınmaz** ve `.gitignore` içindedir.
+- Repoda şablonları `.example` uzantısıyla tutulur:
+  - `bar/Theme.qml.example`
+  - `bar/Theme.qml.next.example`
+  - `lockscreen/Theme.qml.example`
+- `Theme.qml*` dosyalarını commit etme; gerekirse sadece `.example` şablonlarını güncelle.
+
+### 2.8 HD köşe / pencere / diğer ironik kurallar
+- Bar kapsüllerinde kenarlık yoktur (`border.width: 0`, `border.color: "transparent"`), `quickshell:bar` `WlrLayer.Top`, `quickshell:island`/`quickshell:popup` `WlrLayer.Overlay`.
+- Bildirim sunucusu Quickshell'dedir; `xfce4-notifyd` ve `kded`/`kwalletd*` user servisleri maskelidir.
+- Monitör: dahili `eDP-1` `1920x1200@60`, `0x0`, scale `1.25`; harici fallback `output=""`, `preferred`, `auto`, `1.0`; `xwayland:force_zero_scaling = true`; `misc:vrr = 0`.
+- Hyprland `hyprland.lua` + `modules/*.lua` (Lua config) kullanır; `monitors_local.lua` makineye özeldir, gitignore'dadır.
+- Servisler: `qs-core.service` (`Restart=on-failure`, `RestartSec=1`, `KillMode=process`), `quickshell.service` (`Restart=on-failure`, `RestartSec=1`, `Wants=qs-core.service` — `Requires` değil ki qs-core restart'ında quickshell durmasın).
+- Docker Desktop testlerinde UI'yi doğrudan GPU ile başlatmak Hyprland'i kilitleyebilir; Docker ayarında `DisableHardwareAcceleration: true` tutulur.
+
+---
+
+## 3. HER DEĞİŞİKLİK SONRASI ZORUNLU DOĞRULAMA
+
+```bash
+# 1) Rust derlemesi ve binary güncelleme
+cd ~/dotfiles/qs-core && cargo build --release
+systemctl --user stop qs-core && sleep 0.7
+cp ~/dotfiles/qs-core/target/release/qs-core ~/.local/bin/qs-core
+systemctl --user start qs-core
+
+# 2) Servisleri yeniden başlat (quickshell ayrı; qs-core restart'ı onu durdurmaz)
+systemctl --user restart qs-core quickshell
+systemctl --user is-active qs-core quickshell
+
+# 3) QML hataları = 0
+journalctl --user -u quickshell --no-pager --since "2 min ago" \
+  | grep -aciE "TypeError|ReferenceError|Binding loop|is not a function|Cannot read"
+# Çıktı 0 olmalı.
+
+# 4) Kilitli dosya kontrolü (çıktı boş olmalı)
+cd ~/dotfiles && git diff --name-only HEAD -- \
+  qs-core/src/modules/lyrics.rs \
+  quickshell/.config/quickshell/services/LyricsService.qml \
+  quickshell/.config/quickshell/bar/IslandMediaContent.qml
+
+# 5) Kirli çalışma dizini bırakma
+git status --short   # temiz olmalı (Theme.qml* gitignore sayesinde görünmez)
+```
+
+Ek kontroller:
+- `hyprctl configerrors` boş olmalı.
+- Lua dosyaları: `luac -p hyprland/.config/hypr/modules/*.lua`.
+- `hyprctl clients` / `quickshell ipc show` ile bar ve popup'lar (Takvim, Launcher, Wallpaper) açılıp hemen kapanmıyor mu bak.
+- `cargo clippy`/`cargo build --release` uyarısız olmalı.
+
+---
+
+## 4. ÇALIŞMA TARZI
+- Türkçe iletişim kur.
+- Değişiklikleri küçük, açıklayıcı commit'ler halinde yap; commit mesajları Türkçe özet içersin.
+- Kullanıcının mevcut çalışmasını (bilinmeyen dosyalar) silme/üzerine yazma; önce `git status` ve `git diff` incele.
+- Kilitli dosyalara dokunma; gerekirse kullanıcıya sor.
+- Yeni dokümantasyon/komut değişikliğinde `README.md` ve bu `AGENTS.md` dosyalarını güncelle.
