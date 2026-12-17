@@ -10,10 +10,11 @@ Type=simple
 # Canlı tema dosyası yoksa son/örnek temayı geri yükle (qs-core generate_auto()
 # 600 ms sonra günceller; ilk açılışta QML import'u Theme.qml bulmalı).
 ExecStartPre=/bin/sh -c 'if [ ! -f %h/.config/quickshell/bar/Theme.qml ]; then cp %h/.config/quickshell/bar/Theme.qml.next %h/.config/quickshell/bar/Theme.qml 2>/dev/null || cp %h/.config/quickshell/bar/Theme.qml.next.example %h/.config/quickshell/bar/Theme.qml; fi; [ -f %h/.config/quickshell/lockscreen/Theme.qml ] || cp %h/.config/quickshell/lockscreen/Theme.qml.example %h/.config/quickshell/lockscreen/Theme.qml'
-ExecStart=/usr/bin/quickshell -p %h/.config/quickshell/shell.qml --no-color
+ExecStart=%h/.local/bin/quickshell -p %h/.config/quickshell/shell.qml --no-color
 Restart=on-failure
 RestartSec=1
 Environment=QT_QPA_PLATFORMTHEME=
+Environment=QML_IMPORT_PATH=%h/.local/lib/noctalia-qs/lib/qt6/qml
 
 [Install]
 WantedBy=graphical-session.target
