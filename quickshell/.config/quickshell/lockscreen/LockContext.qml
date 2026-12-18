@@ -9,20 +9,75 @@ Scope {
 
 	property string currentText: ""
 	property bool unlockInProgress: false
+	property bool fpActive: false
+	property bool passwordAuth: false
 	property bool showFailure: false
 	property string failMessage: ""
 
-	onCurrentTextChanged: showFailure = false
+	function _showFailure(message) {
+		root.showFailure = true
+		root.failMessage = message
+		root.failed()
+	}
+
+	// Kilit açıldığında ve Enter'a boş alanda basıldığında tek seferlik
+	// parmak izi denemesi başlat. Başarısız olunca otomatik tekrar yok.
+	function startFingerprint() {
+		if (root.unlockInProgress || root.fpActive || root.passwordAuth) return
+		if (root.currentText.length > 0) return
+		root.showFailure = false
+		root.failMessage = ""
+		root.fpActive = true
+		root.unlockInProgress = true
+		if (!fpPam.start()) {
+			root.fpActive = false
+			root.unlockInProgress = false
+			root._showFailure("Parmak izi başlatılamadı")
+		}
+	}
+
+	function cancelFingerprint() {
+		if (!root.fpActive) return
+		root.fpActive = false
+		root.unlockInProgress = false
+		fpPam.abort()
+	}
+
+	onCurrentTextChanged: {
+		// Şifre yazılmaya başlandığı anda parmak izi oturumunu iptal et;
+		// kullanıcı sadece şifre alanında kalsın.
+		if (currentText.length > 0) {
+			root.showFailure = false
+			root.failMessage = ""
+			root.cancelFingerprint()
+		}
+	}
+
+	Component.onCompleted: initialFingerprint.restart()
+
+	Timer {
+		id: initialFingerprint
+		interval: 350
+		repeat: false
+		onTriggered: root.startFingerprint()
+	}
 
 	function tryUnlock() {
-		// Aynı anda iki PAM oturumu (şifre + parmak izi) başlatma.
-		if (root.unlockInProgress) return
-		root.unlockInProgress = true
+		if (root.passwordAuth) return
 		if (currentText === "") {
-			root.showFailure = false
-			fpPam.start()
+			// Boş alanda Enter: parmak izini (tekrar) tek seferlik başlat.
+			root.startFingerprint()
 		} else {
-			pam.start()
+			root.cancelFingerprint()
+			root.showFailure = false
+			root.failMessage = ""
+			root.passwordAuth = true
+			root.unlockInProgress = true
+			if (!pam.start()) {
+				root.passwordAuth = false
+				root.unlockInProgress = false
+				root._showFailure("Şifre doğrulanamadı")
+			}
 		}
 	}
 
@@ -38,25 +93,26 @@ Scope {
 		}
 
 		onCompleted: result => {
+			if (!root.passwordAuth) return
+			root.passwordAuth = false
+			root.unlockInProgress = false
 			if (result == PamResult.Success) {
+				root.showFailure = false
 				root.unlocked()
 			} else {
 				root.currentText = ""
-				root.failMessage = result == PamResult.MaxTries
+				root._showFailure(result == PamResult.MaxTries
 					? "Maksimum deneme sayısına ulaşıldı"
-					: "Yanlış şifre"
-				root.showFailure = true
-				root.failed()
+					: "Yanlış şifre")
 			}
-			root.unlockInProgress = false
 		}
 
-		onError: (error, message) => {
-			root.currentText = ""
-			root.failMessage = message || "PAM hatası: " + error
-			root.showFailure = true
+		onError: error => {
+			if (!root.passwordAuth) return
+			root.passwordAuth = false
 			root.unlockInProgress = false
-			root.failed()
+			root.currentText = ""
+			root._showFailure("PAM hatası: " + PamError.toString(error))
 		}
 	}
 
@@ -65,24 +121,31 @@ Scope {
 		configDirectory: "pam"
 		config: "fingerprint.conf"
 
-		onCompleted: result => {
-			if (result == PamResult.Success) {
-				root.unlocked()
-			} else {
-				root.currentText = ""
-				root.failMessage = "Parmak izi tanınmadı"
-				root.showFailure = true
-				root.failed()
-			}
-			root.unlockInProgress = false
+		onPamMessage: {
+			// pam_fprintd bilgi mesajları; yanıt gerektirmez.
 		}
 
-		onError: (error, message) => {
-			root.currentText = ""
-			root.failMessage = message || "Parmak izi hatası: " + error
-			root.showFailure = true
+		onCompleted: result => {
+			// İptal edilmiş/eski bir parmak izi oturumunun geç dönen
+			// sonucu şifre alanına veya yeni denemeye karışmasın.
+			if (!root.fpActive) return
+			root.fpActive = false
 			root.unlockInProgress = false
-			root.failed()
+			if (root.currentText.length > 0 || root.passwordAuth) return
+			if (result == PamResult.Success) {
+				root.showFailure = false
+				root.unlocked()
+			} else {
+				root._showFailure("Parmak izi okunamadı")
+			}
+		}
+
+		onError: error => {
+			if (!root.fpActive) return
+			root.fpActive = false
+			root.unlockInProgress = false
+			if (root.currentText.length > 0 || root.passwordAuth) return
+			root._showFailure("Parmak izi okunamadı")
 		}
 	}
 }

@@ -156,7 +156,7 @@ Rectangle {
 				id: passwordBox
 				width: parent.width; height: 52; padding: 0
 				focus: true
-				enabled: !root.context.unlockInProgress
+				enabled: !root.context.passwordAuth
 				echoMode: TextInput.Password
 				passwordCharacter: " "
 				inputMethodHints: Qt.ImhSensitiveData
@@ -199,11 +199,25 @@ Rectangle {
 
 				onTextChanged: root.context.currentText = this.text
 				onAccepted: root.context.tryUnlock()
+				Component.onCompleted: forceActiveFocus()
+
+				Keys.onEscapePressed: (event) => {
+					_sleepProc.running = true
+					event.accepted = true
+				}
 
 				Connections {
 					target: root.context
 					function onShowFailureChanged() {
 						if (root.context.showFailure) shakeAnim.start()
+					}
+					function onFpActiveChanged() {
+						if (!root.context.fpActive && !root.context.passwordAuth)
+							Qt.callLater(function() { passwordBox.forceActiveFocus() })
+					}
+					function onPasswordAuthChanged() {
+						if (!root.context.passwordAuth && !root.context.fpActive)
+							Qt.callLater(function() { passwordBox.forceActiveFocus() })
 					}
 				}
 
@@ -257,7 +271,7 @@ Rectangle {
 				Text {
 					anchors { top: parent.bottom; topMargin: root.context.showFailure ? 26 : 10; horizontalCenter: parent.horizontalCenter }
 					visible: root.context.unlockInProgress
-					text: "Doğrulanıyor..."
+					text: root.context.fpActive ? "Parmak izi okunuyor..." : "Doğrulanıyor..."
 					color: mutedColor; font.pixelSize: 10; font.family: fontFamily
 					opacity: root.context.unlockInProgress ? 1 : 0
 					Behavior on opacity { NumberAnimation { duration: 200 } }
