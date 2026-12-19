@@ -29,6 +29,14 @@ Item {
         ? LyricsService.artPath
         : (PlayerService.artUrl !== "" ? PlayerService.artUrl : icons + "default_art.jpg")
 
+    // Albüm kapağı kenarlarından türetilen ambilight renkleri (qs-core).
+    readonly property var artGlow: LyricsService.artGlow || ({})
+    readonly property bool hasArtGlow: !!(artGlow && artGlow.left)
+    readonly property color glowLeft: hasArtGlow ? String(artGlow.left) : "transparent"
+    readonly property color glowRight: hasArtGlow ? String(artGlow.right) : "transparent"
+    readonly property color glowTop: hasArtGlow ? String(artGlow.top) : "transparent"
+    readonly property color glowBottom: hasArtGlow ? String(artGlow.bottom) : "transparent"
+
     readonly property bool syncedMode: LyricsService.found && LyricsService.synced
         && LyricsService.lines.length > 0
     readonly property real playRate: hasPlayer ? Math.max(0.1, player.rate || 1) : 1
@@ -388,6 +396,83 @@ Item {
         id: coverRoot
         property string source: ""
         width: 172; height: 172
+
+        // Kapak kenar renklerinden yumuşak ambilight halesi.
+        Item {
+            id: glowLayer
+            x: -24; y: -14
+            width: coverRoot.width + 48
+            height: coverRoot.height + 24
+            opacity: root.hasArtGlow ? 1 : 0
+            visible: opacity > 0
+            Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+
+            Item {
+                id: glowSource
+                anchors.fill: parent
+                visible: false
+
+                Rectangle { // sol kenar
+                    x: 0; y: 0; width: 24; height: parent.height
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop {
+                            position: 1.0
+                            color: root.glowLeft
+                            Behavior on color { ColorAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+                Rectangle { // sağ kenar
+                    x: glowSource.width - 24; y: 0; width: 24; height: parent.height
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop {
+                            position: 0.0
+                            color: root.glowRight
+                            Behavior on color { ColorAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                        }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
+                Rectangle { // üst kenar
+                    x: 24; y: 0; width: coverRoot.width; height: 14
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop { position: 0.0; color: "transparent" }
+                        GradientStop {
+                            position: 1.0
+                            color: root.glowTop
+                            Behavior on color { ColorAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                        }
+                    }
+                }
+                Rectangle { // alt kenar
+                    x: 24; y: 14 + coverRoot.height
+                    width: coverRoot.width; height: 10
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop {
+                            position: 0.0
+                            color: root.glowBottom
+                            Behavior on color { ColorAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                        }
+                        GradientStop { position: 1.0; color: "transparent" }
+                    }
+                }
+            }
+
+            MultiEffect {
+                anchors.fill: glowSource
+                source: glowSource
+                blurEnabled: true
+                blurMax: 22
+                blur: 0.95
+                autoPaddingEnabled: false
+                opacity: 0.58
+            }
+        }
 
         Image {
             id: coverImage
