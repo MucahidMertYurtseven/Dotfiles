@@ -772,7 +772,7 @@ Item {
             Rectangle {
                 anchors.top: parent.top
                 width: parent.width
-                height: 32
+                height: 40
                 z: 10
                 enabled: false
                 gradient: Gradient {
