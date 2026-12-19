@@ -46,8 +46,6 @@ pub struct LyricsData {
     pub found: bool,
     pub synced: bool,
     pub art_path: Option<String>,
-    #[serde(default)]
-    pub art_glow: Value,
     pub lines: Vec<LyricLine>,
 }
 
@@ -172,7 +170,6 @@ fn empty_data(key: &str) -> LyricsData {
         found: false,
         synced: false,
         art_path: None,
-        art_glow: Value::Null,
         lines: Vec::new(),
     }
 }
@@ -195,10 +192,7 @@ fn build_payload(
     let duration_ms = (duration.max(0.0) * 1000.0) as u64;
     let (found, synced, lines) =
         fetch_lyrics(&agent, title, artist, album, duration, duration_ms, video_id, ytm_active);
-    let (art_path, art_glow) = match cache_art(art_dir, art_url) {
-        Some((path, glow)) => (Some(path), glow),
-        None => (None, Value::Null),
-    };
+    let art_path = cache_art(art_dir, art_url);
     let segments = find_instrumentals(&lines, duration_ms);
     // Enstrümantal (♪) satırları UI'a hiç gönderme: söz listesinin
     // yüksekliği/kaydırması yalnızca söylenen sözlerden oluşsun.
@@ -212,7 +206,6 @@ fn build_payload(
         found,
         synced,
         art_path,
-        art_glow,
         lines,
     }
 }
@@ -1607,21 +1600,16 @@ async fn handle_art(hub: &Hub, state: &Arc<Lyrics>, args: &Value) {
     let hub = hub.clone();
     tokio::spawn(async move {
         let url = art_url.clone();
-        let cached = tokio::task::spawn_blocking(move || cache_art(&dir, &url))
+        let path = tokio::task::spawn_blocking(move || cache_art(&dir, &url))
             .await
             .ok()
             .flatten();
-        let (path, art_glow) = match cached {
-            Some((path, glow)) => (Some(path), glow),
-            None => (None, Value::Null),
-        };
         hub.publish(
             "art",
             json!({
                 "requestId": request_id,
                 "artUrl": art_url,
-                "path": path,
-                "artGlow": art_glow
+                "path": path
             }),
         )
         .await;
@@ -1647,7 +1635,7 @@ fn read_cache(cache_dir: &Path, key: &str) -> Option<LyricsData> {
     Some(data)
 }
 
-fn cache_art(dir: &Path, art_url: &str) -> Option<(String, Value)> {
+fn cache_art(dir: &Path, art_url: &str) -> Option<String> {
     let art_url = art_url.trim();
     if art_url.is_empty() || art_url.starts_with("data:") {
         return None;
@@ -1657,8 +1645,7 @@ fn cache_art(dir: &Path, art_url: &str) -> Option<(String, Value)> {
     let out = dir.join(format!("{hash}.png"));
     if let Ok(meta) = fs::metadata(&out) {
         if meta.len() > 0 && image::image_dimensions(&out).is_ok() {
-            let glow = extract_art_glow(&out).unwrap_or(Value::Null);
-            return Some((file_url(&out), glow));
+            return Some(file_url(&out));
         }
     }
     let bytes = if let Some(path) = art_url.strip_prefix("file://") {
@@ -1690,95 +1677,7 @@ fn cache_art(dir: &Path, art_url: &str) -> Option<(String, Value)> {
     let tmp = dir.join(format!("{hash}.{}.tmp.png", std::process::id()));
     rgba.save(&tmp).ok()?;
     fs::rename(&tmp, &out).ok()?;
-    let glow = extract_art_glow(&out).unwrap_or(Value::Null);
-    Some((file_url(&out), glow))
-}
-
-/// Albüm kapağının sol/sağ/üst/alt kenar bantlarından ambilight renkleri çıkar.
-/// Dış 1 px atlanır; düşük alfa ve koyu kenarlar için genel ortalama renk yedeği kullanılır.
-fn extract_art_glow(path: &Path) -> Option<Value> {
-    let img = image::open(path).ok()?.to_rgba8();
-    edge_glow_from_image(&img)
-}
-
-fn edge_glow_from_image(img: &image::RgbaImage) -> Option<Value> {
-    let small = image::imageops::resize(img, 64, 64, image::imageops::FilterType::Triangle);
-    let mut sides = [[0.0f64; 4]; 4]; // sol, sağ, üst, alt (rgb + ağırlık)
-    let mut overall = [0.0f64; 4];
-    for (x, y, px) in small.enumerate_pixels() {
-        add_glow_pixel(&mut overall, px);
-        if (1..=4).contains(&x) {
-            add_glow_pixel(&mut sides[0], px);
-        }
-        if (59..=62).contains(&x) {
-            add_glow_pixel(&mut sides[1], px);
-        }
-        if (1..=4).contains(&y) {
-            add_glow_pixel(&mut sides[2], px);
-        }
-        if (59..=62).contains(&y) {
-            add_glow_pixel(&mut sides[3], px);
-        }
-    }
-    let avg = glow_rgb(&overall, None)?;
-    let make = |acc: &[f64; 4]| {
-        let rgb = glow_rgb(acc, Some(avg)).unwrap_or(avg);
-        glow_hex(rgb)
-    };
-    Some(json!({
-        "left": make(&sides[0]),
-        "right": make(&sides[1]),
-        "top": make(&sides[2]),
-        "bottom": make(&sides[3]),
-        "avg": glow_hex(avg),
-    }))
-}
-
-fn add_glow_pixel(acc: &mut [f64; 4], px: &image::Rgba<u8>) {
-    let a = px[3] as f64 / 255.0;
-    if a <= 0.02 {
-        return;
-    }
-    acc[0] += px[0] as f64 * a;
-    acc[1] += px[1] as f64 * a;
-    acc[2] += px[2] as f64 * a;
-    acc[3] += a;
-}
-
-fn glow_rgb(acc: &[f64; 4], fallback: Option<[f64; 3]>) -> Option<[f64; 3]> {
-    if acc[3] > 0.5 {
-        let rgb = [
-            acc[0] / acc[3],
-            acc[1] / acc[3],
-            acc[2] / acc[3],
-        ];
-        if rgb[0].max(rgb[1]).max(rgb[2]) > 8.0 {
-            return Some(rgb);
-        }
-    }
-    fallback
-}
-
-fn glow_hex(rgb: [f64; 3]) -> String {
-    let avg = (rgb[0] + rgb[1] + rgb[2]) / 3.0;
-    let sat = 1.45;
-    let mut r = avg + (rgb[0] - avg) * sat;
-    let mut g = avg + (rgb[1] - avg) * sat;
-    let mut b = avg + (rgb[2] - avg) * sat;
-    // Koyu kenar renklerini LED halesi görünür olacak kadar aydınlat.
-    let mx = r.max(g).max(b);
-    if mx > 0.5 && mx < 150.0 {
-        let k = 150.0 / mx;
-        r *= k;
-        g *= k;
-        b *= k;
-    }
-    format!(
-        "#{:02x}{:02x}{:02x}",
-        r.clamp(0.0, 255.0).round() as u8,
-        g.clamp(0.0, 255.0).round() as u8,
-        b.clamp(0.0, 255.0).round() as u8
-    )
+    Some(file_url(&out))
 }
 
 fn file_url(path: &Path) -> String {

@@ -15,7 +15,6 @@ Item {
     property bool found: false
     property bool synced: false
     property string artPath: ""
-    property var artGlow: ({})
     property var lines: []
     property var instrumentalSegments: []
     property real positionMs: 0
@@ -41,7 +40,6 @@ Item {
         lines = []
         instrumentalSegments = []
         artPath = ""
-        artGlow = ({})
     }
 
     // Şarkı geçişinde eski sözleri beklemeden bırak; uçuştaki cevabı geçersiz kıl.
@@ -53,7 +51,6 @@ Item {
         lines = []
         instrumentalSegments = []
         artPath = ""
-        artGlow = ({})
     }
 
     function request() {
@@ -71,7 +68,6 @@ Item {
         lines = []
         instrumentalSegments = []
         artPath = ""
-        artGlow = ({})
         var sent = core.send("lyrics_fetch", {
             requestId: requestSeq,
             title: PlayerService.trackTitle || "",
@@ -126,7 +122,6 @@ Item {
             if (!data || data.requestId === undefined || data.requestId !== root.requestSeq) return
             if (topic === "art") {
                 if (data.path) root.artPath = String(data.path)
-                root.artGlow = data.artGlow || ({})
                 return
             }
             if (topic !== "lyrics") return
@@ -145,7 +140,6 @@ Item {
             root.lines = vocalLines
             root.instrumentalSegments = []
             if (data.artPath) root.artPath = String(data.artPath)
-            if (data.artGlow) root.artGlow = data.artGlow
         }
     }
 
