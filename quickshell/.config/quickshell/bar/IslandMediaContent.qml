@@ -823,7 +823,7 @@ Item {
                     onClicked: if (root.player) root.player.shuffle = !root.player.shuffle
                 }
                 Ctl {
-                    iconFile: "media-skip-backward-symbolic.svg"; iconSize: 16
+                    iconFile: "media-skip-backward-symbolic.svg"; iconSize: 18
                     available: root.hasPlayer
                     onClicked: if (root.player) root.player.previous()
                 }
@@ -836,7 +836,7 @@ Item {
                     onClicked: if (root.player) root.player.togglePlaying()
                 }
                 Ctl {
-                    iconFile: "media-skip-forward-symbolic.svg"; iconSize: 16
+                    iconFile: "media-skip-forward-symbolic.svg"; iconSize: 18
                     available: root.hasPlayer
                     onClicked: if (root.player) root.player.next()
                 }
