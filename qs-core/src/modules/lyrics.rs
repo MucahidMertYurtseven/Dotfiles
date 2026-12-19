@@ -9,6 +9,38 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+// Ekran görüntüsündeki ytm-rs kaynak sırası; NetEase varsayılan olarak kapalı.
+const YTM_PROVIDER_ORDER: &[(&str, bool)] = &[
+    ("BLyricsRich", true),
+    ("UnisonRich", true),
+    ("BinimumRich", true),
+    ("UnisonWord", true),
+    ("PortatoRich", true),
+    ("NeteaseWord", false),
+    ("BLyricsSynced", true),
+    ("UnisonSynced", true),
+    ("BinimumSynced", true),
+    ("LrclibSynced", true),
+    ("LegatoSynced", true),
+    ("NeteaseSynced", false),
+    ("OriginalRetimed", true),
+    ("UnisonPlain", true),
+    ("LrclibPlain", true),
+    ("NeteasePlain", false),
+    ("YoutubePlain", true),
+];
+
+const NETEASE_FALLBACK_ENABLED: bool = false;
+// Doğrudan LRCLib / YouTube plain yedeklerinin sıradaki konumu.
+const LRCLIB_PLAIN_RANK: usize = 14;
+const YOUTUBE_PLAIN_RANK: usize = 16;
+
+fn ytm_provider_rank(provider: &str) -> Option<usize> {
+    YTM_PROVIDER_ORDER
+        .iter()
+        .position(|(name, enabled)| *enabled && *name == provider)
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LyricWord {
@@ -450,36 +482,40 @@ fn fetch_lyrics(
     video_id: Option<String>,
     ytm_active: bool,
 ) -> (bool, bool, Vec<LyricLine>) {
-    // 1) ytm-rs yerel cache/verisi (YouTube Music rich/line lyrics)
+    // 1) ytm-rs yerel çoklu kaynak cache'i (ekran görüntüsündeki öncelik sırasıyla)
     let mut resolved_video = video_id.clone();
-    let mut local_lines = fetch_ytm_local(title, artist, resolved_video.as_deref(), duration);
-    if local_lines.is_none() && ytm_active {
+    let mut local_ytm = fetch_ytm_local(title, artist, resolved_video.as_deref(), duration);
+    if local_ytm.is_none() && ytm_active {
         // ytm-rs yeni şarkıya geçtiğinde cache dosyası birkaç yüz ms sonra yazılabilir.
         for _ in 0..3 {
             std::thread::sleep(Duration::from_millis(350));
-            local_lines = fetch_ytm_local(title, artist, resolved_video.as_deref(), duration);
-            if local_lines.is_some() {
+            local_ytm = fetch_ytm_local(title, artist, resolved_video.as_deref(), duration);
+            if local_ytm.is_some() {
                 break;
             }
         }
     }
-    if local_lines.is_none() && resolved_video.is_none() {
+    if local_ytm.is_none() && resolved_video.is_none() {
         // Kuyrukta yoksa başlık + sanatçı ile video kimliğini çöz ve
         // aynı kimliğin yerel ytm-rs cache dosyasını doğrudan dene.
         resolved_video = search_video_id(agent, title, artist);
         if let Some(id) = resolved_video.as_deref() {
-            local_lines = fetch_ytm_local(title, artist, Some(id), duration);
+            local_ytm = fetch_ytm_local(title, artist, Some(id), duration);
         }
     }
-    if let Some(lines) = local_lines {
+    let mut local_plain: Option<(usize, Vec<LyricLine>)> = None;
+    if let Some((rank, lines)) = local_ytm {
         if has_timing(&lines) {
             return (true, true, lines);
         }
+        local_plain = Some((rank, lines));
     }
-    // 2) NetEase YRC (word-level timings)
-    if let Some(lines) = fetch_netease(agent, title, artist, duration_ms) {
-        if !lines.is_empty() {
-            return (true, true, lines);
+    // 2) NetEase YRC (word-level timings) — ekran görüntüsünde kapalı.
+    if NETEASE_FALLBACK_ENABLED {
+        if let Some(lines) = fetch_netease(agent, title, artist, duration_ms) {
+            if !lines.is_empty() {
+                return (true, true, lines);
+            }
         }
     }
 
@@ -551,17 +587,30 @@ fn fetch_lyrics(
             return (true, true, lines);
         }
     }
+    let mut best_plain = local_plain;
+    if let Some(text) = plain {
+        let lines = parse_plain(&text);
+        if !lines.is_empty()
+            && best_plain
+                .as_ref()
+                .map_or(true, |(rank, _)| LRCLIB_PLAIN_RANK < *rank)
+        {
+            best_plain = Some((LRCLIB_PLAIN_RANK, lines));
+        }
+    }
     let resolved_video = resolved_video.or_else(|| search_video_id(agent, title, artist));
     if let Some(id) = resolved_video {
         if let Some(lines) = inner_tube_plain(agent, &id, title, duration_ms) {
-            return (true, false, lines);
+            if best_plain
+                .as_ref()
+                .map_or(true, |(rank, _)| YOUTUBE_PLAIN_RANK < *rank)
+            {
+                best_plain = Some((YOUTUBE_PLAIN_RANK, lines));
+            }
         }
     }
-    if let Some(text) = plain {
-        let lines = parse_plain(&text);
-        if !lines.is_empty() {
-            return (true, false, lines);
-        }
+    if let Some((_, lines)) = best_plain {
+        return (true, false, lines);
     }
     (false, false, Vec::new())
 }
@@ -860,14 +909,15 @@ fn fetch_ytm_local(
     artist: &str,
     known_video_id: Option<&str>,
     duration: f64,
-) -> Option<Vec<LyricLine>> {
+) -> Option<(usize, Vec<LyricLine>)> {
     let home = PathBuf::from(std::env::var("HOME").ok()?);
     let video_id = known_video_id
         .map(|s| s.to_string())
         .or_else(|| ytm_current_video_id(&home, title, artist, duration))?;
     let dir = home.join(".local/share/ytm-rs/lyrics_cache");
     let prefix = format!("{video_id}-");
-    let mut best: Option<(usize, Vec<LyricLine>)> = None;
+    // (sağlayıcı sırası, kalite puanı, satırlar)
+    let mut best: Option<(usize, usize, Vec<LyricLine>)> = None;
     for entry in fs::read_dir(dir).ok()?.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         if !name.starts_with(&prefix) || !name.ends_with(".json.gz") {
@@ -887,6 +937,13 @@ fn fetch_ytm_local(
             continue;
         };
         for source in sources {
+            let provider = source
+                .get("provider")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let Some(rank) = ytm_provider_rank(provider) else {
+                continue;
+            };
             let lines = parse_ytm_source(source);
             if lines.is_empty() {
                 continue;
@@ -905,25 +962,26 @@ fn fetch_ytm_local(
                         .sum()
                 })
                 .unwrap_or(0);
-            let sync_rank = match source.get("sync").and_then(|v| v.as_str()) {
-                Some("Word") => 200_000,
-                Some("Line") => 100_000,
-                _ => 0,
+            let score = raw_parts * 10 + lines.len();
+            let better = match &best {
+                None => true,
+                Some((best_rank, best_score, _)) => {
+                    rank < *best_rank || (rank == *best_rank && score > *best_score)
+                }
             };
-            let score = sync_rank + raw_parts * 10 + lines.len();
-            if best.as_ref().map(|(s, _)| score > *s).unwrap_or(true) {
-                best = Some((score, lines));
+            if better {
+                best = Some((rank, score, lines));
             }
         }
     }
-    let lines = best.map(|(_, lines)| lines)?;
+    let (rank, _, lines) = best?;
     if !lines
         .iter()
         .any(|line| !line.is_instrumental && !line.text.trim().is_empty())
     {
         return None;
     }
-    Some(lines)
+    Some((rank, lines))
 }
 
 fn ytm_current_video_id(
@@ -1195,17 +1253,41 @@ fn parse_ytm_parts(parts: Option<&Value>) -> Vec<LyricWord> {
     };
     for part in parts {
         let text = part.get("text").and_then(|v| v.as_str()).unwrap_or("");
-        let start = part.get("start").and_then(|v| v.as_u64()).unwrap_or(0);
-        let dur = part.get("dur").and_then(|v| v.as_u64()).unwrap_or(0);
         if text.trim().is_empty() {
             flush(&mut current, &mut words);
             continue;
         }
-        if let Some((_, end, word)) = current.as_mut() {
-            word.push_str(text);
-            *end = start + dur;
-        } else {
-            current = Some((start, start + dur, text.to_string()));
+        let start = part.get("start").and_then(|v| v.as_u64()).unwrap_or(0);
+        let dur = part.get("dur").and_then(|v| v.as_u64()).unwrap_or(0);
+        let chars: Vec<char> = text.chars().collect();
+        let total = chars.len().max(1) as u128;
+        let mut i = 0usize;
+        let mut ends_with_space = false;
+        while i < chars.len() {
+            let is_space = chars[i].is_whitespace();
+            let mut j = i + 1;
+            while j < chars.len() && chars[j].is_whitespace() == is_space {
+                j += 1;
+            }
+            ends_with_space = is_space && j == chars.len();
+            if is_space {
+                flush(&mut current, &mut words);
+            } else {
+                let seg: String = chars[i..j].iter().collect();
+                let seg_start = start + ((dur as u128 * i as u128) / total) as u64;
+                let seg_end = (start + ((dur as u128 * j as u128) / total) as u64)
+                    .max(seg_start + 1);
+                if let Some((_, end, word)) = current.as_mut() {
+                    word.push_str(&seg);
+                    *end = (*end).max(seg_end);
+                } else {
+                    current = Some((seg_start, seg_end, seg));
+                }
+            }
+            i = j;
+        }
+        if ends_with_space {
+            flush(&mut current, &mut words);
         }
     }
     flush(&mut current, &mut words);
@@ -1570,7 +1652,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v9|{}|{}|{}|{}|{}|{}",
+        "v10|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -1887,5 +1969,44 @@ mod tests {
         let decoded = decode_ron_string(r#"{"title":"LUPI\'O","q":"a\"b"}"#).unwrap();
         assert!(decoded.contains("LUPI'O"));
         assert!(decoded.contains("a\"b"));
+    }
+
+    #[test]
+    fn ytm_provider_priority_matches_source_order() {
+        let rank = |name| ytm_provider_rank(name).unwrap();
+        assert!(rank("BLyricsRich") < rank("UnisonRich"));
+        assert!(rank("UnisonRich") < rank("BinimumRich"));
+        assert!(rank("BinimumRich") < rank("UnisonWord"));
+        assert!(rank("UnisonWord") < rank("PortatoRich"));
+        assert!(rank("PortatoRich") < rank("BLyricsSynced"));
+        assert!(rank("BLyricsSynced") < rank("UnisonSynced"));
+        assert!(rank("UnisonSynced") < rank("BinimumSynced"));
+        assert!(rank("BinimumSynced") < rank("LrclibSynced"));
+        assert!(rank("LrclibSynced") < rank("LegatoSynced"));
+        assert!(rank("LegatoSynced") < rank("OriginalRetimed"));
+        assert!(rank("OriginalRetimed") < rank("UnisonPlain"));
+        assert!(rank("UnisonPlain") < rank("LrclibPlain"));
+        assert!(rank("LrclibPlain") < rank("YoutubePlain"));
+        assert_eq!(ytm_provider_rank("NeteaseWord"), None);
+        assert_eq!(ytm_provider_rank("NeteaseSynced"), None);
+        assert_eq!(ytm_provider_rank("NeteasePlain"), None);
+    }
+
+    #[test]
+    fn ytm_parts_split_space_delimited_words() {
+        let parts = json!([
+            {"start": 1000, "dur": 200, "text": "It "},
+            {"start": 1200, "dur": 300, "text": "was "},
+            {"start": 1500, "dur": 100, "text": "com"},
+            {"start": 1600, "dur": 200, "text": "ing "},
+            {"start": 1800, "dur": 100, "text": "to "},
+            {"start": 1900, "dur": 100, "text": "an "},
+            {"start": 2000, "dur": 200, "text": "end "}
+        ]);
+        let words = parse_ytm_parts(Some(&parts));
+        let texts: Vec<&str> = words.iter().map(|w| w.word.as_str()).collect();
+        assert_eq!(texts, vec!["It", "was", "coming", "to", "an", "end"]);
+        assert_eq!(words[2].start_ms, 1500);
+        assert_eq!(words[2].end_ms, 1750);
     }
 }

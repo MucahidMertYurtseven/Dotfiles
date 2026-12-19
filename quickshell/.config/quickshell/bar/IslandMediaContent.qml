@@ -499,6 +499,10 @@ Item {
             ListView {
                 id: lyricsList
                 anchors.fill: parent
+                // Gölge/gradyan şeritleri metnin üstüne binmesin: yazı alanı
+                // üstten ve alttan sabit 16 px içeride kalır.
+                anchors.topMargin: 16
+                anchors.bottomMargin: 16
                 clip: true
                 spacing: 4
                 leftMargin: 0
@@ -506,28 +510,89 @@ Item {
                 reuseItems: false
                 model: LyricsService.lines
                 currentIndex: Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs))
-                highlightFollowsCurrentItem: true
+                // Kullanıcı elle gezinirken otomatik takip ve zorunlu ortalamayı kapat.
+                property bool browsing: false
+                readonly property int centerInset: Math.max(0, Math.round((height - 40) / 2))
+                highlightFollowsCurrentItem: !browsing
                 highlightMoveDuration: 320
                 highlightMoveVelocity: -1
                 // Aktif söz her zaman dikey merkezde kalır; ilk satır da
                 // ortada başlar, son satır ortada bitirir.
-                highlightRangeMode: ListView.StrictlyEnforceRange
-                preferredHighlightBegin: Math.round((lyricsContainer.height - 40) / 2)
-                preferredHighlightEnd: Math.round((lyricsContainer.height - 40) / 2) + 40
+                highlightRangeMode: browsing
+                    ? ListView.NoHighlightRange
+                    : ListView.StrictlyEnforceRange
+                preferredHighlightBegin: centerInset
+                preferredHighlightEnd: centerInset + 40
                 header: Item {
                     width: lyricsList.width
-                    height: Math.max(0, Math.round((lyricsContainer.height - 40) / 2))
+                    height: lyricsList.centerInset
                 }
                 footer: Item {
                     width: lyricsList.width
-                    height: Math.max(0, Math.round((lyricsContainer.height - 40) / 2))
+                    height: lyricsList.centerInset
                 }
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
 
                 highlight: Item { width: lyricsList.width; height: 40 }
                 Behavior on contentY {
+                    enabled: !lyricsList.browsing
                     NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+                }
+
+                readonly property bool currentBelow: {
+                    if (!currentItem)
+                        return false
+                    var target = currentItem.y + currentItem.height / 2 - height / 2
+                    return target > contentY + 1
+                }
+
+                function _recenter() {
+                    if (browsing || count <= 0)
+                        return
+                    positionViewAtIndex(Math.max(0, Math.min(count - 1, currentIndex)), ListView.Center)
+                }
+
+                function _returnToCurrent() {
+                    if (count <= 0)
+                        return
+                    var idx = Math.max(0, Math.min(count - 1, currentIndex))
+                    browsing = false
+                    positionViewAtIndex(idx, ListView.Center)
+                }
+
+                onMovementStarted: browsing = true
+                onFlickStarted: browsing = true
+                onCountChanged: {
+                    if (!browsing)
+                        Qt.callLater(function() { lyricsList._recenter() })
+                }
+                Component.onCompleted: {
+                    if (!browsing)
+                        Qt.callLater(function() { lyricsList._recenter() })
+                }
+
+                WheelHandler {
+                    id: lyricsWheel
+                    onWheel: (event) => {
+                        if (lyricsList.count <= 0)
+                            return
+                        lyricsList.browsing = true
+                        var dy = event.pixelDelta.y !== 0
+                            ? event.pixelDelta.y : event.angleDelta.y * 0.75
+                        var maxY = Math.max(0, lyricsList.contentHeight - lyricsList.height)
+                        lyricsList.contentY = Math.max(0, Math.min(maxY, lyricsList.contentY - dy))
+                        event.accepted = true
+                    }
+                }
+
+                Connections {
+                    target: LyricsService
+                    function onRequestSeqChanged() { lyricsList.browsing = false }
+                    function onLinesChanged() {
+                        if (!lyricsList.browsing)
+                            Qt.callLater(function() { lyricsList._recenter() })
+                    }
                 }
 
                 delegate: Item {
@@ -536,17 +601,18 @@ Item {
                     height: rowContent.implicitHeight + 2
                     property var line: modelData
                     readonly property bool isCurrentLine: index === lyricsList.currentIndex
+                    readonly property bool browsingLyrics: lyricsList.browsing
                     readonly property int lineDistance: index - lyricsList.currentIndex
-                    readonly property bool isPastLine: lineDistance < 0
                     readonly property int distAbs: Math.abs(lineDistance)
-                    readonly property real blurAmount: isCurrentLine ? 0.0
-                        : isPastLine ? (lineDistance === -1 ? 0.14 : 0.24)
+                    // Geçmiş ve gelecek satırlar aynı mesafede aynı renk/opaklıkla görünür.
+                    // Gezinirken tüm satırlar okunaklı ve netsiz (blur'suz) gösterilir.
+                    readonly property real blurAmount: isCurrentLine || browsingLyrics ? 0.0
                         : distAbs === 1 ? 0.08
                         : distAbs === 2 ? 0.15
                         : distAbs === 3 ? 0.23
                         : 0.30
                     readonly property real lineOpacity: isCurrentLine ? 1.0
-                        : isPastLine ? (lineDistance === -1 ? 0.26 : 0.14)
+                        : browsingLyrics ? 0.92
                         : distAbs === 1 ? 0.78
                         : distAbs === 2 ? 0.55
                         : distAbs === 3 ? 0.32
@@ -604,7 +670,8 @@ Item {
                                             id: wordText
                                             width: wordItem.width
                                             text: wordItem.cleanWord
-                                            color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#42FFFFFF"
+                                            color: lineItem.isCurrentLine ? "#4DFFFFFF"
+                                                : lineItem.browsingLyrics ? "#C8FFFFFF" : "#42FFFFFF"
                                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                                             font.pixelSize: 17
                                             font.weight: Font.Bold
@@ -641,7 +708,8 @@ Item {
                                 leftPadding: 4
                                 rightPadding: 16
                                 text: lineItem.line.text || ""
-                                color: lineItem.isCurrentLine ? root.activeFillColor : "#42FFFFFF"
+                                color: lineItem.isCurrentLine ? root.activeFillColor
+                                    : lineItem.browsingLyrics ? "#D0FFFFFF" : "#42FFFFFF"
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 font.pixelSize: 17
                                 font.weight: Font.Bold
@@ -672,7 +740,7 @@ Item {
                         anchors.fill: blurSource
                         source: blurSource
                         visible: true
-                        blurEnabled: !lineItem.isCurrentLine
+                        blurEnabled: !lineItem.isCurrentLine && lineItem.blurAmount > 0.001
                         blurMax: 24
                         blur: lineItem.blurAmount
                         autoPaddingEnabled: false
@@ -686,32 +754,64 @@ Item {
                 }
             }
 
-            // Sabit viewport gradyanları: satır piksel konumundan bağımsız
+            // Elle gezinirken mevcut söze dönüş oku
+            Rectangle {
+                id: jumpToCurrent
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 10
+                width: 34; height: 34; radius: 17
+                z: 20
+                visible: opacity > 0
+                enabled: lyricsList.browsing && lyricsList.count > 0
+                opacity: enabled ? 1 : 0
+                scale: enabled ? 1 : 0.85
+                color: jumpMouse.containsMouse ? "#2A2A30" : "#1F1F24"
+                border.color: "#303036"
+                border.width: 1
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                ColorizedIcon {
+                    anchors.centerIn: parent
+                    source: root.icons + "chevron-left-symbolic.svg"
+                    iconSize: 16
+                    iconColor: "#E4E4E8"
+                    rotation: lyricsList.currentBelow ? -90 : 90
+                }
+                MouseArea {
+                    id: jumpMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: lyricsList._returnToCurrent()
+                }
+            }
+
+            // Sabit viewport gradyanları: yalnızca yazı alanının dışındaki
+            // üst/alt 16 px şeritte kalır, metinlerin rengini değiştirmez.
             Rectangle {
                 anchors.top: parent.top
                 width: parent.width
-                height: 32
+                height: 16
                 z: 10
                 enabled: false
                 gradient: Gradient {
                     orientation: Gradient.Vertical
                     GradientStop { position: 0.0; color: "#FF0A0A0C" }
-                    GradientStop { position: 0.33; color: "#B80A0A0C" }
-                    GradientStop { position: 0.66; color: "#400A0A0C" }
                     GradientStop { position: 1.0; color: "#000A0A0C" }
                 }
             }
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
-                height: 40
+                height: 16
                 z: 10
                 enabled: false
                 gradient: Gradient {
                     orientation: Gradient.Vertical
                     GradientStop { position: 0.0; color: "#000A0A0C" }
-                    GradientStop { position: 0.33; color: "#400A0A0C" }
-                    GradientStop { position: 0.66; color: "#B80A0A0C" }
                     GradientStop { position: 1.0; color: "#FF0A0A0C" }
                 }
             }
