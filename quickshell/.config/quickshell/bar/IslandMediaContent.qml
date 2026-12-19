@@ -652,7 +652,7 @@ Item {
                                             id: wordText
                                             width: wordItem.width
                                             text: wordItem.cleanWord
-                                            color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#9A9AA2"
+                                            color: "#4DFFFFFF"
                                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                                             font.pixelSize: 17
                                             font.weight: Font.Bold
@@ -689,7 +689,7 @@ Item {
                                 leftPadding: 4
                                 rightPadding: 16
                                 text: lineItem.line.text || ""
-                                color: lineItem.isCurrentLine ? root.activeFillColor : "#9A9AA2"
+                                color: lineItem.isCurrentLine ? root.activeFillColor : "#4DFFFFFF"
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 font.pixelSize: 17
                                 font.weight: Font.Bold
@@ -703,8 +703,8 @@ Item {
                                 y: rowContent.mainHeight + 2
                                 width: rowContent.width
                                 text: lineItem.line.translation || ""
-                                color: "#FFFFFFFF"
-                                opacity: 0.55
+                                color: lineItem.isCurrentLine ? "#FFFFFFFF" : "#4DFFFFFF"
+                                opacity: lineItem.isCurrentLine ? 0.55 : 1.0
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 font.pixelSize: 12
                                 font.weight: Font.Medium
