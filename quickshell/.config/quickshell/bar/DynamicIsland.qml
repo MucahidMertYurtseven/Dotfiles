@@ -51,7 +51,7 @@ Item {
     readonly property real weatherW: Math.min(maxWidth, Math.max(162, weatherRow.implicitWidth + 32))
 
     readonly property real targetWidth: {
-        if (activeName === "calendar") return Math.min(maxWidth, calendarAddOpen ? 820 : 520)
+        if (activeName === "calendar") return Math.min(maxWidth, calendarAddOpen ? 832 : 520)
         if (activeName === "island-media") return Math.min(maxWidth, 560)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         if (activeName === "island-weather") return Math.min(maxWidth, 620)
@@ -69,7 +69,7 @@ Item {
         return 32
     }
     property real cornerRadius: (activeName === "calendar" || activeName === "island-media") ? 18 : (expanded ? 24 : 16)
-    property real anchorShift: activeName === "calendar" && calendarAddOpen ? 150 : 0
+    property real anchorShift: activeName === "calendar" && calendarAddOpen ? 156 : 0
 
     width: targetWidth
     height: targetHeight
@@ -175,8 +175,10 @@ Item {
         id: bg
         anchors.fill: parent
         radius: root.cornerRadius
-        color: "#0A0A0C"
-        border.color: root.expanded ? "#222226" : "#2a2a2e"
+        // Takvim kendi yüzeylerini çizer (ana gövde + ayrı yüzen düzenleyici kart);
+        // aradaki boşluğun şeffaf kalması için ada zemini burada boyanmaz.
+        color: root.activeName === "calendar" ? "transparent" : "#0A0A0C"
+        border.color: root.activeName === "calendar" ? "transparent" : (root.expanded ? "#222226" : "#2a2a2e")
         border.width: 1
         clip: true
 
@@ -462,6 +464,9 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 6
         anchors.horizontalCenter: parent.horizontalCenter
+        // Takvimde düzenleyici kart açılınca kapatma çentiği ana gövdenin
+        // (0..520) ortasında kalsın; genişleyen adanın ortasına kaymasın.
+        anchors.horizontalCenterOffset: root.activeName === "calendar" ? (260 - root.width / 2) : 0
         z: 250
 
         MouseArea {

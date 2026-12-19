@@ -119,6 +119,16 @@ Aşağıdaki medya adası tasarım kararları kullanıcı tarafından onaylanmı
 - Zamanlamasız (`synced=false`) sözler de gösterilir: `root.plainMode = found && !synced && lines.length > 0`. Bu modda `currentIndex: -1`, otomatik ortalama yok, header/footer 40 px, liste baştan başlar (`contentY=0`), tüm satırlar `isCurrentLine` sayılıp `activeFillColor` (beyaz) ile "söylenmiş gibi" çizilir; gezinme oku gizlenir, liste yine kaydırılabilir. `rowContent.hasWords` / `hasTranslation` açık bayrakları kullanılır; gizli `blurSource` içindeki çocukların efektif `visible` değeri false döndüğü için yükseklik hesabında asla `plainText.visible` / `translationText.visible` kullanma (satırlar üst üste biner).
 - `AlbumCover`: `retainWhileLoading: true` + `_hasLoaded` ile şarkı geçişinde eski kapak yeni kapak hazır olana kadar korunur; `coverMask` yalnız görsel hazırken görünür, `music-note-symbolic` placeholder'ı yalnız `Image.Error` durumunda çıkar. Böylece parça geçişlerinde müzik ikonu flash'i olmaz.
 
+### 2.12 Takvim (`CalendarPopup.qml`) — Ay / Gün + yüzen düzenleyici
+- Taban takvim **520×300** (`viewMode`: 0 Ay, 1 Gün); Daily/Week kaldırıldı. Gün görünümü 24 saatlik ızgaradır (`dailyFlick`), varsayılan kaydırma 09:00–18:00; ince scrollbar korunur.
+- Ay görünümü: sol 310×228 ay ızgarası (Pzt başlangıç) + sağ 168×228 seçili gün listesi. Gün başlığı şeridi 7 günlük seçim + ileri/geri oklarıdır.
+- Düzenleyici kart **ayrı yüzen karttır**: `editorX = 532`, `300×300`, kendi yuvarlak yüzeyi/kenarlığı; ada düzenleyici açıkken **832 px** genişler ve `anchorShift = 156` ile ana gövde ekran ortasında kalır. `DynamicIsland` takvimde zeminini boyamaz (`bg` şeffaf); aradaki 12 px boşluk şeffaftır. Genişlik değişince `shell.qml` `_publishIslandRect` otomatik güncellenir. Kapatma çentiği ana gövdenin ortasında kalır.
+- Zaman çizelgesi tek geometri kaynağı kullanır: `gridLeft = 50`, `gridWidth = 454`; tüm gün şeridi ve çizgiler aynı hizadadır. Çakışan etkinlikler `layoutTimed` ile şeritlere (lane) bölünür.
+- Gece yarısını aşan etkinlikler (`endTime <= time`) "+1 gün" kabul edilir ve iki güne bölünür: başlangıç günü `start–24:00`, ertesi gün `00:00–end` (devam). `saveDraft` bitişi sessizce değiştirmez. `eventDur` / `timedEntriesFor` bu kuralı uygular.
+- Hatırlatıcı kartı yüksekliği şişirmez: kompakt çan ikonu + `metaText` satırı. Formda hatırlatıcı seçenekleri `Yok / Zamanında / 15 dk / 1 saat`, tekrar `Yok / Her gün / Her hafta / Her ay`.
+- Etkinlik id'leri `Date.now()` kaynaklıdır; `editingId` `property var` kalmalıdır (32-bit `int` taşması).
+- Görsel kontroller canlı oturum yerine sanal/offscreen probla yapılabilir: `CalendarPopup.qml` `qml6` + stub `Quickshell`/`qs.services`/`qs.components` modülleriyle `QT_QPA_PLATFORM=offscreen` altında `grabToImage` ile render edilir.
+
 ---
 
 ## 3. HER DEĞİŞİKLİK SONRASI ZORUNLU DOĞRULAMA

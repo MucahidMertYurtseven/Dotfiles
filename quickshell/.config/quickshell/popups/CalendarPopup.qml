@@ -1,6 +1,7 @@
 // ============================================================
-// TAKVİM — 520×300 Dynamic Island görünümü (başlıksız)
-// Daily / Week / Month · sağa açılan etkinlik formu
+// TAKVİM — 520×300 Dynamic Island görünümü (Ay / Gün)
+// Sağdaki etkinlik düzenleyici, 12 px boşlukla ayrı yüzen kart.
+// Apple Takvim + Hatırlatıcılar karışımı, sade ve kullanışlı.
 // ============================================================
 import QtQuick
 import QtQuick.Controls
@@ -16,32 +17,35 @@ Item {
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
     readonly property string icons: Quickshell.shellDir + "/bar/icons/"
 
+    // Monokrom Bento paleti
     readonly property color surface: "#0A0A0C"
-    readonly property color raised: "#101014"
-    readonly property color raised2: "#15151A"
+    readonly property color raised: "#141418"
+    readonly property color raised2: "#1F1F24"
+    readonly property color chipBg: "#0F0F12"
     readonly property color border: "#26262B"
     readonly property color borderSoft: "#1A1A1F"
     readonly property color gridColor: "#141418"
-    readonly property color textMain: "#FFFFFF"
-    readonly property color text2: "#8E8E8E"
-    readonly property color text3: "#5F5F5F"
+    readonly property color textMain: "#F0F0F4"
+    readonly property color text2: "#9A9AA2"
+    readonly property color text3: "#6B6B75"
 
-    readonly property color accent: theme ? theme.accentBright : "#FFFFFF"
-    readonly property color accentText: theme ? theme.accentText : "#FFFFFF"
-    readonly property color accentFill: theme ? theme.active : "#FFFFFF"
-    readonly property color onAccent: theme ? theme.activeText : "#000000"
+    readonly property color accent: theme ? theme.accentBright : "#E4E4E8"
+    readonly property color accentText: theme ? theme.accentText : "#DCDCE2"
+    readonly property color accentFill: theme ? theme.active : "#E4E4E8"
+    readonly property color onAccent: theme ? theme.activeText : "#0A0A0C"
 
     readonly property var monthsShort: ["OCA", "ŞUB", "MAR", "NİS", "MAY", "HAZ", "TEM", "AĞU", "EYL", "EKİ", "KAS", "ARA"]
     readonly property var monthsLong: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
     readonly property var weekdaysShort: ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]
     readonly property var weekdaysLong: ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
 
+    // 0 = Ay, 1 = Gün
     property int viewMode: 0
     property date selectedDate: new Date()
     property date monthView: new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
     property var now: new Date()
 
-    // yeni etkinlik paneli
+    // yeni etkinlik / detay kartı
     property bool addOpen: false
     readonly property bool addPanelOpen: addOpen
     property var editingId: -1
@@ -53,12 +57,17 @@ Item {
     property string draftEnd: "13:00"
     property bool draftAllDay: false
     property string draftRepeat: "none"
-    property int draftReminder: 15          // -1 = alarm yok
+    property int draftReminder: 15          // -1 = hatırlatıcı yok
 
     readonly property var repeatChoices: ["none", "daily", "weekly", "monthly"]
     readonly property var repeatLabels: ["Yok", "Her gün", "Her hafta", "Her ay"]
     readonly property var alarmChoices: [-1, 0, 15, 60]
     readonly property var alarmLabels: ["Yok", "Zamanında", "15 dk", "1 saat"]
+    readonly property var alarmWidths: [38, 64, 48, 50]
+
+    // Yüzen düzenleyici kartın konumu (DynamicIsland 832 px'e açılır)
+    readonly property real editorX: 532
+    readonly property real editorW: 300
 
     anchors.fill: parent
     clip: true
@@ -107,30 +116,9 @@ Item {
     function hourOf(s) { return parseInt(normalizeTime(s).split(":")[0]) }
     function minuteOf(s) { return parseInt(normalizeTime(s).split(":")[1]) }
     function eventEnd(ev) { return ev && ev.endTime ? ev.endTime : plusHour(ev ? ev.time : "12:00") }
-    function eventDur(ev) {
-        var s = timeFloat(ev ? ev.time : "12:00")
-        var e = timeFloat(eventEnd(ev))
-        return Math.max(0.5, e - s)
-    }
-    function overlapInfo(list, idx) {
-        var ev = list && list[idx]
-        if (!ev || ev.allDay) return { pos: 0, count: 1 }
-        var s = timeFloat(ev.time)
-        var e = s + eventDur(ev)
-        var pos = 0
-        var count = 1
-        for (var i = 0; i < list.length; i++) {
-            if (i === idx) continue
-            var o = list[i]
-            if (!o || o.allDay) continue
-            var os = timeFloat(o.time)
-            var oe = os + eventDur(o)
-            if (s < oe && e > os) {
-                count++
-                if (i < idx) pos++
-            }
-        }
-        return { pos: pos, count: count }
+    function isOvernight(ev) {
+        if (!ev || ev.allDay) return false
+        return timeFloat(eventEnd(ev)) <= timeFloat(ev.time)
     }
     function formatDayMonth(d) { return d.getDate() + " " + monthsLong[d.getMonth()] }
     function formatDayMonthLong(d) {
@@ -138,6 +126,9 @@ Item {
     }
     function formatFullDate(d) {
         return d.getDate() + " " + monthsLong[d.getMonth()] + " " + d.getFullYear() + ", " + weekdaysLong[(d.getDay() + 6) % 7]
+    }
+    function hasReminder(ev) {
+        return !!ev && ev.alarm !== false && ev.remindBefore !== undefined && ev.remindBefore !== null
     }
     function reminderText(min) {
         var m = parseInt(min) || 0
@@ -152,36 +143,180 @@ Item {
         if (rep === "monthly") return "her ay"
         return ""
     }
+    function metaText(ev) {
+        if (!ev) return ""
+        var bits = []
+        if (hasReminder(ev)) bits.push(reminderText(ev.remindBefore))
+        if (ev.repeat && ev.repeat !== "none") bits.push("↻ " + repeatText(ev.repeat))
+        return bits.join(" · ")
+    }
+    function minutesClock(mins) {
+        var m = Math.max(0, Math.min(1439, Math.round(mins)))
+        return pad(Math.floor(m / 60)) + ":" + pad(m % 60)
+    }
+    function entryStartLabel(entry) {
+        if (!entry || !entry.ev) return ""
+        if (entry.contPrev) return minutesClock(entry.startMin)
+        return entry.ev.time
+    }
+    function entryRangeText(entry) {
+        if (!entry) return ""
+        if (entry.allDay) return "Tüm gün"
+        var ev = entry.ev
+        if (entry.contPrev) return minutesClock(entry.startMin) + "–" + eventEnd(ev) + " (devam)"
+        return ev.time + "–" + eventEnd(ev) + (isOvernight(ev) ? " +1" : "")
+    }
 
     // ---- veri ----------------------------------------------------
-    readonly property var selectedEvents: {
-        var n = CalendarService.events.length
-        return CalendarService.eventsFor(selectedDate)
+    // Bir güne ait tüm gün etkinlikleri (sadece o günün taban kayıtları)
+    function allDayFor(d) {
+        var list = CalendarService.eventsFor(d)
+        var out = []
+        for (var i = 0; i < list.length; i++)
+            if (list[i].allDay) out.push(list[i])
+        return out
     }
-    function hasAllDay(list) {
-        var l = list || []
-        for (var i = 0; i < l.length; i++) if (l[i].allDay) return true
-        return false
-    }
-    readonly property bool dayHasAllDay: hasAllDay(selectedEvents)
-    readonly property bool weekHasAllDay: {
-        for (var i = 0; i < 7; i++) {
-            var d = weekDayDate(i)
-            if (hasAllDay(CalendarService.eventsFor(d))) return true
+
+    // Bir günün zaman çizelgesi parçaları. Gece yarısını aşan etkinlik
+    // (ör. 23:00–01:00) başlangıç günü 23:00–24:00, ertesi gün 00:00–01:00
+    // olarak ikiye ayrılır; iki parça da aynı etkinliği düzenler.
+    function timedEntriesFor(d) {
+        var out = []
+        var list = CalendarService.eventsFor(d)
+        for (var i = 0; i < list.length; i++) {
+            var ev = list[i]
+            if (ev.allDay) continue
+            var s = Math.round(timeFloat(ev.time) * 60)
+            var e = Math.round(timeFloat(eventEnd(ev)) * 60)
+            var crosses = e <= s
+            var endAbs = crosses ? e + 1440 : e
+            out.push({
+                ev: ev,
+                startMin: Math.max(0, Math.min(1440, s)),
+                endMin: Math.max(0, Math.min(1440, endAbs)),
+                contPrev: false,
+                contNext: endAbs > 1440
+            })
         }
-        return false
+        // Dünden gelen gece yarısı devamı
+        var prev = addDays(d, -1)
+        var prevList = CalendarService.eventsFor(prev)
+        for (var j = 0; j < prevList.length; j++) {
+            var pev = prevList[j]
+            if (pev.allDay) continue
+            var ps = Math.round(timeFloat(pev.time) * 60)
+            var pe = Math.round(timeFloat(eventEnd(pev)) * 60)
+            if (pe <= ps) pe += 1440
+            if (pe > 1440) {
+                var tail = pe - 1440
+                if (tail > 0) {
+                    out.push({
+                        ev: pev,
+                        startMin: 0,
+                        endMin: Math.min(1440, tail),
+                        contPrev: true,
+                        contNext: false
+                    })
+                }
+            }
+        }
+        out.sort(function(a, b) {
+            if (a.startMin !== b.startMin) return a.startMin - b.startMin
+            return a.endMin - b.endMin
+        })
+        return out
+    }
+
+    // Çakışan/komşu kartlar için şerit (lane) hesabı. Görsel en az 1 saatlik
+    // yuva ayrılır; böylece kısa etkinlikler alttaki kartın üstüne binmez.
+    function layoutTimed(entries) {
+        var items = []
+        for (var i = 0; i < entries.length; i++) {
+            var en = entries[i]
+            items.push({
+                ev: en.ev,
+                startMin: en.startMin,
+                endMin: en.endMin,
+                contPrev: en.contPrev,
+                contNext: en.contNext,
+                effEnd: Math.max(en.endMin, Math.min(1440, en.startMin + 60)),
+                lane: 0,
+                lanes: 1
+            })
+        }
+        items.sort(function(a, b) {
+            if (a.startMin !== b.startMin) return a.startMin - b.startMin
+            return a.endMin - b.endMin
+        })
+        var laneEnds = []
+        for (var k = 0; k < items.length; k++) {
+            var it = items[k]
+            var lane = -1
+            for (var l = 0; l < laneEnds.length; l++) {
+                if (laneEnds[l] <= it.startMin) { lane = l; break }
+            }
+            if (lane < 0) {
+                lane = laneEnds.length
+                laneEnds.push(0)
+            }
+            laneEnds[lane] = it.effEnd
+            it.lane = lane
+        }
+        for (var a = 0; a < items.length; a++) {
+            var ia = items[a]
+            var maxLane = ia.lane
+            for (var b = 0; b < items.length; b++) {
+                if (a === b) continue
+                var ib = items[b]
+                if (ia.startMin < ib.effEnd && ib.startMin < ia.effEnd)
+                    maxLane = Math.max(maxLane, ib.lane)
+            }
+            ia.lanes = maxLane + 1
+        }
+        return items
+    }
+
+    // Ay görünümündeki seçili gün listesi: tüm gün + zamanlı + gece devamı
+    function monthEntriesFor(d) {
+        var out = []
+        var list = CalendarService.eventsFor(d)
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].allDay) {
+                out.push({ ev: list[i], allDay: true, startMin: 0, endMin: 1440, contPrev: false, contNext: false })
+            }
+        }
+        var timed = timedEntriesFor(d)
+        for (var j = 0; j < timed.length; j++) {
+            var t = timed[j]
+            out.push({ ev: t.ev, allDay: false, startMin: t.startMin, endMin: t.endMin, contPrev: t.contPrev, contNext: t.contNext })
+        }
+        return out
     }
 
     function hasEvents(d) {
         var n = CalendarService.events.length
-        return CalendarService.eventsFor(d).length > 0
+        return monthEntriesFor(d).length > 0
+    }
+
+    readonly property var dayAllDay: {
+        var n = CalendarService.events.length
+        return allDayFor(selectedDate)
+    }
+    readonly property var dayTimed: {
+        var n = CalendarService.events.length
+        return layoutTimed(timedEntriesFor(selectedDate))
+    }
+    readonly property bool dayHasAllDay: dayAllDay.length > 0
+    readonly property var selectedEntries: {
+        var n = CalendarService.events.length
+        return monthEntriesFor(selectedDate)
     }
 
     readonly property var weekStart: startOfWeek(selectedDate)
     readonly property int monthRows: Math.ceil(monthCells.length / 7)
     readonly property real monthDayW: 282 / 7
     readonly property real monthRowH: 162 / monthRows
-    readonly property real monthCircle: monthRows >= 6 ? 20 : 24
+    readonly property real monthCircle: monthRows >= 6 ? 19 : 23
     readonly property var monthCells: {
         var y = monthView.getFullYear()
         var m = monthView.getMonth()
@@ -195,18 +330,23 @@ Item {
         return cells
     }
 
-    // ---- zaman çizelgesi ölçüleri --------------------------------
-    readonly property real allDayPad: viewMode === 0 ? (dayHasAllDay ? 20 : 0)
-        : (viewMode === 1 ? (weekHasAllDay ? 20 : 0) : 0)
-    readonly property real rowH: (172 - allDayPad - 12) / 9
+    // ---- gün zaman çizelgesi ölçüleri ----------------------------
+    // Tek geometri kaynağı: gün başlıkları, tüm gün şeridi, çizgiler ve
+    // kartlar aynı sol kenar / genişlikten türetilir.
+    readonly property real gridLeft: 50
+    readonly property real gridWidth: 454
     readonly property real gridTop: 6
+    readonly property real allDayPad: (viewMode === 1 && dayHasAllDay) ? 20 : 0
+    readonly property real rowH: (172 - allDayPad - 12) / 9
     readonly property real timeContentHeight: gridTop + 24 * rowH + 6
-    readonly property real defaultScrollY: 9 * rowH
+    readonly property real defaultScrollY: Math.max(0, gridTop + 9 * rowH - 10)
+    onAllDayPadChanged: if (viewMode === 1) Qt.callLater(resetScroll)
     readonly property real nowHour: now.getHours() + now.getMinutes() / 60
 
     function resetScroll() {
-        if (dailyFlick) dailyFlick.contentY = defaultScrollY
-        if (weekFlick) weekFlick.contentY = defaultScrollY
+        if (!dailyFlick) return
+        var maxY = Math.max(0, dailyFlick.contentHeight - dailyFlick.height)
+        dailyFlick.contentY = Math.min(maxY, defaultScrollY)
     }
     Component.onCompleted: Qt.callLater(resetScroll)
     onViewModeChanged: Qt.callLater(resetScroll)
@@ -226,8 +366,9 @@ Item {
         var h = now.getHours()
         var m = now.getMinutes()
         if (h >= 9 && h < 18) {
-            var nh = m >= 30 ? h + 1 : h
-            return pad(nh) + ":30"
+            if (m === 0) return pad(h) + ":00"
+            if (m < 30) return pad(h) + ":30"
+            return pad(h + 1) + ":00"
         }
         return "12:00"
     }
@@ -286,20 +427,32 @@ Item {
         })
     }
 
+    readonly property bool draftEndNextDay: !draftAllDay && timeFloat(draftEnd) <= timeFloat(draftTime)
+    readonly property string draftDurationText: {
+        if (draftAllDay) return "Tüm gün"
+        var mins = Math.round((timeFloat(draftEnd) - timeFloat(draftTime)) * 60)
+        if (mins <= 0) mins += 1440
+        var h = Math.floor(mins / 60)
+        var m = mins % 60
+        if (h > 0 && m > 0) return h + " sa " + m + " dk"
+        if (h > 0) return h + " sa"
+        return m + " dk"
+    }
+
     function saveDraft() {
         var title = draftTitle.trim()
         if (title === "") {
             if (titleInput) titleInput.forceActiveFocus()
             return
         }
-        var start = draftAllDay ? "00:00" : normalizeTime(draftTime)
-        var end = draftAllDay ? "23:59" : normalizeTime(draftEnd)
-        if (!draftAllDay && timeFloat(end) <= timeFloat(start)) end = plusHour(start)
+        var allDay = draftAllDay
+        var start = allDay ? "00:00" : normalizeTime(draftTime)
+        var end = allDay ? "23:59" : normalizeTime(draftEnd)
         var data = {
             title: title,
             time: start,
             endTime: end,
-            allDay: draftAllDay,
+            allDay: allDay,
             repeat: draftRepeat,
             alarm: draftReminder >= 0,
             remindBefore: draftReminder < 0 ? 0 : draftReminder,
@@ -313,7 +466,7 @@ Item {
             CalendarService.addEvent(selectedDate, start, title,
                 data.remindBefore, data.color, {
                     endTime: end,
-                    allDay: data.allDay,
+                    allDay: allDay,
                     repeat: data.repeat,
                     alarm: data.alarm
                 })
@@ -346,28 +499,38 @@ Item {
         var mv = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
         if (monthView.getFullYear() !== mv.getFullYear() || monthView.getMonth() !== mv.getMonth())
             monthView = mv
+        if (viewMode === 1) Qt.callLater(resetScroll)
+    }
+
+    // ---- ana gövde yüzeyi (520×300) ------------------------------
+    Rectangle {
+        id: mainBody
+        x: 0; y: 0; width: 520; height: 300; radius: 18
+        color: root.surface
+        border.color: "#222226"
+        border.width: 1
     }
 
     // ---- üst segment + ekle butonu -------------------------------
-    readonly property real tabW: (440 - 6) / 3
+    readonly property real tabW: (440 - 6) / 2
 
     Rectangle {
-        x: 16; y: 16; width: 440; height: 32; radius: 16
-        color: root.surface
+        x: 16; y: 14; width: 440; height: 32; radius: 16
+        color: root.chipBg
         border.color: root.border; border.width: 1
     }
     Rectangle {
         id: segPill
         x: 19 + root.viewMode * root.tabW
-        y: 19; width: root.tabW; height: 26; radius: 13
+        y: 17; width: root.tabW; height: 26; radius: 13
         color: root.accentFill
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     }
     Repeater {
-        model: ["Daily", "Week", "Month"]
+        model: ["Ay", "Gün"]
         Item {
             x: 19 + index * root.tabW
-            y: 19
+            y: 17
             width: root.tabW
             height: 26
             Text {
@@ -390,14 +553,16 @@ Item {
     }
 
     Rectangle {
-        x: 476; y: 18; width: 28; height: 28; radius: 14
-        color: addMouse.containsMouse ? root.raised2 : root.surface
-        border.color: root.border; border.width: 1
+        x: 476; y: 16; width: 28; height: 28; radius: 14
+        color: root.addOpen ? root.accentFill
+            : (addMouse.containsMouse ? root.raised2 : root.chipBg)
+        border.color: root.addOpen ? root.accentFill : root.border
+        border.width: 1
         ColorizedIcon {
             anchors.centerIn: parent
             source: root.icons + "plus-symbolic.svg"
             iconSize: 14
-            iconColor: root.accent
+            iconColor: root.addOpen ? root.onAccent : root.accent
         }
         MouseArea {
             id: addMouse
@@ -411,338 +576,11 @@ Item {
         }
     }
 
-    // ---- gün şeridi (Daily / Week) -------------------------------
+    // ---- AY GÖRÜNÜMÜ --------------------------------------------
     Item {
-        x: 16; y: 56; width: 488; height: 50
-        visible: root.viewMode < 2
-        Repeater {
-            model: 7
-            Item {
-                x: index * (488 / 7)
-                width: 488 / 7
-                height: 50
-                property date dayDate: root.weekDayDate(index)
-                property bool selected: root.sameDay(dayDate, root.selectedDate)
-
-                Text {
-                    x: 0; y: 0; width: parent.width; height: 12
-                    text: root.weekdaysShort[index]
-                    color: root.text2
-                    font.family: root.fontFamily
-                    font.pixelSize: 10
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                Rectangle {
-                    visible: parent.selected
-                    x: (parent.width - 26) / 2
-                    y: 13; width: 26; height: 26; radius: 13
-                    color: root.accentFill
-                }
-                Text {
-                    x: 0; y: 14; width: parent.width; height: 22
-                    text: parent.dayDate.getDate()
-                    color: parent.selected ? root.onAccent : root.textMain
-                    font.family: root.fontFamily
-                    font.pixelSize: 14
-                    font.weight: Font.DemiBold
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                Rectangle {
-                    visible: parent.selected
-                    x: (parent.width - 3) / 2
-                    y: 44; width: 3; height: 3; radius: 1.5
-                    color: root.accent
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.selectDate(parent.dayDate)
-                }
-            }
-        }
-    }
-    Rectangle {
-        x: 16; y: 106; width: 488; height: 1
-        color: root.borderSoft
-        visible: root.viewMode < 2
-    }
-
-    // ---- günlük ızgara (24 saat, 09–18 arası açılır) ------------
-    Item {
-        x: 0; y: 112; width: 520; height: 172
-        visible: root.viewMode === 0
-        clip: true
-
-        // tüm gün etkinlikleri (sabit şerit)
-        Row {
-            x: 54; y: 0; spacing: 4
-            visible: root.dayHasAllDay
-            Repeater {
-                model: root.selectedEvents
-                Rectangle {
-                    visible: modelData.allDay
-                    width: Math.min(220, adText.implicitWidth + 16)
-                    height: 15; radius: 4
-                    color: allDayHover.hovered ? "#181818" : root.raised
-                    border.color: root.border; border.width: 1
-                    Text {
-                        id: adText
-                        anchors.centerIn: parent
-                        text: "Tüm gün · " + modelData.title
-                        color: root.textMain
-                        font.family: root.fontFamily
-                        font.pixelSize: 9
-                        font.weight: Font.DemiBold
-                    }
-                    HoverHandler { id: allDayHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        acceptedButtons: Qt.LeftButton
-                        onTapped: root.openEvent(modelData)
-                    }
-                }
-            }
-        }
-
-        Flickable {
-            id: dailyFlick
-            x: 0; y: root.dayHasAllDay ? 20 : 0
-            width: 520; height: 188 - y
-            contentWidth: 520
-            contentHeight: root.timeContentHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-
-            Item {
-                width: 520; height: root.timeContentHeight
-
-                Repeater {
-                    model: 24
-                    Item {
-                        Text {
-                            x: 16; y: root.gridTop + index * root.rowH - 6
-                            width: 30; height: 12
-                            text: root.pad(index) + ":00"
-                            color: root.text3
-                            font.family: root.fontFamily
-                            font.pixelSize: 9
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Rectangle {
-                            x: 50; y: root.gridTop + index * root.rowH
-                            width: 454; height: 1
-                            color: index === 0 ? root.borderSoft : root.gridColor
-                        }
-                    }
-                }
-                Rectangle {
-                    x: 50; y: root.gridTop + 24 * root.rowH
-                    width: 454; height: 1
-                    color: root.gridColor
-                }
-
-                Item {
-                    visible: root.isToday(root.selectedDate)
-                    y: root.gridTop + root.nowHour * root.rowH
-                    Rectangle {
-                        x: 43; y: -3.5; width: 7; height: 7; radius: 3.5
-                        color: root.accent
-                    }
-                    Rectangle {
-                        x: 50; y: -0.5; width: 454; height: 1
-                        color: root.accent
-                    }
-                }
-
-                Repeater {
-                    model: root.selectedEvents
-                    DailyEventCard { ev: modelData; idx: index }
-                }
-            }
-        }
-
-        // ince kaydırma çubuğu
-        Rectangle {
-            x: 511; y: dailyFlick.y; width: 3; height: dailyFlick.height
-            radius: 1.5
-            color: "#151515"
-            visible: dailyFlick.contentHeight > dailyFlick.height
-            Rectangle {
-                x: 0; width: 3; radius: 1.5
-                y: dailyFlick.visibleArea.yPosition * dailyFlick.height
-                height: Math.max(24, dailyFlick.visibleArea.heightRatio * dailyFlick.height)
-                color: "#5A5A5A"
-            }
-        }
-    }
-
-    // ---- haftalık ızgara (24 saat) -------------------------------
-    Item {
-        x: 0; y: 112; width: 520; height: 172
-        visible: root.viewMode === 1
-        clip: true
-
-        // tüm gün şeridi (sabit)
-        Item {
-            x: 0; y: 0; width: 520; height: 20
-            visible: root.weekHasAllDay
-            Repeater {
-                model: 7
-                Item {
-                    x: 50 + index * (454 / 7)
-                    width: 454 / 7
-                    height: 20
-                    property date dayDate: root.weekDayDate(index)
-                    property var allDays: {
-                        var n = CalendarService.events.length
-                        var list = CalendarService.eventsFor(dayDate)
-                        var out = []
-                        for (var i = 0; i < list.length; i++) if (list[i].allDay) out.push(list[i])
-                        return out
-                    }
-                    Rectangle {
-                        visible: parent.allDays.length > 0
-                        x: 4; y: 0
-                        width: 454 / 7 - 8; height: 15; radius: 4
-                        color: weekAllDayHover.hovered ? "#181818" : root.raised
-                        border.color: root.border; border.width: 1
-                        Text {
-                            anchors.fill: parent
-                            anchors.leftMargin: 4
-                            text: parent.parent.allDays.length > 0
-                                ? parent.parent.allDays[0].title + (parent.parent.allDays.length > 1 ? " +" + (parent.parent.allDays.length - 1) : "")
-                                : ""
-                            color: root.textMain
-                            font.family: root.fontFamily
-                            font.pixelSize: 8
-                            font.weight: Font.DemiBold
-                            verticalAlignment: Text.AlignVCenter
-                            elide: Text.ElideRight
-                        }
-                        HoverHandler { id: weekAllDayHover; cursorShape: Qt.PointingHandCursor }
-                        TapHandler {
-                            acceptedButtons: Qt.LeftButton
-                            onTapped: {
-                                root.selectDate(parent.parent.dayDate)
-                                if (parent.parent.allDays.length > 1) root.viewMode = 0
-                                else if (parent.parent.allDays.length > 0) root.openEvent(parent.parent.allDays[0])
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Flickable {
-            id: weekFlick
-            x: 0; y: root.weekHasAllDay ? 20 : 0
-            width: 520; height: 188 - y
-            contentWidth: 520
-            contentHeight: root.timeContentHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-
-            Item {
-                width: 520; height: root.timeContentHeight
-
-                Repeater {
-                    model: 24
-                    Item {
-                        Text {
-                            x: 16; y: root.gridTop + index * root.rowH - 6
-                            width: 30; height: 12
-                            text: root.pad(index) + ":00"
-                            color: root.text3
-                            font.family: root.fontFamily
-                            font.pixelSize: 9
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        Rectangle {
-                            x: 50; y: root.gridTop + index * root.rowH
-                            width: 454; height: 1
-                            color: index === 0 ? root.borderSoft : root.gridColor
-                        }
-                    }
-                }
-                Rectangle {
-                    x: 50; y: root.gridTop + 24 * root.rowH
-                    width: 454; height: 1
-                    color: root.gridColor
-                }
-
-                Repeater {
-                    model: 8
-                    Rectangle {
-                        x: 50 + index * (454 / 7)
-                        y: 0
-                        width: 1
-                        height: root.timeContentHeight
-                        color: root.gridColor
-                    }
-                }
-
-                Item {
-                    visible: {
-                        var t = new Date()
-                        var ws = root.weekStart
-                        var t0 = new Date(t.getFullYear(), t.getMonth(), t.getDate())
-                        var w0 = new Date(ws.getFullYear(), ws.getMonth(), ws.getDate())
-                        var diff = (t0 - w0) / 86400000
-                        return diff >= 0 && diff < 7
-                    }
-                    y: root.gridTop + root.nowHour * root.rowH
-                    Rectangle {
-                        x: 43; y: -3.5; width: 7; height: 7; radius: 3.5
-                        color: root.accent
-                    }
-                    Rectangle {
-                        x: 50; y: -0.5; width: 454; height: 1
-                        color: root.accent
-                    }
-                }
-
-                Repeater {
-                    model: 7
-                    Item {
-                        x: 50 + index * (454 / 7)
-                        width: 454 / 7
-                        height: root.timeContentHeight
-                        property date dayDate: root.weekDayDate(index)
-                        property var dayEvents: {
-                            var n = CalendarService.events.length
-                            return CalendarService.eventsFor(dayDate)
-                        }
-                        Repeater {
-                            model: parent.dayEvents
-                            WeekEventCard { ev: modelData; idx: index; colWidth: 454 / 7; list: parent.dayEvents; dayDate: parent.dayDate }
-                        }
-                    }
-                }
-            }
-        }
-
-        // ince kaydırma çubuğu
-        Rectangle {
-            x: 511; y: weekFlick.y; width: 3; height: weekFlick.height
-            radius: 1.5
-            color: "#151515"
-            visible: weekFlick.contentHeight > weekFlick.height
-            Rectangle {
-                x: 0; width: 3; radius: 1.5
-                y: weekFlick.visibleArea.yPosition * weekFlick.height
-                height: Math.max(24, weekFlick.visibleArea.heightRatio * weekFlick.height)
-                color: "#5A5A5A"
-            }
-        }
-    }
-
-    // ---- aylık görünüm -------------------------------------------
-    Item {
+        id: monthPane
         x: 0; y: 56; width: 520; height: 228
-        visible: root.viewMode === 2
+        visible: root.viewMode === 0
 
         Rectangle {
             x: 16; y: 0; width: 310; height: 228; radius: 14
@@ -756,7 +594,7 @@ Item {
         }
 
         Text {
-            x: 30; y: 10; width: 50; height: 24
+            x: 30; y: 10; width: 54; height: 24
             text: root.monthsShort[root.monthView.getMonth()]
             color: root.accentText
             font.family: root.fontFamily
@@ -765,9 +603,9 @@ Item {
             verticalAlignment: Text.AlignVCenter
         }
         Text {
-            x: 74; y: 10; width: 60; height: 24
+            x: 86; y: 10; width: 60; height: 24
             text: root.monthView.getFullYear()
-            color: "#6F6F6F"
+            color: root.text3
             font.family: root.fontFamily
             font.pixelSize: 18
             verticalAlignment: Text.AlignVCenter
@@ -775,7 +613,7 @@ Item {
 
         Rectangle {
             x: 252; y: 12; width: 26; height: 26; radius: 13
-            color: root.raised2
+            color: prevMonthMouse.containsMouse ? root.raised2 : root.raised
             border.color: root.border; border.width: 1
             ColorizedIcon {
                 anchors.centerIn: parent
@@ -784,14 +622,16 @@ Item {
                 iconColor: root.accent
             }
             MouseArea {
+                id: prevMonthMouse
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.moveMonth(-1)
             }
         }
         Rectangle {
             x: 286; y: 12; width: 26; height: 26; radius: 13
-            color: root.raised2
+            color: nextMonthMouse.containsMouse ? root.raised2 : root.raised
             border.color: root.border; border.width: 1
             ColorizedIcon {
                 anchors.centerIn: parent
@@ -801,7 +641,9 @@ Item {
                 rotation: 180
             }
             MouseArea {
+                id: nextMonthMouse
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.moveMonth(1)
             }
@@ -860,7 +702,7 @@ Item {
                     Rectangle {
                         visible: root.hasEvents(parent.dayDate)
                         x: (parent.width - 2.5) / 2
-                        y: (parent.height + root.monthCircle) / 2 + 2
+                        y: (parent.height + root.monthCircle) / 2 + 1
                         width: 2.5; height: 2.5; radius: 1.25
                         color: parent.selected ? root.onAccent : root.accent
                     }
@@ -898,14 +740,14 @@ Item {
                 width: 140
                 spacing: 6
                 Repeater {
-                    model: root.selectedEvents
-                    MonthEventCard { ev: modelData }
+                    model: root.selectedEntries
+                    MonthEventCard { entry: modelData }
                 }
             }
         }
         Text {
             x: 350; y: 42; width: 140; height: 16
-            visible: root.selectedEvents.length === 0
+            visible: root.selectedEntries.length === 0
             text: "Etkinlik yok"
             color: root.text3
             font.family: root.fontFamily
@@ -914,48 +756,281 @@ Item {
         }
     }
 
-    // ---- etkinlik kartları ---------------------------------------
+    // ---- GÜN BAŞLIK ŞERİDİ (haftanın 7 günü, seçim için) --------
+    Item {
+        x: 16; y: 56; width: 488; height: 50
+        visible: root.viewMode === 1
+
+        Rectangle {
+            x: 0; y: 12; width: 26; height: 26; radius: 13
+            color: prevDayMouse.containsMouse ? root.raised2 : root.raised
+            border.color: root.border; border.width: 1
+            ColorizedIcon {
+                anchors.centerIn: parent
+                source: root.icons + "chevron-left-symbolic.svg"
+                iconSize: 11
+                iconColor: root.accent
+            }
+            MouseArea {
+                id: prevDayMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.selectDate(root.addDays(root.selectedDate, -1))
+            }
+        }
+        Rectangle {
+            x: 462; y: 12; width: 26; height: 26; radius: 13
+            color: nextDayMouse.containsMouse ? root.raised2 : root.raised
+            border.color: root.border; border.width: 1
+            ColorizedIcon {
+                anchors.centerIn: parent
+                source: root.icons + "chevron-left-symbolic.svg"
+                iconSize: 11
+                iconColor: root.accent
+                rotation: 180
+            }
+            MouseArea {
+                id: nextDayMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.selectDate(root.addDays(root.selectedDate, 1))
+            }
+        }
+
+        Repeater {
+            model: 7
+            Item {
+                x: 32 + index * (424 / 7)
+                width: 424 / 7
+                height: 50
+                property date dayDate: root.weekDayDate(index)
+                property bool selected: root.sameDay(dayDate, root.selectedDate)
+                property bool today: root.isToday(dayDate)
+
+                Text {
+                    x: 0; y: 0; width: parent.width; height: 12
+                    text: root.weekdaysShort[index]
+                    color: parent.selected ? root.accentText : root.text2
+                    font.family: root.fontFamily
+                    font.pixelSize: 10
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Rectangle {
+                    visible: parent.selected
+                    x: (parent.width - 26) / 2
+                    y: 13; width: 26; height: 26; radius: 13
+                    color: root.accentFill
+                }
+                Text {
+                    x: 0; y: 14; width: parent.width; height: 22
+                    text: parent.dayDate.getDate()
+                    color: parent.selected ? root.onAccent : root.textMain
+                    font.family: root.fontFamily
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Rectangle {
+                    visible: parent.today
+                    x: (parent.width - 3) / 2
+                    y: 44; width: 3; height: 3; radius: 1.5
+                    color: root.accent
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.selectDate(parent.dayDate)
+                }
+            }
+        }
+    }
+    Rectangle {
+        x: 16; y: 106; width: 488; height: 1
+        color: root.borderSoft
+        visible: root.viewMode === 1
+    }
+
+    // ---- GÜN ZAMAN ÇİZELGESİ (24 saat, 09–18 arası açılır) -----
+    Item {
+        x: 0; y: 112; width: 520; height: 172
+        visible: root.viewMode === 1
+        clip: true
+
+        // tüm gün etkinlikleri (sabit 20 px şerit)
+        Row {
+            x: root.gridLeft; y: 0
+            width: root.gridWidth; height: 16
+            spacing: 6
+            clip: true
+            visible: root.dayHasAllDay
+            Repeater {
+                model: root.dayAllDay
+                Rectangle {
+                    width: Math.min(150, adText.implicitWidth + 16)
+                    height: 16; radius: 5
+                    color: allDayHover.hovered ? root.raised2 : root.raised
+                    border.color: root.border; border.width: 1
+                    Text {
+                        id: adText
+                        anchors.centerIn: parent
+                        text: modelData.title
+                        color: root.textMain
+                        font.family: root.fontFamily
+                        font.pixelSize: 9
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        width: Math.min(implicitWidth, 134)
+                    }
+                    HoverHandler { id: allDayHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler {
+                        acceptedButtons: Qt.LeftButton
+                        onTapped: root.openEvent(modelData)
+                    }
+                }
+            }
+        }
+
+        Flickable {
+            id: dailyFlick
+            x: 0; y: root.allDayPad
+            width: 520; height: 172 - root.allDayPad
+            contentWidth: 520
+            contentHeight: root.timeContentHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Item {
+                width: 520; height: root.timeContentHeight
+
+                Repeater {
+                    model: 24
+                    Item {
+                        Text {
+                            x: 8; y: root.gridTop + index * root.rowH - 6
+                            width: 36; height: 12
+                            text: root.pad(index) + ":00"
+                            color: root.text3
+                            font.family: root.fontFamily
+                            font.pixelSize: 9
+                            horizontalAlignment: Text.AlignRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        Rectangle {
+                            x: root.gridLeft; y: root.gridTop + index * root.rowH
+                            width: root.gridWidth; height: 1
+                            color: index === 0 ? root.borderSoft : root.gridColor
+                        }
+                    }
+                }
+                Rectangle {
+                    x: root.gridLeft; y: root.gridTop + 24 * root.rowH
+                    width: root.gridWidth; height: 1
+                    color: root.gridColor
+                }
+
+                Item {
+                    visible: root.isToday(root.selectedDate)
+                    y: root.gridTop + root.nowHour * root.rowH
+                    Rectangle {
+                        x: root.gridLeft - 7; y: -3.5; width: 7; height: 7; radius: 3.5
+                        color: root.accent
+                    }
+                    Rectangle {
+                        x: root.gridLeft; y: -0.5; width: root.gridWidth; height: 1
+                        color: root.accent
+                    }
+                }
+
+                Repeater {
+                    model: root.dayTimed
+                    DailyEventCard { entry: modelData }
+                }
+            }
+        }
+
+        // ince kaydırma çubuğu
+        Rectangle {
+            x: 511; y: dailyFlick.y; width: 3; height: dailyFlick.height
+            radius: 1.5
+            color: root.borderSoft
+            visible: dailyFlick.contentHeight > dailyFlick.height
+            Rectangle {
+                x: 0; width: 3; radius: 1.5
+                y: dailyFlick.visibleArea.yPosition * dailyFlick.height
+                height: Math.max(24, dailyFlick.visibleArea.heightRatio * dailyFlick.height)
+                color: "#4A4A52"
+            }
+        }
+    }
+
+    // ---- ETKİNLİK KARTLARI ---------------------------------------
     component DailyEventCard: Item {
-        property var ev: null
-        property int idx: 0
-        readonly property var oi: root.overlapInfo(root.selectedEvents, idx)
-        readonly property int opos: oi.pos
-        readonly property int ocount: Math.max(1, oi.count)
-        readonly property real startH: root.timeFloat(ev ? ev.time : "12:00")
-        readonly property real dur: root.eventDur(ev)
-        readonly property bool hasReminder: ev && ev.alarm !== false && ev.remindBefore !== undefined
-        readonly property bool repeats: ev && ev.repeat && ev.repeat !== "none"
-        visible: ev && !ev.allDay && startH >= 0 && startH < 24
-        x: 54 + opos * (450 / ocount)
-        y: root.gridTop + startH * root.rowH
-        width: 450 / ocount - 4
-        height: Math.max(hasReminder ? 44 : 22, dur * root.rowH)
+        id: card
+        property var entry: null
+        readonly property var ev: entry ? entry.ev : null
+        readonly property real startMin: entry ? entry.startMin : 0
+        readonly property real endMin: entry ? entry.endMin : 0
+        readonly property bool hasReminder: root.hasReminder(ev)
+        readonly property bool repeats: !!(ev && ev.repeat && ev.repeat !== "none")
+        readonly property bool hasMeta: hasReminder || repeats
+        readonly property real laneW: root.gridWidth / ((entry && entry.lanes > 0) ? entry.lanes : 1)
+        readonly property real cardH: Math.max(16, ((endMin - startMin) / 60) * root.rowH - 2)
+        readonly property bool tall: cardH >= 28
+        readonly property bool showMeta: tall && cardH >= 44 && hasMeta
+        visible: !!ev
+        x: root.gridLeft + (entry ? entry.lane : 0) * laneW
+        y: root.gridTop + (startMin / 60) * root.rowH
+        width: laneW - 4
+        height: cardH
 
         Rectangle {
             anchors.fill: parent
-            radius: parent.hasReminder ? 8 : 6
-            color: dHover.hovered ? "#181818" : root.raised
-            border.color: dHover.hovered ? "#3A3A3A" : root.border
+            radius: 6
+            color: dHover.hovered ? root.raised2 : root.raised
+            border.color: dHover.hovered ? "#3A3A42" : root.border
             border.width: 1
             Behavior on color { ColorAnimation { duration: 80 } }
         }
         Rectangle {
-            visible: parent.hasReminder
-            x: 8; y: 7; width: 2; height: parent.height - 14; radius: 1
+            visible: card.hasReminder
+            x: 0; y: 3; width: 2; height: parent.height - 6; radius: 1
             color: root.accent
         }
-        ColorizedIcon {
-            visible: parent.hasReminder
-            x: 16; y: 8
-            source: root.icons + "bell-symbolic.svg"
-            iconSize: 11
-            iconColor: root.accent
+
+        // kısa kart: tek satır (saat + başlık)
+        Text {
+            visible: !card.tall && card.width >= 84
+            x: 8; width: 34; height: parent.height
+            text: root.entryStartLabel(card.entry)
+            color: root.text2
+            font.family: root.fontFamily
+            font.pixelSize: 8
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
         }
         Text {
-            x: parent.hasReminder ? 30 : 8
-            y: parent.hasReminder ? 5 : 0
-            width: 80; height: parent.hasReminder ? 12 : parent.height
-            text: parent.ev ? (parent.ev.time + "–" + root.eventEnd(parent.ev)) : ""
+            visible: !card.tall
+            x: card.width >= 84 ? 42 : 8
+            width: parent.width - x - ((card.hasReminder && card.width >= 60) ? 18 : 4)
+            height: parent.height
+            text: card.ev ? card.ev.title : ""
+            color: root.textMain
+            font.family: root.fontFamily
+            font.pixelSize: 10
+            font.weight: Font.DemiBold
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        // uzun kart: üstte aralık, altta başlık (+ yer varsa meta)
+        Text {
+            visible: card.tall
+            x: 8; y: 3; height: 11
+            width: parent.width - (card.hasReminder && card.width >= 72 ? 24 : 14)
+            text: root.entryRangeText(card.entry)
             color: root.text2
             font.family: root.fontFamily
             font.pixelSize: 9
@@ -963,206 +1038,112 @@ Item {
             elide: Text.ElideRight
         }
         Text {
-            x: parent.hasReminder ? 30 : 96
-            y: parent.hasReminder ? 18 : 0
-            width: parent.hasReminder ? parent.width - 100 : parent.width - 104
-            height: parent.hasReminder ? 14 : parent.height
-            text: parent.ev ? parent.ev.title : ""
+            visible: card.tall
+            x: 8; y: 14
+            width: parent.width - 14
+            height: card.showMeta ? parent.height - 28 : parent.height - 16
+            text: card.ev ? card.ev.title : ""
             color: root.textMain
             font.family: root.fontFamily
-            font.pixelSize: parent.hasReminder ? 11 : 10
+            font.pixelSize: 11
             font.weight: Font.DemiBold
+            verticalAlignment: Text.AlignTop
             elide: Text.ElideRight
-            verticalAlignment: Text.AlignVCenter
         }
         Text {
-            visible: parent.hasReminder
-            x: 30; y: 32; width: parent.width - 100; height: 10
-            text: "• " + root.reminderText(parent.ev ? parent.ev.remindBefore : 0)
-                + (parent.repeats ? " · " + root.repeatText(parent.ev.repeat) : "")
-                + " hatırlat"
+            visible: card.showMeta
+            x: 8; y: parent.height - 13
+            width: parent.width - 14; height: 10
+            text: root.metaText(card.ev)
             color: root.text2
             font.family: root.fontFamily
             font.pixelSize: 8
-            elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
         }
-        Text {
-            visible: parent.repeats && !parent.hasReminder
+        ColorizedIcon {
+            visible: card.hasReminder && (card.tall ? card.width >= 72 : card.width >= 60)
             anchors.right: parent.right
-            anchors.rightMargin: 26
-            anchors.verticalCenter: parent.verticalCenter
-            text: "↻"
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 10
+            anchors.rightMargin: 5
+            y: card.tall ? 4 : (parent.height - iconSize) / 2
+            source: root.icons + "bell-symbolic.svg"
+            iconSize: card.tall ? 9 : 10
+            iconColor: root.accent
         }
 
         HoverHandler { id: dHover; cursorShape: Qt.PointingHandCursor }
         TapHandler {
             acceptedButtons: Qt.LeftButton
-            onTapped: root.openEvent(parent.ev)
-        }
-    }
-
-    component WeekEventCard: Item {
-        property var ev: null
-        property var list: []
-        property int idx: 0
-        property date dayDate: new Date()
-        property real colWidth: 64
-        readonly property var oi: root.overlapInfo(list, idx)
-        readonly property int opos: oi.pos
-        readonly property int ocount: Math.max(1, oi.count)
-        readonly property bool grouped: oi.count > 1
-        readonly property real startH: root.timeFloat(ev ? ev.time : "12:00")
-        readonly property real dur: root.eventDur(ev)
-        readonly property bool hasReminder: ev && ev.alarm !== false && ev.remindBefore !== undefined
-        readonly property bool repeats: ev && ev.repeat && ev.repeat !== "none"
-        visible: ev && !ev.allDay && startH >= 0 && startH < 24 && (!grouped || opos === 0)
-        x: grouped ? 4 : 4 + opos * ((colWidth - 8) / ocount)
-        y: root.gridTop + startH * root.rowH
-        width: grouped ? colWidth - 8 : (colWidth - 8) / ocount - 4
-        height: Math.max(hasReminder ? 50 : 24, dur * root.rowH)
-
-        Rectangle {
-            anchors.fill: parent
-            radius: parent.hasReminder ? 8 : 6
-            color: wHover.hovered ? "#181818" : root.raised
-            border.color: wHover.hovered ? "#3A3A3A" : root.border
-            border.width: 1
-            Behavior on color { ColorAnimation { duration: 80 } }
-        }
-        ColorizedIcon {
-            visible: parent.hasReminder
-            x: 6; y: 6
-            source: root.icons + "bell-symbolic.svg"
-            iconSize: 9
-            iconColor: root.accent
-        }
-        Text {
-            x: parent.hasReminder ? 18 : 5
-            y: parent.hasReminder ? 3 : 2
-            width: parent.width - (parent.hasReminder ? 22 : 10)
-            height: 11
-            text: parent.ev ? parent.ev.time : ""
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 8
-            verticalAlignment: Text.AlignVCenter
-        }
-        Text {
-            x: 5
-            y: parent.hasReminder ? 17 : 12
-            width: parent.width - 10
-            height: parent.height - (parent.hasReminder ? 20 : 14)
-            text: parent.ev ? (parent.grouped ? parent.ocount + " etkinlik" : parent.ev.title) : ""
-            color: root.textMain
-            font.family: root.fontFamily
-            font.pixelSize: parent.hasReminder ? 8 : (parent.grouped ? 8.5 : 9)
-            font.weight: Font.DemiBold
-            wrapMode: Text.Wrap
-            elide: Text.ElideRight
-            verticalAlignment: Text.AlignTop
-        }
-        Text {
-            visible: parent.hasReminder && parent.height >= 46
-            x: 5; y: parent.height - 13; width: parent.width - 10; height: 10
-            text: "• " + root.reminderText(parent.ev ? parent.ev.remindBefore : 0)
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 7
-            elide: Text.ElideRight
-        }
-        Text {
-            visible: parent.repeats
-            anchors.right: parent.right
-            anchors.rightMargin: 4
-            anchors.bottom: parent.bottom
-            anchors.bottomMargin: 2
-            text: "↻"
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 8
-        }
-
-        HoverHandler { id: wHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler {
-            acceptedButtons: Qt.LeftButton
-            onTapped: {
-                root.selectDate(parent.dayDate)
-                if (parent.grouped) root.viewMode = 0
-                else root.openEvent(parent.ev)
-            }
+            onTapped: root.openEvent(card.ev)
         }
     }
 
     component MonthEventCard: Item {
-        property var ev: null
-        readonly property bool hasReminder: ev && ev.alarm !== false && ev.remindBefore !== undefined
-        readonly property bool repeats: ev && ev.repeat && ev.repeat !== "none"
+        id: mcard
+        property var entry: null
+        readonly property var ev: entry ? entry.ev : null
+        readonly property bool hasReminder: root.hasReminder(ev)
+        readonly property bool repeats: !!(ev && ev.repeat && ev.repeat !== "none")
+        readonly property bool hasMeta: hasReminder || repeats
         width: 140
-        height: 58
+        height: hasMeta ? 62 : 50
 
         Rectangle {
             anchors.fill: parent
             radius: 8
-            color: mHover.hovered ? "#181818" : root.raised
-            border.color: mHover.hovered ? "#3A3A3A" : root.border
+            color: mHover.hovered ? root.raised2 : root.raised
+            border.color: mHover.hovered ? "#3A3A42" : root.border
             border.width: 1
             Behavior on color { ColorAnimation { duration: 80 } }
         }
         Rectangle {
-            x: 8; y: 8; width: 2; height: parent.height - 16; radius: 1
+            visible: mcard.hasReminder
+            x: 0; y: 8; width: 2; height: parent.height - 16; radius: 1
             color: root.accent
         }
+        Text {
+            x: 12; y: 7; width: parent.width - 24; height: 12
+            text: root.entryRangeText(mcard.entry)
+            color: root.text2
+            font.family: root.fontFamily
+            font.pixelSize: 9
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        Text {
+            x: 12; y: 21; width: parent.width - 24; height: 15
+            text: mcard.ev ? mcard.ev.title : ""
+            color: root.textMain
+            font.family: root.fontFamily
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
         ColorizedIcon {
-            x: 16; y: 9
-            source: root.icons + "bell-symbolic.svg"
-            iconSize: 10
+            visible: mcard.hasMeta
+            x: 12; y: 43
+            source: root.icons + (mcard.hasReminder ? "bell-symbolic.svg" : "repeat-symbolic.svg")
+            iconSize: 9
             iconColor: root.accent
         }
         Text {
-            x: 29; y: 6; width: parent.width - 36; height: 11
-            text: parent.ev ? (parent.ev.allDay ? "Tüm gün" : parent.ev.time) : ""
+            visible: mcard.hasMeta
+            x: 25; y: 42; width: parent.width - 37; height: 12
+            text: root.metaText(mcard.ev)
             color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 8
+            font.pixelSize: 9
             verticalAlignment: Text.AlignVCenter
-        }
-        Text {
-            x: 12; y: 20; width: parent.width - 22; height: 14
-            text: parent.ev ? parent.ev.title : ""
-            color: root.textMain
-            font.family: root.fontFamily
-            font.pixelSize: 10
-            font.weight: Font.DemiBold
             elide: Text.ElideRight
-            verticalAlignment: Text.AlignVCenter
-        }
-        Text {
-            x: 12; y: 40; width: parent.width - 22; height: 10
-            text: {
-                if (!parent.ev) return ""
-                var bits = []
-                if (parent.hasReminder) bits.push(root.reminderText(parent.ev.remindBefore))
-                if (parent.repeats) bits.push(root.repeatText(parent.ev.repeat))
-                return bits.length > 0 ? "• " + bits.join(" · ") : ""
-            }
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 8
-            elide: Text.ElideRight
-            verticalAlignment: Text.AlignVCenter
         }
 
         HoverHandler { id: mHover; cursorShape: Qt.PointingHandCursor }
         TapHandler {
             acceptedButtons: Qt.LeftButton
-            onTapped: root.openEvent(parent.ev)
+            onTapped: root.openEvent(mcard.ev)
         }
     }
-
 
     // ---- anında tepki veren saat/dakika tekerleği ----------------
     component TimeWheel: Item {
@@ -1171,7 +1152,7 @@ Item {
         property int maximum: 59
         property bool wrap: true
         signal changed(int value)
-        implicitWidth: 38
+        implicitWidth: 36
         implicitHeight: 52
 
         function modv(v) {
@@ -1191,12 +1172,12 @@ Item {
         }
 
         Text {
-            width: parent.width; height: 17; y: 0
+            width: parent.width; height: 16; y: 0
             text: wheel.labelFor(wheel.value - 1)
             color: root.text2
-            opacity: 0.45
+            opacity: 0.4
             font.family: root.fontFamily
-            font.pixelSize: 13
+            font.pixelSize: 12
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -1205,18 +1186,18 @@ Item {
             text: wheel.labelFor(wheel.value)
             color: root.textMain
             font.family: root.fontFamily
-            font.pixelSize: 13
+            font.pixelSize: 14
             font.weight: Font.DemiBold
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
         Text {
-            width: parent.width; height: 17; y: 35
+            width: parent.width; height: 16; y: 36
             text: wheel.labelFor(wheel.value + 1)
             color: root.text2
-            opacity: 0.45
+            opacity: 0.4
             font.family: root.fontFamily
-            font.pixelSize: 13
+            font.pixelSize: 12
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -1224,14 +1205,21 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             property real lastY: 0
-            onPressed: (mouse) => { lastY = mouse.y }
+            property bool dragged: false
+            onPressed: (mouse) => { lastY = mouse.y; dragged = false }
             onPositionChanged: (mouse) => {
                 if (!pressed) return
                 var dy = mouse.y - lastY
                 if (Math.abs(dy) >= 16) {
                     wheel.step(dy > 0 ? -1 : 1)
                     lastY += (dy > 0 ? 16 : -16)
+                    dragged = true
                 }
+            }
+            onClicked: (mouse) => {
+                if (dragged) return
+                if (mouse.y < 17) wheel.step(-1)
+                else if (mouse.y > 35) wheel.step(1)
             }
             onWheel: (event) => {
                 wheel.step(event.angleDelta.y > 0 ? -1 : 1)
@@ -1240,73 +1228,80 @@ Item {
         }
     }
 
-    // ---- sağa açılan yeni etkinlik paneli ------------------------
+    // ---- sağda yüzen etkinlik kartı (300×300) --------------------
     Item {
         id: addPanel
-        x: 520; y: 0; width: 300; height: 300
+        x: root.editorX; y: 0
+        width: root.editorW; height: 300
         visible: root.addOpen
         opacity: root.addOpen ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: 150 } }
 
         Rectangle {
-            x: 0; y: 0; width: 1; height: 300
-            color: root.border
+            anchors.fill: parent
+            radius: 18
+            color: root.raised
+            border.color: root.border
+            border.width: 1
         }
 
+        // başlık
         Text {
-            x: 16; y: 14; width: 220; height: 18
+            x: 16; y: 13; width: 230; height: 20
             text: root.editMode ? "Etkinlik Detayı" : "Yeni Etkinlik"
             color: root.textMain
             font.family: root.fontFamily
-            font.pixelSize: 13
+            font.pixelSize: 14
             font.weight: Font.DemiBold
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         Text {
-            x: 16; y: 34; width: 250; height: 14
+            x: 16; y: 33; width: 260; height: 14
             text: root.formatFullDate(root.editMode ? root.editingDate : root.selectedDate)
             color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 9
+            font.pixelSize: 10
             verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
         }
-        Text {
-            x: 268; y: 12; width: 16; height: 18
-            text: "×"
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 16
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
+        Item {
+            x: 262; y: 12; width: 22; height: 22
+            Text {
+                anchors.centerIn: parent
+                text: "×"
+                color: closeMouse.containsMouse ? root.textMain : root.text2
+                font.family: root.fontFamily
+                font.pixelSize: 17
+            }
             MouseArea {
+                id: closeMouse
                 anchors.fill: parent
-                anchors.margins: -6
+                anchors.margins: -4
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.closePanel()
             }
         }
-
-        Text {
-            x: 16; y: 56; width: 120; height: 12
-            text: "Başlık"
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 9
-        }
         Rectangle {
-            x: 16; y: 70; width: 268; height: 28; radius: 6
-            color: "#0F0F0F"
-            border.color: titleInput.activeFocus ? "#4A4A4A" : root.border
+            x: 16; y: 54; width: 268; height: 1
+            color: root.borderSoft
+        }
+
+        // başlık girişi
+        Rectangle {
+            x: 16; y: 62; width: 268; height: 30; radius: 8
+            color: root.chipBg
+            border.color: titleInput.activeFocus ? "#4A4A52" : root.border
             border.width: 1
             TextInput {
                 id: titleInput
                 anchors.fill: parent
-                anchors.leftMargin: 9
-                anchors.rightMargin: 9
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
                 color: root.textMain
                 font.family: root.fontFamily
-                font.pixelSize: 11
+                font.pixelSize: 12
                 verticalAlignment: TextInput.AlignVCenter
                 selectByMouse: true
                 maximumLength: 80
@@ -1318,38 +1313,41 @@ Item {
                     text: "Etkinlik başlığı..."
                     color: root.text3
                     font.family: root.fontFamily
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     visible: titleInput.text === ""
                 }
             }
         }
 
+        // başlangıç / bitiş
         Text {
-            x: 16; y: 100; width: 100; height: 12
+            x: 16; y: 100; width: 130; height: 12
             text: "Başlangıç"
             color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 9
+            font.pixelSize: 10
         }
         Text {
-            x: 124; y: 100; width: 100; height: 12
+            x: 154; y: 100; width: 130; height: 12
             text: "Bitiş"
             color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 9
+            font.pixelSize: 10
         }
-
         Rectangle {
-            x: 16; y: 112; width: 104; height: 52; radius: 6
-            color: "#0F0F0F"
+            x: 16; y: 114; width: 130; height: 52; radius: 8
+            color: root.chipBg
             border.color: root.border
             border.width: 1
             opacity: root.draftAllDay ? 0.35 : 1
             clip: true
-
+            Rectangle {
+                x: 1; y: 17; width: parent.width - 2; height: 18; radius: 4
+                color: root.raised2
+            }
             TimeWheel {
                 id: startHourTumbler
-                x: 4; y: 0; width: 38; height: 52
+                x: 25; y: 0; width: 36; height: 52
                 maximum: 23
                 enabled: !root.draftAllDay
                 onChanged: (v) => {
@@ -1357,7 +1355,7 @@ Item {
                 }
             }
             Text {
-                x: 42; y: 0; width: 6; height: 52
+                x: 61; y: 0; width: 8; height: 52
                 text: ":"
                 color: root.text3
                 font.family: root.fontFamily
@@ -1367,7 +1365,7 @@ Item {
             }
             TimeWheel {
                 id: startMinuteTumbler
-                x: 48; y: 0; width: 38; height: 52
+                x: 69; y: 0; width: 36; height: 52
                 maximum: 59
                 enabled: !root.draftAllDay
                 onChanged: (v) => {
@@ -1375,18 +1373,20 @@ Item {
                 }
             }
         }
-
         Rectangle {
-            x: 124; y: 112; width: 104; height: 52; radius: 6
-            color: "#0F0F0F"
+            x: 154; y: 114; width: 130; height: 52; radius: 8
+            color: root.chipBg
             border.color: root.border
             border.width: 1
             opacity: root.draftAllDay ? 0.35 : 1
             clip: true
-
+            Rectangle {
+                x: 1; y: 17; width: parent.width - 2; height: 18; radius: 4
+                color: root.raised2
+            }
             TimeWheel {
                 id: endHourTumbler
-                x: 4; y: 0; width: 38; height: 52
+                x: 25; y: 0; width: 36; height: 52
                 maximum: 23
                 enabled: !root.draftAllDay
                 onChanged: (v) => {
@@ -1394,7 +1394,7 @@ Item {
                 }
             }
             Text {
-                x: 42; y: 0; width: 6; height: 52
+                x: 61; y: 0; width: 8; height: 52
                 text: ":"
                 color: root.text3
                 font.family: root.fontFamily
@@ -1404,7 +1404,7 @@ Item {
             }
             TimeWheel {
                 id: endMinuteTumbler
-                x: 48; y: 0; width: 38; height: 52
+                x: 69; y: 0; width: 36; height: 52
                 maximum: 59
                 enabled: !root.draftAllDay
                 onChanged: (v) => {
@@ -1413,19 +1413,19 @@ Item {
             }
         }
 
-
-        // tüm gün
+        // tüm gün + ertesi gün ipucu + süre
         Rectangle {
-            x: 232; y: 112; width: 52; height: 24; radius: 6
-            color: root.draftAllDay ? "#FFFFFF" : "#0F0F0F"
-            border.color: root.draftAllDay ? "#FFFFFF" : root.border
+            x: 16; y: 172; width: 74; height: 22; radius: 6
+            color: root.draftAllDay ? root.accentFill : root.chipBg
+            border.color: root.draftAllDay ? root.accentFill : root.border
             border.width: 1
             Text {
                 anchors.fill: parent
                 text: "Tüm gün"
-                color: root.draftAllDay ? "#000000" : root.text2
+                color: root.draftAllDay ? root.onAccent : root.text2
                 font.family: root.fontFamily
-                font.pixelSize: 8
+                font.pixelSize: 9
+                font.weight: root.draftAllDay ? Font.DemiBold : Font.Normal
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
@@ -1435,29 +1435,58 @@ Item {
                 onClicked: root.draftAllDay = !root.draftAllDay
             }
         }
-
+        Rectangle {
+            x: 96; y: 172; width: 48; height: 22; radius: 6
+            visible: root.draftEndNextDay && !root.draftAllDay
+            color: root.raised2
+            border.color: root.border
+            border.width: 1
+            Text {
+                anchors.fill: parent
+                text: "+1 gün"
+                color: root.accent
+                font.family: root.fontFamily
+                font.pixelSize: 9
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+        }
         Text {
-            x: 16; y: 170; width: 120; height: 12
+            x: 148; y: 172; width: 136; height: 22
+            text: root.draftDurationText
+            color: root.text2
+            font.family: root.fontFamily
+            font.pixelSize: 9
+            horizontalAlignment: Text.AlignRight
+            verticalAlignment: Text.AlignVCenter
+        }
+
+        // tekrar
+        Text {
+            x: 16; y: 200; width: 54; height: 24
             text: "Tekrar"
             color: root.text2
             font.family: root.fontFamily
             font.pixelSize: 9
+            verticalAlignment: Text.AlignVCenter
         }
         Row {
-            x: 16; y: 184; spacing: 4
+            x: 72; y: 200; spacing: 4
             Repeater {
                 model: root.repeatChoices
                 Rectangle {
-                    width: 62; height: 24; radius: 6
-                    color: root.draftRepeat === modelData ? "#FFFFFF" : "#0F0F0F"
-                    border.color: root.draftRepeat === modelData ? "#FFFFFF" : root.border
+                    width: 50; height: 24; radius: 6
+                    color: root.draftRepeat === modelData ? root.accentFill : root.chipBg
+                    border.color: root.draftRepeat === modelData ? root.accentFill : root.border
                     border.width: 1
                     Text {
                         anchors.fill: parent
                         text: root.repeatLabels[index]
-                        color: root.draftRepeat === modelData ? "#000000" : root.text2
+                        color: root.draftRepeat === modelData ? root.onAccent : root.text2
                         font.family: root.fontFamily
-                        font.pixelSize: 8
+                        font.pixelSize: 9
+                        font.weight: root.draftRepeat === modelData ? Font.DemiBold : Font.Normal
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -1470,28 +1499,31 @@ Item {
             }
         }
 
+        // hatırlatıcı
         Text {
-            x: 16; y: 214; width: 120; height: 12
-            text: "Alarm"
+            x: 16; y: 230; width: 54; height: 24
+            text: "Hatırlatıcı"
             color: root.text2
             font.family: root.fontFamily
             font.pixelSize: 9
+            verticalAlignment: Text.AlignVCenter
         }
         Row {
-            x: 16; y: 228; spacing: 4
+            x: 72; y: 230; spacing: 4
             Repeater {
                 model: root.alarmChoices
                 Rectangle {
-                    width: 62; height: 24; radius: 6
-                    color: root.draftReminder === modelData ? "#FFFFFF" : "#0F0F0F"
-                    border.color: root.draftReminder === modelData ? "#FFFFFF" : root.border
+                    width: root.alarmWidths[index]; height: 24; radius: 6
+                    color: root.draftReminder === modelData ? root.accentFill : root.chipBg
+                    border.color: root.draftReminder === modelData ? root.accentFill : root.border
                     border.width: 1
                     Text {
                         anchors.fill: parent
                         text: root.alarmLabels[index]
-                        color: root.draftReminder === modelData ? "#000000" : root.text2
+                        color: root.draftReminder === modelData ? root.onAccent : root.text2
                         font.family: root.fontFamily
-                        font.pixelSize: 8
+                        font.pixelSize: 9
+                        font.weight: root.draftReminder === modelData ? Font.DemiBold : Font.Normal
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -1504,19 +1536,19 @@ Item {
             }
         }
 
-        // Sil (yalnızca düzenleme modunda, iki adımlı onay)
+        // alt butonlar: Sil (iki adımlı) · İptal · Kaydet/Güncelle
         Rectangle {
-            x: 100; y: 260; width: 50; height: 24; radius: 6
+            x: 16; y: 264; width: 64; height: 24; radius: 6
             visible: root.editMode
-            color: root.deleteArmed ? "#1A1A1F" : root.raised
-            border.color: root.deleteArmed ? "#E4E4E8" : root.border
+            color: root.deleteArmed ? root.raised2 : root.chipBg
+            border.color: root.deleteArmed ? root.accent : root.border
             border.width: 1
             Text {
                 anchors.fill: parent
                 text: root.deleteArmed ? "Emin misin?" : "Sil"
-                color: root.deleteArmed ? "#E4E4E8" : "#E4E4E8"
+                color: root.deleteArmed ? root.textMain : root.text2
                 font.family: root.fontFamily
-                font.pixelSize: 8
+                font.pixelSize: 9
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
@@ -1538,10 +1570,9 @@ Item {
             repeat: false
             onTriggered: root.deleteArmed = false
         }
-
         Rectangle {
-            x: 158; y: 260; width: 58; height: 24; radius: 6
-            color: root.raised
+            x: 154; y: 264; width: 62; height: 24; radius: 6
+            color: cancelMouse.containsMouse ? root.raised2 : root.chipBg
             border.color: root.border; border.width: 1
             Text {
                 anchors.fill: parent
@@ -1553,20 +1584,23 @@ Item {
                 verticalAlignment: Text.AlignVCenter
             }
             MouseArea {
+                id: cancelMouse
                 anchors.fill: parent
+                hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.closePanel()
             }
         }
         Rectangle {
-            x: 222; y: 260; width: 62; height: 24; radius: 6
-            color: root.draftTitle.trim() !== "" ? "#FFFFFF" : root.raised2
-            border.color: root.draftTitle.trim() !== "" ? "#FFFFFF" : root.border
+            x: 222; y: 264; width: 62; height: 24; radius: 6
+            readonly property bool canSave: root.draftTitle.trim() !== ""
+            color: canSave ? root.accentFill : root.raised2
+            border.color: canSave ? root.accentFill : root.border
             border.width: 1
             Text {
                 anchors.fill: parent
                 text: root.editMode ? "Güncelle" : "Kaydet"
-                color: root.draftTitle.trim() !== "" ? "#000000" : root.text3
+                color: parent.canSave ? root.onAccent : root.text3
                 font.family: root.fontFamily
                 font.pixelSize: 9
                 font.weight: Font.DemiBold
