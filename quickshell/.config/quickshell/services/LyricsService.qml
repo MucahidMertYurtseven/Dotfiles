@@ -19,7 +19,7 @@ Item {
     property var instrumentalSegments: []
     property real positionMs: 0
 
-    readonly property bool hasLyrics: found && synced && lines.length > 0
+    readonly property bool hasLyrics: found && lines.length > 0
     readonly property bool hasPlayer: PlayerService.hasPlayer
 
     function _signature() {

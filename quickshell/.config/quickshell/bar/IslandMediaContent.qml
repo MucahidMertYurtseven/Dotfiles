@@ -31,6 +31,10 @@ Item {
 
     readonly property bool syncedMode: LyricsService.found && LyricsService.synced
         && LyricsService.lines.length > 0
+    // Süre bilgisi olmayan (plain) sözler de gösterilir; tüm satırlar söylenmiş gibi parlak.
+    readonly property bool plainMode: LyricsService.found && !LyricsService.synced
+        && LyricsService.lines.length > 0
+    readonly property bool hasLyricsView: syncedMode || plainMode
     readonly property real playRate: hasPlayer ? Math.max(0.1, player.rate || 1) : 1
 
     // 60 FPS zaman enterpolasyonu
@@ -386,6 +390,7 @@ Item {
     component AlbumCover: Item {
         id: coverRoot
         property string source: ""
+        property bool _hasLoaded: false
         width: 172; height: 172
 
         Image {
@@ -397,7 +402,17 @@ Item {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
+            // Şarkı geçişinde eski kapak yeni kapak hazır olana kadar kalsın;
+            // kaynak birkaç kez değişse de müzik notası ikonu görünmesin.
+            retainWhileLoading: true
+            smooth: true
             visible: false
+            onStatusChanged: {
+                if (status === Image.Ready)
+                    coverRoot._hasLoaded = true
+                else if (status === Image.Error)
+                    coverRoot._hasLoaded = false
+            }
         }
         Rectangle {
             id: coverMask
@@ -405,7 +420,7 @@ Item {
             radius: 16
             color: "#FFFFFF"
             layer.enabled: true
-            visible: true
+            visible: coverImage.status === Image.Ready || coverRoot._hasLoaded
             z: -1
         }
         MultiEffect {
@@ -413,14 +428,14 @@ Item {
             source: coverImage
             maskEnabled: true
             maskSource: coverMask
-            visible: coverImage.status === Image.Ready
+            visible: coverImage.status === Image.Ready || coverRoot._hasLoaded
         }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root.icons + "music-note-symbolic.svg"
             iconSize: 34
             iconColor: "#55555C"
-            visible: coverImage.status !== Image.Ready
+            visible: coverImage.status === Image.Error
         }
     }
 
@@ -454,7 +469,7 @@ Item {
         // ---- sol blok: kapak + şarkı bilgisi ----
         Item {
             id: leftBlock
-            x: root.syncedMode ? 0 : (topStage.width - width) / 2
+            x: root.hasLyricsView ? 0 : (topStage.width - width) / 2
             y: 18
             width: 280; height: 238
             Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
@@ -489,9 +504,9 @@ Item {
             id: lyricsContainer
             x: 280; y: 14
             width: 280; height: 244
-            opacity: root.syncedMode ? 1 : 0
+            opacity: root.hasLyricsView ? 1 : 0
             visible: opacity > 0
-            enabled: root.syncedMode
+            enabled: root.hasLyricsView
             Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
             // Saf native metin; sönüm viewport gradyanlarıyla
@@ -504,27 +519,30 @@ Item {
                 rightMargin: 0
                 reuseItems: false
                 model: LyricsService.lines
-                currentIndex: Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs))
+                currentIndex: root.syncedMode
+                    ? Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs)) : -1
                 // Kullanıcı elle gezinirken otomatik takip ve zorunlu ortalamayı kapat.
                 property bool browsing: false
+                readonly property bool plainMode: root.plainMode
                 readonly property int centerInset: Math.max(0, Math.round((height - 40) / 2))
-                highlightFollowsCurrentItem: !browsing
+                readonly property int plainInset: 40
+                highlightFollowsCurrentItem: root.syncedMode && !browsing
                 highlightMoveDuration: 320
                 highlightMoveVelocity: -1
                 // Aktif söz her zaman dikey merkezde kalır; ilk satır da
                 // ortada başlar, son satır ortada bitirir.
-                highlightRangeMode: browsing
-                    ? ListView.NoHighlightRange
-                    : ListView.StrictlyEnforceRange
+                highlightRangeMode: root.syncedMode
+                    ? (browsing ? ListView.NoHighlightRange : ListView.StrictlyEnforceRange)
+                    : ListView.NoHighlightRange
                 preferredHighlightBegin: centerInset
                 preferredHighlightEnd: centerInset + 40
                 header: Item {
                     width: lyricsList.width
-                    height: lyricsList.centerInset
+                    height: root.syncedMode ? lyricsList.centerInset : lyricsList.plainInset
                 }
                 footer: Item {
                     width: lyricsList.width
-                    height: lyricsList.centerInset
+                    height: root.syncedMode ? lyricsList.centerInset : lyricsList.plainInset
                 }
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
@@ -543,13 +561,22 @@ Item {
                 }
 
                 function _recenter() {
-                    if (browsing || count <= 0)
+                    if (!root.syncedMode || browsing || count <= 0)
                         return
                     positionViewAtIndex(Math.max(0, Math.min(count - 1, currentIndex)), ListView.Center)
                 }
 
+                function _modelChanged() {
+                    if (root.plainMode) {
+                        browsing = false
+                        contentY = 0
+                    } else if (!browsing) {
+                        _recenter()
+                    }
+                }
+
                 function _returnToCurrent() {
-                    if (count <= 0)
+                    if (!root.syncedMode || count <= 0)
                         return
                     var idx = Math.max(0, Math.min(count - 1, currentIndex))
                     browsing = false
@@ -558,14 +585,8 @@ Item {
 
                 onMovementStarted: browsing = true
                 onFlickStarted: browsing = true
-                onCountChanged: {
-                    if (!browsing)
-                        Qt.callLater(function() { lyricsList._recenter() })
-                }
-                Component.onCompleted: {
-                    if (!browsing)
-                        Qt.callLater(function() { lyricsList._recenter() })
-                }
+                onCountChanged: Qt.callLater(function() { lyricsList._modelChanged() })
+                Component.onCompleted: Qt.callLater(function() { lyricsList._modelChanged() })
 
                 WheelHandler {
                     id: lyricsWheel
@@ -585,8 +606,13 @@ Item {
                     target: LyricsService
                     function onRequestSeqChanged() { lyricsList.browsing = false }
                     function onLinesChanged() {
-                        if (!lyricsList.browsing)
-                            Qt.callLater(function() { lyricsList._recenter() })
+                        Qt.callLater(function() { lyricsList._modelChanged() })
+                    }
+                    function onFoundChanged() {
+                        Qt.callLater(function() { lyricsList._modelChanged() })
+                    }
+                    function onSyncedChanged() {
+                        Qt.callLater(function() { lyricsList._modelChanged() })
                     }
                 }
 
@@ -595,7 +621,8 @@ Item {
                     width: lyricsList.width - lyricsList.leftMargin - lyricsList.rightMargin
                     height: rowContent.implicitHeight + 2
                     property var line: modelData
-                    readonly property bool isCurrentLine: index === lyricsList.currentIndex
+                    readonly property bool isCurrentLine: lyricsList.plainMode
+                        || index === lyricsList.currentIndex
                     // Tüm söylenmeyen/geçmiş satırlar aynı sabit renkte ve netsiz
                     // görünür; mesafeye göre renk/opaklık/blur değişmez.
                     opacity: 1.0
@@ -740,7 +767,7 @@ Item {
                 width: 34; height: 34; radius: 17
                 z: 20
                 visible: opacity > 0
-                enabled: lyricsList.browsing && lyricsList.count > 0
+                enabled: root.syncedMode && lyricsList.browsing && lyricsList.count > 0
                 opacity: enabled ? 1 : 0
                 scale: enabled ? 1 : 0.85
                 color: jumpMouse.containsMouse ? "#2A2A30" : "#1F1F24"
