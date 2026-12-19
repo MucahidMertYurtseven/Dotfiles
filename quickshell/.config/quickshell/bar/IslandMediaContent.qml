@@ -499,10 +499,6 @@ Item {
             ListView {
                 id: lyricsList
                 anchors.fill: parent
-                // Gölge/gradyan şeritleri metnin üstüne binmesin: yazı alanı
-                // üstten ve alttan sabit 16 px içeride kalır.
-                anchors.topMargin: 16
-                anchors.bottomMargin: 16
                 clip: true
                 spacing: 4
                 leftMargin: 0
@@ -601,23 +597,9 @@ Item {
                     height: rowContent.implicitHeight + 2
                     property var line: modelData
                     readonly property bool isCurrentLine: index === lyricsList.currentIndex
-                    readonly property bool browsingLyrics: lyricsList.browsing
-                    readonly property int lineDistance: index - lyricsList.currentIndex
-                    readonly property int distAbs: Math.abs(lineDistance)
-                    // Geçmiş ve gelecek satırlar aynı mesafede aynı renk/opaklıkla görünür.
-                    // Gezinirken tüm satırlar okunaklı ve netsiz (blur'suz) gösterilir.
-                    readonly property real blurAmount: isCurrentLine || browsingLyrics ? 0.0
-                        : distAbs === 1 ? 0.08
-                        : distAbs === 2 ? 0.15
-                        : distAbs === 3 ? 0.23
-                        : 0.30
-                    readonly property real lineOpacity: isCurrentLine ? 1.0
-                        : browsingLyrics ? 0.92
-                        : distAbs === 1 ? 0.78
-                        : distAbs === 2 ? 0.55
-                        : distAbs === 3 ? 0.32
-                        : 0.15
-                    opacity: lineOpacity
+                    // Tüm söylenmeyen/geçmiş satırlar aynı sabit renkte ve netsiz
+                    // görünür; mesafeye göre renk/opaklık/blur değişmez.
+                    opacity: 1.0
                     scale: 1.0
 
                     Item {
@@ -670,8 +652,7 @@ Item {
                                             id: wordText
                                             width: wordItem.width
                                             text: wordItem.cleanWord
-                                            color: lineItem.isCurrentLine ? "#4DFFFFFF"
-                                                : lineItem.browsingLyrics ? "#C8FFFFFF" : "#42FFFFFF"
+                                            color: lineItem.isCurrentLine ? "#4DFFFFFF" : "#9A9AA2"
                                             font.family: root.theme ? root.theme.fontFamily : "Inter"
                                             font.pixelSize: 17
                                             font.weight: Font.Bold
@@ -708,8 +689,7 @@ Item {
                                 leftPadding: 4
                                 rightPadding: 16
                                 text: lineItem.line.text || ""
-                                color: lineItem.isCurrentLine ? root.activeFillColor
-                                    : lineItem.browsingLyrics ? "#D0FFFFFF" : "#42FFFFFF"
+                                color: lineItem.isCurrentLine ? root.activeFillColor : "#9A9AA2"
                                 font.family: root.theme ? root.theme.fontFamily : "Inter"
                                 font.pixelSize: 17
                                 font.weight: Font.Bold
@@ -740,9 +720,7 @@ Item {
                         anchors.fill: blurSource
                         source: blurSource
                         visible: true
-                        blurEnabled: !lineItem.isCurrentLine && lineItem.blurAmount > 0.001
-                        blurMax: 24
-                        blur: lineItem.blurAmount
+                        blurEnabled: false
                         autoPaddingEnabled: false
                     }
 
@@ -789,29 +767,33 @@ Item {
                 }
             }
 
-            // Sabit viewport gradyanları: yalnızca yazı alanının dışındaki
-            // üst/alt 16 px şeritte kalır, metinlerin rengini değiştirmez.
+            // Sabit viewport gradyanları: söz alanının üst/alt kenarında kalır,
+            // kaydırma sırasında da yerinde durur.
             Rectangle {
                 anchors.top: parent.top
                 width: parent.width
-                height: 16
+                height: 32
                 z: 10
                 enabled: false
                 gradient: Gradient {
                     orientation: Gradient.Vertical
                     GradientStop { position: 0.0; color: "#FF0A0A0C" }
+                    GradientStop { position: 0.33; color: "#B80A0A0C" }
+                    GradientStop { position: 0.66; color: "#400A0A0C" }
                     GradientStop { position: 1.0; color: "#000A0A0C" }
                 }
             }
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
-                height: 16
+                height: 40
                 z: 10
                 enabled: false
                 gradient: Gradient {
                     orientation: Gradient.Vertical
                     GradientStop { position: 0.0; color: "#000A0A0C" }
+                    GradientStop { position: 0.33; color: "#400A0A0C" }
+                    GradientStop { position: 0.66; color: "#B80A0A0C" }
                     GradientStop { position: 1.0; color: "#FF0A0A0C" }
                 }
             }
