@@ -269,26 +269,25 @@ Item {
         Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
         Rectangle {
             anchors.fill: parent
-            radius: 8
-            color: ctl.active
-                ? Qt.rgba(root.controlAccent.r, root.controlAccent.g, root.controlAccent.b, 0.15)
-                : "transparent"
+            radius: width / 2
+            color: ctlMouse.containsMouse && ctl.available ? "#1F1F24" : "transparent"
+            Behavior on color { ColorAnimation { duration: 120 } }
         }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root.icons + ctl.iconFile
             iconSize: ctl.iconSize
             iconColor: !ctl.available ? "#4A4A50"
-                : ctl.active ? root.controlAccent
-                : (ctlMouse.containsMouse ? "#FFFFFF" : "#D8D8DC")
+                : ctl.active ? "#FFFFFF"
+                : (ctlMouse.containsMouse ? "#F0F0F4" : "#B0B0B6")
         }
         Rectangle {
             visible: ctl.active && !ctl.badge
-            width: 4; height: 4; radius: 2
+            width: 3; height: 3; radius: 1.5
             color: root.controlAccent
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 0
+            anchors.bottomMargin: 1
         }
         Text {
             visible: ctl.active && ctl.badge
