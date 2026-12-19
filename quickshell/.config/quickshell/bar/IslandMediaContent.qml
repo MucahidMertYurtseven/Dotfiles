@@ -638,10 +638,14 @@ Item {
                             id: rowContent
                             x: 40; y: 28
                             width: lyricsList.width - 34
+                            // blurSource gizli olduğu için çocukların `visible` değeri
+                            // efektif olarak false döner; yükseklik hesabında açık bayrak kullan.
+                            readonly property bool hasWords: (lineItem.line.words || []).length > 0
+                            readonly property bool hasTranslation: String(lineItem.line.translation || "").trim().length > 0
                             readonly property real mainHeight: Math.max(30,
                                 wordsFlow.implicitHeight + 12,
-                                plainText.visible ? plainText.implicitHeight : 0)
-                            implicitHeight: mainHeight + (translationText.visible
+                                hasWords ? 0 : plainText.implicitHeight)
+                            implicitHeight: mainHeight + (hasTranslation
                                 ? translationText.implicitHeight + 2 : 0)
                             height: implicitHeight
 
@@ -707,7 +711,7 @@ Item {
 
                             Text {
                                 id: plainText
-                                visible: (lineItem.line.words || []).length === 0
+                                visible: !rowContent.hasWords
                                 x: 0
                                 width: rowContent.width
                                 topPadding: 6
@@ -724,7 +728,7 @@ Item {
 
                             Text {
                                 id: translationText
-                                visible: String(lineItem.line.translation || "").trim().length > 0
+                                visible: rowContent.hasTranslation
                                 x: 0
                                 y: rowContent.mainHeight + 2
                                 width: rowContent.width
