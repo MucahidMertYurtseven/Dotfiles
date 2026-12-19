@@ -259,47 +259,55 @@ Item {
     component Ctl: Item {
         id: ctl
         property string iconFile: ""
-        property int iconSize: 16
+        property int iconSize: 15
         property bool active: false
         property bool available: true
         property bool badge: false
         signal clicked()
-        width: 24; height: 24
-        scale: ctlMouse.containsMouse && ctl.available ? 1.08 : 1
-        Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+        width: 28; height: 28
+        scale: ctlMouse.pressed && ctl.available ? 0.9
+            : (ctlMouse.containsMouse && ctl.available ? 1.06 : 1)
+        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         Rectangle {
             anchors.fill: parent
-            radius: 8
+            radius: width / 2
             color: ctl.active
-                ? Qt.rgba(root.controlAccent.r, root.controlAccent.g, root.controlAccent.b, 0.15)
-                : "transparent"
+                ? Qt.rgba(root.controlAccent.r, root.controlAccent.g, root.controlAccent.b, 0.14)
+                : (ctlMouse.containsMouse && ctl.available ? "#1F1F24" : "transparent")
+            Behavior on color { ColorAnimation { duration: 120 } }
         }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root.icons + ctl.iconFile
             iconSize: ctl.iconSize
-            iconColor: !ctl.available ? "#4A4A50"
+            iconColor: !ctl.available ? "#3A3A40"
                 : ctl.active ? root.controlAccent
-                : (ctlMouse.containsMouse ? "#FFFFFF" : "#D8D8DC")
+                : (ctlMouse.containsMouse ? "#F0F0F4" : "#9A9AA2")
+            Behavior on iconColor { ColorAnimation { duration: 120 } }
         }
         Rectangle {
             visible: ctl.active && !ctl.badge
-            width: 4; height: 4; radius: 2
+            width: 3; height: 3; radius: 1.5
             color: root.controlAccent
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 0
+            anchors.bottomMargin: 1
         }
-        Text {
+        Rectangle {
             visible: ctl.active && ctl.badge
-            text: "1"
+            width: 11; height: 11; radius: 5.5
             color: root.controlAccent
-            font.pixelSize: 7
-            font.bold: true
-            font.family: root.theme ? root.theme.fontFamily : "Inter"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 0
+            anchors.bottomMargin: -1
+            Text {
+                anchors.centerIn: parent
+                text: "1"
+                color: "#0A0A0C"
+                font.pixelSize: 7
+                font.bold: true
+                font.family: root.theme ? root.theme.fontFamily : "Inter"
+            }
         }
         MouseArea {
             id: ctlMouse
@@ -311,19 +319,51 @@ Item {
         }
     }
 
+    component PlayButton: Item {
+        id: playBtn
+        property string iconFile: ""
+        property bool available: true
+        signal clicked()
+        width: 34; height: 34
+        scale: playMouse.pressed && playBtn.available ? 0.92
+            : (playMouse.containsMouse && playBtn.available ? 1.06 : 1)
+        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: !playBtn.available ? "#242429"
+                : (playMouse.containsMouse ? "#FFFFFF" : root.controlAccent)
+            Behavior on color { ColorAnimation { duration: 130 } }
+        }
+        ColorizedIcon {
+            anchors.centerIn: parent
+            source: root.icons + playBtn.iconFile
+            iconSize: 18
+            iconColor: playBtn.available ? "#0A0A0C" : "#55555C"
+        }
+        MouseArea {
+            id: playMouse
+            anchors.fill: parent
+            enabled: playBtn.available
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: playBtn.clicked()
+        }
+    }
+
     component ProgressBar: Item {
         id: progressBar
         property real value: 0
         signal moved(real v)
-        height: 12
+        height: 16
         readonly property bool hovered: progressMouse.containsMouse || progressMouse.pressed
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            height: progressBar.hovered ? 6 : 4
+            height: progressBar.hovered ? 5 : 3
             radius: height / 2
-            color: "#33FFFFFF"
-            Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            color: "#26FFFFFF"
+            Behavior on height { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             Rectangle {
                 anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
                 width: parent.width * Math.max(0, Math.min(1, progressBar.value))
@@ -333,11 +373,11 @@ Item {
         }
         Rectangle {
             visible: progressBar.hovered
-            width: 8; height: 8; radius: 4
+            width: 9; height: 9; radius: 4.5
             anchors.verticalCenter: parent.verticalCenter
             x: Math.max(0, Math.min(parent.width - width,
                 parent.width * Math.max(0, Math.min(1, progressBar.value)) - width / 2))
-            color: root.controlAccent
+            color: "#FFFFFF"
         }
         MouseArea {
             id: progressMouse
@@ -355,21 +395,29 @@ Item {
         id: mini
         property real value: 0
         signal moved(real v)
-        height: 10
+        height: 16
         readonly property bool hovered: miniMouse.containsMouse || miniMouse.pressed
         Rectangle {
             anchors.left: parent.left; anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            height: mini.hovered ? 6 : 4
+            height: mini.hovered ? 5 : 3
             radius: height / 2
-            color: "#2EFFFFFF"
-            Behavior on height { NumberAnimation { duration: 120 } }
+            color: "#26FFFFFF"
+            Behavior on height { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
             Rectangle {
                 anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
                 width: parent.width * Math.max(0, Math.min(1, mini.value))
                 radius: parent.radius
                 color: root.controlAccent
             }
+        }
+        Rectangle {
+            visible: mini.hovered
+            width: 8; height: 8; radius: 4
+            anchors.verticalCenter: parent.verticalCenter
+            x: Math.max(0, Math.min(parent.width - width,
+                parent.width * Math.max(0, Math.min(1, mini.value)) - width / 2))
+            color: "#FFFFFF"
         }
         MouseArea {
             id: miniMouse
@@ -738,14 +786,14 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 10
-                width: 34; height: 34; radius: 17
+                width: 36; height: 36; radius: 18
                 z: 20
                 visible: opacity > 0
                 enabled: lyricsList.browsing && lyricsList.count > 0
                 opacity: enabled ? 1 : 0
-                scale: enabled ? 1 : 0.85
+                scale: enabled ? (jumpMouse.containsMouse ? 1.08 : 1.0) : 0.85
                 color: jumpMouse.containsMouse ? "#2A2A30" : "#1F1F24"
-                border.color: "#303036"
+                border.color: jumpMouse.containsMouse ? "#3A3A42" : "#26262B"
                 border.width: 1
                 Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -754,7 +802,7 @@ Item {
                 ColorizedIcon {
                     anchors.centerIn: parent
                     source: root.icons + "chevron-left-symbolic.svg"
-                    iconSize: 16
+                    iconSize: 17
                     iconColor: "#E4E4E8"
                     rotation: lyricsList.currentBelow ? -90 : 90
                 }
@@ -808,15 +856,25 @@ Item {
         x: 0; y: 264
         width: 560; height: 44
 
+        // Modern yüzen kontrol hapı
+        Rectangle {
+            x: 16; y: 0
+            width: parent.width - 32; height: parent.height
+            radius: 16
+            color: "#141418"
+            border.color: "#1F1F24"
+            border.width: 1
+        }
+
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 20
-            anchors.rightMargin: 20
-            spacing: 12
+            anchors.leftMargin: 28
+            anchors.rightMargin: 28
+            spacing: 10
 
             Row {
                 Layout.alignment: Qt.AlignVCenter
-                spacing: 8
+                spacing: 5
                 Ctl {
                     iconFile: "shuffle-symbolic.svg"; iconSize: 15
                     active: root.shuffled; available: root.shuffleAvailable
@@ -827,13 +885,17 @@ Item {
                     available: root.hasPlayer
                     onClicked: if (root.player) root.player.previous()
                 }
-                Ctl {
-                    iconFile: root.playing
-                        ? "media-playback-pause-symbolic.svg"
-                        : "media-playback-start-symbolic.svg"
-                    iconSize: 20
-                    available: root.hasPlayer
-                    onClicked: if (root.player) root.player.togglePlaying()
+                Item {
+                    width: 34; height: 34
+                    anchors.verticalCenter: parent.verticalCenter
+                    PlayButton {
+                        anchors.fill: parent
+                        iconFile: root.playing
+                            ? "media-playback-pause-symbolic.svg"
+                            : "media-playback-start-symbolic.svg"
+                        available: root.hasPlayer
+                        onClicked: if (root.player) root.player.togglePlaying()
+                    }
                 }
                 Ctl {
                     iconFile: "media-skip-forward-symbolic.svg"; iconSize: 16
@@ -853,12 +915,13 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 8
                 Text {
-                    Layout.preferredWidth: 34
+                    Layout.preferredWidth: 32
                     text: root.formatTime(root.smoothPosMs / 1000)
-                    color: root.text3
+                    color: root.text2
                     horizontalAlignment: Text.AlignRight
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
                     font.pixelSize: 11
+                    font.weight: Font.Medium
                 }
                 ProgressBar {
                     Layout.fillWidth: true
@@ -866,35 +929,45 @@ Item {
                     onMoved: (v) => root.seekRatio(v)
                 }
                 Text {
-                    Layout.preferredWidth: 38
+                    Layout.preferredWidth: 36
                     text: "-" + root.formatTime(Math.max(0, root.length - root.smoothPosMs / 1000))
                     color: root.text3
                     horizontalAlignment: Text.AlignLeft
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
                     font.pixelSize: 11
+                    font.weight: Font.Medium
                 }
             }
 
-            Row {
+            Rectangle {
                 Layout.alignment: Qt.AlignVCenter
-                spacing: 6
-                ColorizedIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    source: root.icons + (root.appVolume <= 0.001
-                        ? "audio-volume-muted-symbolic.svg" : "audio-volume-high-symbolic.svg")
-                    iconSize: 15
-                    iconColor: root.text2
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root._toggleAppMute()
+                width: 88; height: 28; radius: 14
+                color: "#1F1F24"
+                border.color: "#26262B"
+                border.width: 1
+                Row {
+                    anchors.centerIn: parent
+                    spacing: 5
+                    ColorizedIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: root.icons + (root.appVolume <= 0.001
+                            ? "audio-volume-muted-symbolic.svg" : "audio-volume-high-symbolic.svg")
+                        iconSize: 15
+                        iconColor: muteMouse.containsMouse ? "#F0F0F4" : "#B8B8C0"
+                        MouseArea {
+                            id: muteMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root._toggleAppMute()
+                        }
                     }
-                }
-                MiniSlider {
-                    width: 64
-                    anchors.verticalCenter: parent.verticalCenter
-                    value: root.appVolume
-                    onMoved: (v) => root._setAppVolume(v)
+                    MiniSlider {
+                        width: 48
+                        anchors.verticalCenter: parent.verticalCenter
+                        value: root.appVolume
+                        onMoved: (v) => root._setAppVolume(v)
+                    }
                 }
             }
         }
