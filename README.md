@@ -282,6 +282,13 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
 
 - **Korumalı 3 medya dosyası** (`lyrics.rs`, `LyricsService.qml`, `IslandMediaContent.qml`) kullanıcının açık onayı olmadan değiştirilmez; 2026-12-20'de medya barı düzenlemeleri için onay verildi.
 - **Kontrol Merkezi** `312 × 420` dış tuval, `304 px` iç kapsül, `400 ms Easing.OutBack` (`overshoot: 1.4`).
+- **Medya adası tasarım kilidi — değiştirilmesin:**
+  - Kart `560×316`, köşe `18 px`; sol blok kapak `172×172`, başlık/sanatçı marquee'leri iki yanda `12 px` boşluklu (`x: 12; width: parent.width - 24`).
+  - Sözler YouTube Music mantığında: pasif (geçmiş/gelecek) satırlar sabit `#4DFFFFFF`, blur yok, mesafeyle renk/opaklık değişmez; aktif satırın söylenen kısmı beyaz / söylenmeyen kısmı `#4DFFFFFF` karaoke dolgusu korunur.
+  - Söz viewport'unun üstünde ve altında simetrik `40 px` sabit `#0A0A0C` gradyan gölgeleri kaydırma/oynatmadan bağımsız yerinde kalır.
+  - Elle kaydırma `browsing` moduna girer, otomatik takip durur; alttaki `jumpToCurrent` oku mevcut satıra döndürür.
+  - Alt kontrol şeridi düz (dock'suz) düzendir; `media-skip-backward/forward` Apple tarzı çift yuvarlak üçgen, `play/pause` SF tarzı yuvarlatılmış ikon; `Ctl` aktifken arka plan kapsülü çizilmez (parlak ikon + küçük nokta/`1`), hover'da yuvarlak `#1F1F24` zemin.
+  - Söz kaynak sırası `YTM_PROVIDER_ORDER` (17 sağlayıcı, NetEase kapalı) ve `parse_ytm_parts` kelime bölme + `v10` cache anahtarı korunur.
 - **`0d7166a`** ikon netliği/renkleri ve `ColorizedIcon.qml` yapısı.
 - **`9af1b88` / `92610d0`**: `mask: Region { item: island }`, `HyprlandFocusGrab` yok, `Escape` odaklaması, `power.rs` 2.5 sn koruması.
 - **`apps.rs`**: systemd env temizliği, `hyprctl dispatch exec` başlatıcısı, Electron bayrakları.
