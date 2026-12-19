@@ -51,7 +51,7 @@ Item {
     readonly property real weatherW: Math.min(maxWidth, Math.max(162, weatherRow.implicitWidth + 32))
 
     readonly property real targetWidth: {
-        if (activeName === "calendar") return Math.min(maxWidth, calendarAddOpen ? 832 : 520)
+        if (activeName === "calendar") return Math.min(maxWidth, 520)
         if (activeName === "island-media") return Math.min(maxWidth, 560)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         if (activeName === "island-weather") return Math.min(maxWidth, 620)
@@ -69,7 +69,7 @@ Item {
         return 32
     }
     property real cornerRadius: (activeName === "calendar" || activeName === "island-media") ? 18 : (expanded ? 24 : 16)
-    property real anchorShift: activeName === "calendar" && calendarAddOpen ? 156 : 0
+    property real anchorShift: 0
 
     width: targetWidth
     height: targetHeight
@@ -81,41 +81,37 @@ Item {
         }
     }
 
-    // Tek morph animasyonu: tüm yüzler aynı ince Apple yayını kullanır.
+    // Yumuşak morph: zıplama yok; diğer popup'ların sakin OutCubic hissi.
     Behavior on width {
         NumberAnimation {
-            duration: 400
-            easing.type: Easing.OutBack
-            easing.overshoot: 0.92
+            duration: 300
+            easing.type: Easing.OutCubic
         }
     }
     Behavior on height {
         NumberAnimation {
-            duration: 400
-            easing.type: Easing.OutBack
-            easing.overshoot: 0.92
+            duration: 300
+            easing.type: Easing.OutCubic
         }
     }
     Behavior on cornerRadius {
         NumberAnimation {
-            duration: 400
-            easing.type: Easing.OutBack
-            easing.overshoot: 0.92
+            duration: 260
+            easing.type: Easing.OutCubic
         }
     }
     Behavior on anchorShift {
         NumberAnimation {
-            duration: 400
-            easing.type: Easing.OutBack
-            easing.overshoot: 0.92
+            duration: 300
+            easing.type: Easing.OutCubic
         }
     }
 
-    // Açık içerik 200 ms gecikmeyle belirsin
+    // Açık içerik kısa gecikmeyle, üstten hafif büyüyerek belirsin.
     property bool _contentVisible: false
     Timer {
         id: contentDelay
-        interval: 200
+        interval: 70
         repeat: false
         onTriggered: root._contentVisible = true
     }
@@ -175,8 +171,8 @@ Item {
         id: bg
         anchors.fill: parent
         radius: root.cornerRadius
-        // Takvim kendi yüzeylerini çizer (ana gövde + ayrı yüzen düzenleyici kart);
-        // aradaki boşluğun şeffaf kalması için ada zemini burada boyanmaz.
+        // Takvim kendi yüzeyini (520×300, köşe yarıçapı 18) kendisi çizer;
+        // düzenleyici de aynı yüzeyin içinde açılır.
         color: root.activeName === "calendar" ? "transparent" : "#0A0A0C"
         border.color: root.activeName === "calendar" ? "transparent" : (root.expanded ? "#222226" : "#2a2a2e")
         border.width: 1
@@ -367,7 +363,10 @@ Item {
                 id: expandedHost
                 anchors.fill: parent
                 opacity: root._contentVisible ? 1 : 0
-                Behavior on opacity { NumberAnimation { duration: 200 } }
+                scale: root._contentVisible ? 1 : 0.96
+                transformOrigin: Item.Top
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
                 visible: root.expanded || opacity > 0
 
                 Loader {
@@ -464,9 +463,6 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 6
         anchors.horizontalCenter: parent.horizontalCenter
-        // Takvimde düzenleyici kart açılınca kapatma çentiği ana gövdenin
-        // (0..520) ortasında kalsın; genişleyen adanın ortasına kaymasın.
-        anchors.horizontalCenterOffset: root.activeName === "calendar" ? (260 - root.width / 2) : 0
         z: 250
 
         MouseArea {
