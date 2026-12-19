@@ -466,7 +466,7 @@ Item {
                 source: root.cover
             }
             MarqueeText {
-                x: 0; y: 182; width: parent.width; height: 20
+                x: 12; y: 182; width: parent.width - 24; height: 20
                 text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
                 color: "#FFFFFF"
                 fontFamily: root.theme ? root.theme.fontFamily : "Inter"
@@ -474,7 +474,7 @@ Item {
                 bold: true
             }
             MarqueeText {
-                x: 0; y: 205; width: parent.width; height: 16
+                x: 12; y: 205; width: parent.width - 24; height: 16
                 text: root.hasPlayer
                     ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
                     : "Bir oynatıcı başlat"

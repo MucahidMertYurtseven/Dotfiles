@@ -270,12 +270,13 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
 | `d45b391` | **Başlatıcı systemd/Electron düzeltmeleri:** `INVOCATION_ID`/`JOURNAL_STREAM`/`NOTIFY_SOCKET` `env -u` ile temizlendi; birincil başlatma `hyprctl dispatch exec` (Lua `hl.dsp.exec_cmd` fallback'li), yedek `setsid`; Electron/Chromium uygulamalarına `--no-sandbox --disable-gpu-sandbox --ozone-platform-hint=auto --disable-gpu`; `~/.config/electron-flags.conf`; `apps_launch` logu. |
 | `f10f272` | **Config denetimi:** `binds.lua` HyprQuickFrame `-c`→`-p` düzeltmesi; `autostart.lua` DBus yolu `$XDG_RUNTIME_DIR` ve `awww-daemon`/`wl-paste` çift başlatma korumaları; `quickshell.service` `Requires`→`Wants` (qs-core restart'ında quickshell durmaz) + `Theme.qml.example` fallback; `Theme.qml*` git takibinden çıkarıldı, `.example` şablonları ve `.gitignore` eklendi; `README.md` ve `AGENTS.md` oluşturuldu. |
 | Bu commit | **DPI/netlik + Apple Bento greetd:** `misc.lua` native Wayland env'leri (`QT_AUTO_SCREEN_SCALE_FACTOR=1`, `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`), `autostart.lua` `xrdb -merge Xft.dpi: 120` + `dbus-update-activation-environment` genişletmesi, `bootstrap-arch.sh` `xorg-xrdb`; `shell.qml` `onScreensChanged` sonrası `_screensReady` ile bar/ada yüzeylerinin yeni DPR'de unmap/remap yenilemesi; `greetd/` altında Quickshell.Services.Greetd tabanlı çok ekranlı Apple Bento giriş ekranı (saat/tarih/profil, maskeli şifre + sarsılma + OutBack, oturum seçici, güç butonları, greeter Hyprland monitor kuralları); `wallpaper.rs` `/etc/greetd/wallpaper` güvenli senkronu; `install.sh` 755/644 dağıtımı ve yedek. |
+| 2026-12-20 | **Medya adası:** `IslandMediaContent.qml` sol bloktaki başlık ve sanatçı marquee'lerine iki yandan 12 px boşluk eklendi (`x: 12; width: parent.width - 24`); mevcut kaydırma davranışı korundu. `AGENTS.md` medya adası bölümü, korumalı dosya onay notu ve değişiklik kaydı kuralıyla güncellendi. |
 
 ---
 
 ## 6. Korunan Kritik Kazanımlar
 
-- **Kilitli 3 dosya** (`lyrics.rs`, `LyricsService.qml`, `IslandMediaContent.qml`) asla değiştirilmez.
+- **Korumalı 3 medya dosyası** (`lyrics.rs`, `LyricsService.qml`, `IslandMediaContent.qml`) kullanıcının açık onayı olmadan değiştirilmez; 2026-12-20'de medya barı düzenlemeleri için onay verildi.
 - **Kontrol Merkezi** `312 × 420` dış tuval, `304 px` iç kapsül, `400 ms Easing.OutBack` (`overshoot: 1.4`).
 - **`0d7166a`** ikon netliği/renkleri ve `ColorizedIcon.qml` yapısı.
 - **`9af1b88` / `92610d0`**: `mask: Region { item: island }`, `HyprlandFocusGrab` yok, `Escape` odaklaması, `power.rs` 2.5 sn koruması.

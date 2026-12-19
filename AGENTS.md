@@ -4,23 +4,22 @@ Bu repo, Arch Linux / CachyOS üzerinde **Hyprland (Lua config) + qs-core (Rust 
 
 ---
 
-## 1. KİLİTLİ DOSYALAR — KESİNLİKLE DOKUNMA
+## 1. KORUMALI MEDYA DOSYALARI — ONAYSIZ DOKUNMA
 
-Aşağıdaki 3 dosyada **tek satır bile** değişiklik yapılamaz:
+Aşağıdaki 3 medya dosyası finalize edilmiş çekirdektir; kullanıcının açık onayı olmadan değiştirilmez:
 
 - `qs-core/src/modules/lyrics.rs`
 - `quickshell/.config/quickshell/services/LyricsService.qml`
 - `quickshell/.config/quickshell/bar/IslandMediaContent.qml`
 
-Her commit öncesi doğrulama:
+Kullanıcı 2026-12-20'de medya barı düzenlemeleri için açık onay verdi. Onaylı işte yalnızca hedeflenen kapsamda kal; commit öncesi yalnızca amaçlanan diff'in kaldığını doğrula:
 
 ```bash
 cd ~/dotfiles
-git diff --name-only HEAD -- \
+git diff -- \
   qs-core/src/modules/lyrics.rs \
   quickshell/.config/quickshell/services/LyricsService.qml \
   quickshell/.config/quickshell/bar/IslandMediaContent.qml
-# Çıktı BOŞ olmalı.
 ```
 
 ---
@@ -88,6 +87,7 @@ git diff --name-only HEAD -- \
 - Monitör: dahili `eDP-1` `1920x1200@60`, `0x0`, scale `1.25` (`1536×960` tam sayı mantıksal alan); harici fallback `output=""`, `preferred`, `auto`, `1.0`; `xwayland:force_zero_scaling = true`; `misc:vrr = 0`.
 - Hyprland `hyprland.lua` + `modules/*.lua` (Lua config) kullanır; `monitors_local.lua` makineye özeldir, gitignore'dadır.
 - Servisler: `qs-core.service` (`Restart=on-failure`, `RestartSec=1`, `KillMode=process`), `quickshell.service` (`Restart=on-failure`, `RestartSec=1`, `Wants=qs-core.service` — `Requires` değil ki qs-core restart'ında quickshell durmasın).
+- `~/.local/bin/quickshell -> ~/.local/lib/noctalia-qs/quickshell`: Qt 6.12.1 için yeniden derlenmiş `noctalia-qs 0.0.13`; upstream veya eski 0.0.12 paketiyle değiştirme (`QML_IMPORT_PATH` bu dizine bakar).
 - Docker Desktop testlerinde UI'yi doğrudan GPU ile başlatmak Hyprland'i kilitleyebilir; Docker ayarında `DisableHardwareAcceleration: true` tutulur.
 
 ### 2.9 DPI / netlik ve HDMI hotplug kuralları
@@ -103,6 +103,13 @@ git diff --name-only HEAD -- \
 - Çoklu ekran: `Variants { model: Quickshell.screens }` her ekrana duvar kağıdını (`file:///etc/greetd/wallpaper`, yoksa koyu gradient) çizer; saat/tarih/profil + şifre/oturum + güç butonları yalnızca `root.activeScreen` (fare girişi / `Hyprland.focusedMonitor`) ekranında görünür. Yalnızca aktif PanelWindow `WlrKeyboardFocus.Exclusive` alır.
 - Greeter Hyprland: `eDP-1 1920x1200@60 0x0 1.25`, fallback `output="" preferred auto 1.0`, `xwayland:force_zero_scaling=true`, `vrr=0`.
 - Duvar kağıdı senkronu: `qs-core` `wallpaper_set` sonrası (ve başlangıçta `/tmp/qs_current_wallpaper.png` varsa) `/etc/greetd/wallpaper` dosyasını güvenli kopyayla 0644 olarak günceller; dosya mert kullanıcısına aittir (`install.sh` chown eder).
+
+### 2.11 Medya adası (`island-media`)
+- Kapalı adada fare tekerleğiyle saat / mini medya / hava durumu yüzleri dolaşılır. Mini medya (`face === 1`) `AudioLevelService` peak'lerinden 5 çubuklu ekolayzır + başlık/sanatçı gösterir; tıklanınca `DynamicIsland` içindeki `island-media` Loader'ı açılır (ayrı popup penceresi değildir).
+- `DynamicIsland.qml` medya kartını **560×316**, köşe yarıçapı **18 px** açar. `IslandMediaContent.qml` üst sahne 256 px (sol blok 280 px: 172×172 kapak + başlık/sanatçı; sağ blok 280 px: `lyricsContainer`), alt kontrol şeridi y=264, 44 px.
+- Sol bloktaki başlık ve sanatçı marquee'leri **12 px yatay boşluk**la (`x: 12; width: parent.width - 24`) çizilir; uzun metin kaydırılırken sol/sağ kenara yapışmaz. Bu boşluğu kaldırma.
+- Oynatıcı seçimi `services/PlayerService.qml` (MPRIS; müzik uygulamalarını tercih eder, WhatsApp/Discord/Telegram'ı cezalandırır; manuel seçim korunur). Ses seviyesi MPRIS desteklemiyorsa `qs-core/src/modules/audio.rs` `media_volume_get/set` (`pactl list sink-inputs`) kullanılır.
+- Sözler: `services/LyricsService.qml` `requestSeq` ile eski cevapları geçersiz kılar, `lyrics_fetch`/`art_cache` gönderir, enstrümantal satırları filtreler. `qs-core/src/modules/lyrics.rs` sırası: ytm-rs yerel cache (`~/.local/share/ytm-rs/lyrics_cache`, `app.ron` eşleşmesi) → NetEase YRC (kelime zamanlamalı) → LRCLIB (başlık+süre doğrulamalı) → InnerTube düz söz.
 
 ---
 
@@ -124,14 +131,14 @@ journalctl --user -u quickshell --no-pager --since "2 min ago" \
   | grep -aciE "TypeError|ReferenceError|Binding loop|is not a function|Cannot read"
 # Çıktı 0 olmalı.
 
-# 4) Kilitli dosya kontrolü (çıktı boş olmalı)
-cd ~/dotfiles && git diff --name-only HEAD -- \
+# 4) Korumalı medya dosyaları: onaylı değişiklik varsa yalnızca hedeflenen diff kalsın
+cd ~/dotfiles && git diff -- \
   qs-core/src/modules/lyrics.rs \
   quickshell/.config/quickshell/services/LyricsService.qml \
   quickshell/.config/quickshell/bar/IslandMediaContent.qml
 
-# 5) Kirli çalışma dizini bırakma
-git status --short   # temiz olmalı (Theme.qml* gitignore sayesinde görünmez)
+# 5) Kendi bıraktığın değişiklikler dışında çalışma dizini kirli olmasın
+git status --short   # kullanıcının mevcut değişikliklerini revert etme
 ```
 
 Ek kontroller:
@@ -146,5 +153,6 @@ Ek kontroller:
 - Türkçe iletişim kur.
 - Değişiklikleri küçük, açıklayıcı commit'ler halinde yap; commit mesajları Türkçe özet içersin.
 - Kullanıcının mevcut çalışmasını (bilinmeyen dosyalar) silme/üzerine yazma; önce `git status` ve `git diff` incele.
-- Kilitli dosyalara dokunma; gerekirse kullanıcıya sor.
-- Yeni dokümantasyon/komut değişikliğinde `README.md` ve bu `AGENTS.md` dosyalarını güncelle.
+- Korumalı medya dosyalarına kullanıcının açık onayı olmadan dokunma; onaylı işte kapsamı aşma.
+- Her değişiklikten sonra yapılan işi `README.md` → **Değişiklik Kaydı (Kronolojik)** tablosuna işle; kural/komut değiştiyse `AGENTS.md` dosyasını da güncelle.
+- `opencode/AGENTS.md` eski/çelişkili bilgiler içerebilir (noctalia-qs 0.0.12, eski `generate_theme.py` akışı); güncel kaynak kök `AGENTS.md` ve `README.md`'dir.
