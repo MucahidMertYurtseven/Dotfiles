@@ -27,8 +27,11 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd("bash -c 'command -v udiskie >/dev/null && (pgrep -x udiskie >/dev/null || udiskie --automount --notify >/dev/null 2>&1 &)'")
 
     -- Duvar kağıdı ve pano watcher'ları: yeniden başlatmada çift süreç açma.
+    -- Not: pgrep -f kullanmak yerine yalnızca wl-paste süreçlerinin komut
+    -- satırına bak (-x wl-paste); aksi halde başlatan shell'in komut satırı
+    -- da eşleşip watcher hiç başlamaz.
     hl.exec_cmd("bash -c 'pgrep -x awww-daemon >/dev/null || awww-daemon >/dev/null 2>&1 &'")
-    hl.exec_cmd("bash -c 'pgrep -f \"[w]l-paste --type text --watch cliphist\" >/dev/null || (wl-paste --type text --watch cliphist store >/dev/null 2>&1 &)'")
-    hl.exec_cmd("bash -c 'pgrep -f \"[w]l-paste --type image --watch cliphist\" >/dev/null || (wl-paste --type image --watch cliphist store >/dev/null 2>&1 &)'")
+    hl.exec_cmd("bash -c 'pgrep -a -x wl-paste 2>/dev/null | grep -q -- \"--type text --watch cliphist\" || (wl-paste --type text --watch cliphist store >/dev/null 2>&1 &)'")
+    hl.exec_cmd("bash -c 'pgrep -a -x wl-paste 2>/dev/null | grep -q -- \"--type image --watch cliphist\" || (wl-paste --type image --watch cliphist store >/dev/null 2>&1 &)'")
 
 end)
