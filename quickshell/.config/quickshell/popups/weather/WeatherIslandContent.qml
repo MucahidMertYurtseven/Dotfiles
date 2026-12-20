@@ -2,14 +2,13 @@
 // KOMPAKT HAVA DURUMU — dinamik ada içi yatay panel (560×316)
 // Sol: konum + sıcaklık + büyük hava ikonu + açıklama kapsülü;
 //      altında ay evresi + yatay güneş/ay döngüsü kartı
-// Sağ: 3 günlük tahmin kartı + tek panelde 3x2 detay ızgarası
+// Sağ: 3 günlük tahmin kartı + ayrı bloklar halinde 3x2 detay kartları
 // ============================================================
 import QtQuick
 import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import Quickshell
 import qs.services
-import qs.components
 
 Item {
     id: root
@@ -58,6 +57,15 @@ Item {
     readonly property color _muted: theme ? theme.textMuted : "#8E8E96"
     readonly property color _accent: theme ? theme.accentBright : "#E4E4E8"
     readonly property string _font: theme ? theme.fontFamily : "Inter"
+    readonly property string _iconDir: Quickshell.shellDir + "/bar/icons/weather-color/"
+    readonly property string currentIconFile: {
+        var ic = WeatherService.icon || "weather-cloudy.svg"
+        if (!WeatherService.isDay) {
+            if (ic === "weather-sunny.svg") return "weather-clear-night.svg"
+            if (ic === "weather-partly-cloudy.svg") return "weather-partly-cloudy-night.svg"
+        }
+        return ic
+    }
 
     readonly property real forecastMin: {
         var f = WeatherService.forecast || []
@@ -87,29 +95,10 @@ Item {
             Layout.fillHeight: true
             spacing: 8
 
-            // Konum + sıcaklık + büyük hava ikonu + açıklama kapsülü
+            // Sıcaklık + renkli hava ikonu + açıklama kapsülü + konum/min-max
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 2
-
-                RowLayout {
-                    spacing: 3
-                    Text {
-                        text: "location_on"
-                        font.family: "Material Symbols Outlined"
-                        color: root._muted
-                        font.pixelSize: 13
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: WeatherService.city
-                        color: root._bright
-                        font.pixelSize: 18
-                        font.bold: true
-                        font.family: root._font
-                        elide: Text.ElideRight
-                    }
-                }
+                spacing: 3
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -122,11 +111,15 @@ Item {
                         font.bold: true
                         font.family: root._font
                     }
-                    ColorizedIcon {
+                    Image {
                         Layout.alignment: Qt.AlignVCenter
-                        source: Quickshell.shellDir + "/bar/icons/weather/" + WeatherService.icon
-                        iconSize: 56
-                        iconColor: root._accent
+                        Layout.preferredWidth: 58
+                        Layout.preferredHeight: 58
+                        source: root._iconDir + root.currentIconFile
+                        sourceSize.width: 116
+                        sourceSize.height: 116
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
                     }
                     Item { Layout.fillWidth: true }
                 }
@@ -162,6 +155,26 @@ Item {
                         color: root._muted
                         font.pixelSize: 9
                         font.family: root._font
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 3
+
+                    Text {
+                        text: "location_on"
+                        font.family: "Material Symbols Outlined"
+                        color: root._muted
+                        font.pixelSize: 11
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: WeatherService.city
+                        color: root._muted
+                        font.pixelSize: 10
+                        font.family: root._font
+                        elide: Text.ElideRight
                     }
                 }
             }
@@ -361,11 +374,14 @@ Item {
                                 elide: Text.ElideRight
                             }
 
-                            Text {
-                                text: modelData.materialIcon || "cloud"
-                                font.family: "Material Symbols Outlined"
-                                color: root._accent
-                                font.pixelSize: 15
+                            Image {
+                                Layout.preferredWidth: 17
+                                Layout.preferredHeight: 17
+                                source: root._iconDir + (modelData.icon || "weather-cloudy.svg")
+                                sourceSize.width: 40
+                                sourceSize.height: 40
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
                             }
 
                             Text {
