@@ -18,9 +18,9 @@ Item {
 
     Rectangle {
         id: popupItem
-        width: 620
+        width: root.islandMode ? 560 : 620
         implicitHeight: root.islandMode
-            ? 360
+            ? 316
             : Math.min(650, mainLayout.implicitHeight + 0)
         color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#0A0A0C")
         radius: root.islandMode ? 0 : (theme ? theme.popupRadius : 24)

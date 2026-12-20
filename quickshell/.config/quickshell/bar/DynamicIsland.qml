@@ -54,7 +54,7 @@ Item {
         if (activeName === "calendar") return Math.min(maxWidth, 520)
         if (activeName === "island-media") return Math.min(maxWidth, 560)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
-        if (activeName === "island-weather") return Math.min(maxWidth, 620)
+        if (activeName === "island-weather") return Math.min(maxWidth, 560)
         if (activeName === "wallpaper") return Math.min(maxWidth, 700)
         if (activeName === "clipboard") return Math.min(maxWidth, 600)
         return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
@@ -63,12 +63,12 @@ Item {
         if (activeName === "calendar") return Math.min(maxHeight, 300)
         if (activeName === "island-media") return Math.min(maxHeight, 316)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
-        if (activeName === "island-weather") return Math.min(maxHeight, 360)
+        if (activeName === "island-weather") return Math.min(maxHeight, 316)
         if (activeName === "wallpaper") return Math.min(maxHeight, 164)
         if (activeName === "clipboard") return Math.min(maxHeight, 360)
         return 32
     }
-    property real cornerRadius: (activeName === "calendar" || activeName === "island-media") ? 18 : (expanded ? 24 : 16)
+    property real cornerRadius: (activeName === "calendar" || activeName === "island-media" || activeName === "island-weather") ? 18 : (expanded ? 24 : 16)
     property real anchorShift: 0
 
     width: targetWidth
