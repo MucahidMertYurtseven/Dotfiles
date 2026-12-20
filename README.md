@@ -91,7 +91,7 @@ Arch Linux / CachyOS üzerinde çalışan **iki katmanlı masaüstü kabuğu**. 
 | `SUPER + Print` | `full` | Tam ekran |
 | `SHIFT + Print` | `window` | `hyprctl activewindow -j` ile aktif pencere |
 
-Görüntü `~/Pictures/Screenshots/` altına zaman damgalı kaydedilir (`notify-send` bildirimi).
+Görüntü `~/Pictures/Screenshots/` altına zaman damgalı kaydedilir (`notify-send` bildirimi). Seçim ve anotasyon renkleri duvar kağıdından türetilen `/tmp/qs_theme.json` paletinden gelir: `slurp` renkleri script içinde bu paletten hesaplanır, `satty` ise `qs-core` tarafından üretilen `~/.config/satty/config.toml` + `overrides.css` dosyalarını kullanır. Hyprland aktif pencere kenarlığı da aynı paletin `active` rengidir ve palet değişince `hyprctl reload` ile güncellenir.
 
 ### Pencere yönetimi
 
@@ -283,6 +283,7 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
 | 2026-12-20 | **Takvim animasyon zemini geri alındı:** `CalendarPopup.qml` içindeki sabit `mainBody` zemin/kenarlık kaldırıldı; takvim zemini/kenarlığı yeniden `DynamicIsland` tarafından orijinal OutBack morph'uyla çiziliyor. `DynamicIsland.qml` orijinalden farkı yalnızca takvimin 520 px kalması (`calendarAddOpen` genişlemesi/anchorShift yok). |
 | 2026-12-20 | **Takvim dosyaları kilitlendi:** `CalendarPopup.qml` ve `DynamicIsland.qml` korumalı dosyalar listesine alındı; `AGENTS.md` §1B ve README korunan kazanımlar güncellendi; `takvim-kilit` git etiketi eklendi. Kullanıcı açık onayı olmadan değiştirilmez. |
 | 2026-12-20 | **Takvim mikro animasyonları (onaylı):** `TimeWheel` saat/dakika adımına çok ince OutBack oturması eklendi (`_glide` ±3 px, 230 ms, overshoot 1.12; ölçek/pop yok). Yeni etkinlik/düzenleme ekranı açılırken `calendarContent` sola kayıp sönümleniyor, `addPanel` sağdan OutBack (360 ms, overshoot 1.15) + fade ile kayarak geliyor; `takvim-kilit` etiketi güncel hale taşındı. |
+| 2026-12-20 | **Duvar kağıdı teması: kenarlık + ekran görüntüsü renkleri:** `qs-core/src/modules/theme.rs` palet değişince `/tmp/qs_theme.json` yazımının ardından `hyprctl reload` çalıştırıyor (Hyprland aktif kenarlık rengi duvar kağıdı paletine göre anında güncellenir) ve `~/.config/satty/config.toml` + `~/.config/satty/overrides.css` dosyalarını paletten üretiyor. `hypr/scripts/screenshot.sh` slurp bölge seçimi renklerini (`-b/-c/-s/-B`) `/tmp/qs_theme.json` paletinden türetiyor. |
 | 2026-12-20 | **Medya söz motoru + gezinme:** `lyrics.rs` ytm-rs çoklu kaynak cache'ini ekran görüntüsündeki 17 sağlayıcı sırasıyla seçer (NetEase kapalı, `YTM_PROVIDER_ORDER`), kelime parçalarını boşluklara göre böler (`parse_ytm_parts`), söz cache anahtarı `v10`; NetEase fallback kapatıldı, LRCLib/YouTube plain sırası düzeltildi. `IslandMediaContent.qml`: YouTube Music mantığıyla tüm pasif satırlar sabit `#4DFFFFFF` (aktif satırın söylenmeyen kısmıyla aynı) ve blur'suz; aktif satır karaoke renkleri korunur; üst/alt sabit gradyanlar (simetrik 40/40 px) kaydırma/oynatmadan bağımsız yerinde kalır; elle kaydırmada `browsing` modu otomatik takibi durdurur, `jumpToCurrent` oku mevcut satıra döndürür. |
 
 ---

@@ -24,10 +24,46 @@ notify() {
   command -v notify-send >/dev/null 2>&1 && notify-send -a "Ekran görüntüsü" "$1" "$2" 2>/dev/null || true
 }
 
+# Duvar kağıdından türetilen palet (/tmp/qs_theme.json) ile slurp ve satty renkleri.
+# JSON ARGB (#aarrggbb) veya RGB (#rrggbb) tutabilir; slurp #rrggbbaa bekler.
+SLURP_BG="#0a0a0cb3"
+SLURP_BORDER="#b0b0b0ff"
+SLURP_SEL="#b0b0b033"
+SLURP_BOX="#121216f0"
+if command -v python3 >/dev/null 2>&1; then
+  eval "$(python3 - <<'PY'
+import json
+try:
+    d = json.load(open("/tmp/qs_theme.json"))
+except Exception:
+    d = {}
+
+def parse(v, default):
+    h = str(v if v is not None else default).strip().lstrip("#")
+    if len(h) == 8:
+        a = int(h[0:2], 16); r = int(h[2:4], 16); g = int(h[4:6], 16); b = int(h[6:8], 16)
+    elif len(h) == 6:
+        a = 255; r = int(h[0:2], 16); g = int(h[2:4], 16); b = int(h[4:6], 16)
+    else:
+        a = 255; r = g = b = 128
+    return r, g, b, a
+
+def out(key, alpha):
+    r, g, b, _ = parse(d.get(key), "#808080")
+    return "#{:02x}{:02x}{:02x}{:02x}".format(r, g, b, alpha)
+
+print("SLURP_BG='%s'" % out("bgDark", 0xb3))
+print("SLURP_BORDER='%s'" % out("active", 0xff))
+print("SLURP_SEL='%s'" % out("active", 0x33))
+print("SLURP_BOX='%s'" % out("bgPopup", 0xf0))
+PY
+)"
+fi
+
 case "$MODE" in
   region)
     command -v slurp >/dev/null 2>&1 || { notify "Hata" "slurp kurulu değil"; exit 1; }
-    geo="$(slurp -d 2>/dev/null)" || exit 0       # Esc ile iptal
+    geo="$(slurp -d -b "$SLURP_BG" -c "$SLURP_BORDER" -s "$SLURP_SEL" -B "$SLURP_BOX" -w 2 2>/dev/null)" || exit 0       # Esc ile iptal
     [ -n "$geo" ] || exit 0
     grim -g "$geo" "$FILE" || exit 1
     ;;

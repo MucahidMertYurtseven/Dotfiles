@@ -51,7 +51,8 @@ git diff -- \
 - Aktif / vurgu / ikon: `#E4E4E8`
 - İkincil metin: `#9A9AA2`
 - Metin: `#D4D4DA`, parlak metin: `#F0F0F4`, kenarlık: `#26262B`
-- Renkler `Theme.qml` tarafından canlı üretilir; QML teması her zaman opaktır (duvar kağıdı rengi arayüze sızmaz). `qs-core` yalnızca Hyprland kenarlığı ve screenshot aracı için `/tmp/qs_theme.json` paletini duvar kağıdından türetir.
+- Renkler `Theme.qml` tarafından canlı üretilir; QML teması her zaman opaktır (duvar kağıdı rengi arayüze sızmaz). `qs-core` (`modules/theme.rs`) duvar kağıdından türetilen `/tmp/qs_theme.json` paletini yazar; Hyprland kenarlığı (`decorations.lua` `"active"` alanını okur) ve ekran görüntüsü araçları bu paletten beslenir.
+- Palette değişince `theme.rs` aynı anda `~/.config/satty/config.toml` + `~/.config/satty/overrides.css` dosyalarını (otomatik üretilmiş, commit edilmez) yazar ve `hyprctl reload` çalıştırır; reload olmadan Hyprland kenarlık rengi eski paletde kalır. `hypr/scripts/screenshot.sh` region seçiminde `slurp -b/-c/-s/-B` renklerini `/tmp/qs_theme.json`'dan türetir; satty kendi kullanıcı config/CSS'ini otomatik yükler. Bu akışı statik renklerle değiştirme.
 
 ### 2.2 `0d7166a` görsel standartları (bozma)
 - `components/ColorizedIcon.qml` yapısına ve bar ikon boyutlarına dokunma.
