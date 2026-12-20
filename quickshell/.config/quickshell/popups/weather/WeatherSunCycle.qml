@@ -7,6 +7,7 @@ Rectangle {
     property Item theme: null
         Layout.fillWidth: true
         Layout.preferredHeight: 84
+        implicitHeight: 84
         radius: 16
         color: "transparent"
 
@@ -20,6 +21,7 @@ Rectangle {
                 id: celestialContainer
                 Layout.fillWidth: true
                 Layout.preferredHeight: 84
+        implicitHeight: 84
 
                 function getExactSunPathY(x, W, H) {
                     if (x < H) {

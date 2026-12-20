@@ -142,66 +142,93 @@ Item {
             Layout.minimumWidth: 190
             Layout.maximumWidth: 190
             Layout.fillHeight: true
-            spacing: 0
+            spacing: 8
 
-            Item { Layout.fillHeight: true }
-
-            // Sıcaklık + büyük hava ikonu
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 6
-
-                Text {
-                    text: WeatherService.temp + "\u00B0"
-                    color: root._bright
-                    font.pixelSize: 48
-                    font.bold: true
-                    font.family: root._font
-                }
-                Image {
-                    Layout.alignment: Qt.AlignVCenter
-                    Layout.preferredWidth: 68
-                    Layout.preferredHeight: 68
-                    source: root._iconDir + root.currentIconFile
-                    sourceSize.width: 136
-                    sourceSize.height: 136
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                }
-            }
-
-            Item { Layout.preferredHeight: 4 }
-
-            // Şehir
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 3
-
-                Text {
-                    text: "location_on"
-                    font.family: "Material Symbols Outlined"
-                    color: root._muted
-                    font.pixelSize: 13
-                }
-                Text {
-                    text: WeatherService.city
-                    color: root._text
-                    font.pixelSize: 12
-                    font.family: root._font
-                }
-            }
-
-            Item { Layout.fillHeight: true }
-
-            // Kartsız güneş/ay kavisi
-            WeatherSunCycle {
+            // Sıcaklık + hava ikonu + şehir kartı
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.leftMargin: 6
-                Layout.rightMargin: 6
-                theme: root.theme
+                Layout.preferredHeight: 150
+                radius: 14
+                color: root._card
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: root._cardTop }
+                    GradientStop { position: 1.0; color: root._card }
+                }
+                border.color: root._edge
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 5
+
+                        Text {
+                            text: WeatherService.temp + "\u00B0"
+                            color: root._bright
+                            font.pixelSize: 50
+                            font.bold: true
+                            font.family: root._font
+                        }
+                        Image {
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.preferredWidth: 74
+                            Layout.preferredHeight: 74
+                            source: root._iconDir + root.currentIconFile
+                            sourceSize.width: 148
+                            sourceSize.height: 148
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.alignment: Qt.AlignHCenter
+                        spacing: 3
+
+                        Text {
+                            text: "location_on"
+                            font.family: "Material Symbols Outlined"
+                            color: root._muted
+                            font.pixelSize: 13
+                        }
+                        Text {
+                            text: WeatherService.city
+                            color: root._text
+                            font.pixelSize: 12
+                            font.family: root._font
+                        }
+                    }
+                }
             }
 
-            Item { Layout.fillHeight: true }
+            // Güneş/ay kavisi kartı
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                radius: 14
+                color: root._card
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: root._cardTop }
+                    GradientStop { position: 1.0; color: root._card }
+                }
+                border.color: root._edge
+                border.width: 1
+
+                WeatherSunCycle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: 84
+                    theme: root.theme
+                }
+            }
         }
 
         // ================= SAĞ: SAATLİK + 3 GÜN + DETAY =================
@@ -299,7 +326,6 @@ Item {
                                 }
                             }
 
-                            Item { width: Math.max(0, hourlyFlick.width - root.hourItemW); height: 1 }
                         }
 
                         function scrollToNow() {
@@ -308,7 +334,7 @@ Item {
                             for (var i = 0; i < root.hourlyModel.length; i++)
                                 if (root.hourlyModel[i].now) { idx = i; break }
                             var maxX = Math.max(0, contentWidth - width)
-                            contentX = Math.min(maxX, idx * root.hourItemW)
+                            contentX = Math.min(maxX, Math.max(0, idx * root.hourItemW))
                         }
                         Component.onCompleted: Qt.callLater(scrollToNow)
                         onWidthChanged: Qt.callLater(scrollToNow)
@@ -326,7 +352,7 @@ Item {
                         property: "contentX"
                         duration: 300
                         easing.type: Easing.OutBack
-                        easing.overshoot: 1.12
+                        easing.overshoot: 1.06
                     }
 
                     MouseArea {
