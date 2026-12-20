@@ -441,22 +441,8 @@ Item {
 
     // Arka plan, kenarlık ve yuvarlak köşeler DynamicIsland'daki ortak bg
     // katmanından gelir (Takvim ile birebir aynı çerçeve).
-
-    // Üst tutamak
-    Item {
-        width: parent.width; height: 22; anchors.top: parent.top; z: 30
-        Rectangle {
-            width: 40; height: 3; radius: 1.5
-            anchors.top: parent.top; anchors.topMargin: 5
-            anchors.horizontalCenter: parent.horizontalCenter
-            color: Qt.rgba(1, 1, 1, 0.14)
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.closeRequested()
-        }
-    }
+    // Üst tutamak/klik alanı da DynamicIsland'daki ortak closeHandle'dan gelir;
+    // burada ikinci bir tutamak çizme.
 
     // ============================================================
     // ÜST SAHNE — 560x256
