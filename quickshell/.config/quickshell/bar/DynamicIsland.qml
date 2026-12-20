@@ -495,12 +495,12 @@ Item {
                 return
             var now = Date.now()
             // Touchpad yüksek frekanslı küçük deltalar gönderir; 320 ms
-            // cooldown ile tek adım. Yön her olayda korunur: yukarı +1,
-            // aşağı -1 (saat yönü / tersi farklı sıra).
+            // cooldown ile tek adım. Döngü üçgen sırası: saat → medya → hava → saat.
+            // Tekerlek aşağı (dy < 0) = sağdaki sonraki yüz (+1), yukarı = ters yön (-1).
             if (now - root._wheelLast < 320)
                 return
             root._wheelLast = now
-            root.face = (root.face + (dy > 0 ? 1 : -1) + 3) % 3
+            root.face = (root.face + (dy > 0 ? -1 : 1) + 3) % 3
         }
     }
 

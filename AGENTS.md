@@ -126,7 +126,7 @@ git diff -- \
 
 ### 2.11 Medya adası (`island-media`) — KİLİTLİ TASARIM
 Aşağıdaki medya adası tasarım kararları kullanıcı tarafından onaylanmıştır ve **kilitlidir** (git etiketi `medya-bar-kilit`); kullanıcı açıkça istemedikçe değiştirme.
-- Kapalı adada fare tekerleğiyle saat / mini medya / hava durumu yüzleri dolaşılır. Mini medya (`face === 1`) `AudioLevelService` peak'lerinden 5 çubuklu ekolayzır + başlık/sanatçı gösterir; tıklanınca `DynamicIsland` içindeki `island-media` Loader'ı açılır (ayrı popup penceresi değildir).
+- Kapalı adada fare tekerleğiyle üçgen döngüde saat → mini medya → hava durumu → saat yüzleri dolaşılır (tekerlek aşağı = sonraki/+1, yukarı = önceki/-1). Mini medya (`face === 1`) `AudioLevelService` peak'lerinden 5 çubuklu ekolayzır + başlık/sanatçı gösterir; tıklanınca `DynamicIsland` içindeki `island-media` Loader'ı açılır (ayrı popup penceresi değildir).
 - `DynamicIsland.qml` medya kartını **560×316**, köşe yarıçapı **18 px** açar. `IslandMediaContent.qml` üst sahne 256 px (sol blok 280 px: 172×172 kapak + başlık/sanatçı; sağ blok 280 px: `lyricsContainer`), alt kontrol şeridi y=264, 44 px.
 - Sol bloktaki başlık ve sanatçı marquee'leri **12 px yatay boşluk**la (`x: 12; width: parent.width - 24`) çizilir; uzun metin kaydırılırken sol/sağ kenara yapışmaz. Bu boşluğu kaldırma.
 - Oynatıcı seçimi `services/PlayerService.qml` (MPRIS; müzik uygulamalarını tercih eder, WhatsApp/Discord/Telegram'ı cezalandırır; manuel seçim korunur). Ses seviyesi MPRIS desteklemiyorsa `qs-core/src/modules/audio.rs` `media_volume_get/set` (`pactl list sink-inputs`) kullanılır.

@@ -273,6 +273,7 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
 | 2026-12-20 | **Medya adası:** `IslandMediaContent.qml` sol bloktaki başlık ve sanatçı marquee'lerine iki yandan 12 px boşluk eklendi (`x: 12; width: parent.width - 24`); mevcut kaydırma davranışı korundu. `AGENTS.md` medya adası bölümü, korumalı dosya onay notu ve değişiklik kaydı kuralıyla güncellendi. |
 | 2026-12-20 | **Ambilight geri alındı (`1045b01`):** `edd7403` revert edildi; kapak arkası ışık halesi, `artGlow` renk çıkarımı ve ilgili `LyricsService`/`AGENTS.md` değişiklikleri kaldırıldı; medya kartı önceki sade haline döndü (12 px marquee boşluğu korunuyor). |
 | 2026-12-20 | **Apple tarzı medya ikonları:** Alt dock denemesi geri alındı (`8e6e21d`, düz kontrol şeridi korunuyor); `media-skip-backward/forward` çift üçgen Apple `backward.fill`/`forward.fill` olarak, play/pause yuvarlatılmış SF tarzı olarak yenilendi. |
+| 2026-12-20 | **Dinamik ada yüz sırası:** Kapalı ada tekerlek yönü ters çevrildi; üçgen döngü saat → medya → hava durumu → saat olacak şekilde tekerlek aşağı sonraki (+1), yukarı önceki (-1) yüze geçiriyor. |
 | 2026-12-20 | **Ses eğrisi:** `AudioService` UI ↔ ham ses eğrisi eklendi (`raw = ui^0.55`, 1.0 üstü doğrusal); `%30` gibi düşük yüzdeler artık belirgin şekilde daha yüksek ses veriyor (`%30` → ~%52 ham ses), `%100` = ham %100, üstü %150'ye kadar overdrive. |
 | 2026-12-20 | **Ses ölçeği %150:** `AudioService.maxVolume = 1.5` eklendi; çıkış ses slider'ları `CapsuleSlider.maxValue` ile 0–150 aralığına ölçeklendi (dolgu oranı `value/maxValue`, metin gerçek yüzde), bar ses tekerleği ve `setVolume` aynı sınıra bağlandı; OSD yüzdesi 100 üzerini de gösterir. |
 | 2026-12-20 | **Plain cache yükseltme:** Önbellekten dönen `synced=false` söz sonucu `fetch_ytm_local` ile yeniden kontrol edilir; ytm-rs cache'inde synced kaynak varsa mem + disk cache synced sürümle güncellenir. Eski/geçici plain cache'in (ör. ALO) synced sözü gölgelemesi engellendi. |
@@ -302,6 +303,7 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
   - Animasyon: tüm adalar (takvim dahil) orijinal 400 ms `Easing.OutBack` (`overshoot: 0.92`) + 200 ms içerik gecikmesi; takvim zeminini/kenarlığını `DynamicIsland` orijinal haliyle çizer.
 - **Kontrol Merkezi** `312 × 420` dış tuval, `304 px` iç kapsül, `400 ms Easing.OutBack` (`overshoot: 1.4`).
 - **Medya adası tasarım kilidi — değiştirilmesin** (git etiketi `medya-bar-kilit`; kullanıcı açıkça istemeden değiştirilmez):
+  - Kapalı ada yüzleri üçgen döngüde: saat → medya → hava durumu → saat; tekerlek aşağı sonraki yüze (+1), yukarı önceki yüze (-1) gider.
   - Kart `560×316`, köşe `18 px`; sol blok kapak `172×172`, başlık/sanatçı marquee'leri iki yanda `12 px` boşluklu (`x: 12; width: parent.width - 24`).
   - Sözler YouTube Music mantığında: pasif (geçmiş/gelecek) satırlar sabit `#4DFFFFFF`, blur yok, mesafeyle renk/opaklık değişmez; aktif satırın söylenen kısmı beyaz / söylenmeyen kısmı `#4DFFFFFF` karaoke dolgusu korunur.
   - Söz viewport'unun üstünde ve altında simetrik `40 px` sabit `#0A0A0C` gradyan gölgeleri kaydırma/oynatmadan bağımsız yerinde kalır.
