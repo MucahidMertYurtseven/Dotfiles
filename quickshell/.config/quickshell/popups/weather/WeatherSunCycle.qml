@@ -2,110 +2,214 @@ import QtQuick
 import QtQuick.Layouts
 import qs.services
 
-// Yatay güneş/ay döngüsü — ay evresi kartının altında ince çizgi + parlayan nokta.
-Item {
-    id: root
+// Eski configdeki güneş/ay döngüsü grafiği — birebir aynı tasarım
+Rectangle {
     property Item theme: null
+        Layout.fillWidth: true
+        Layout.preferredHeight: 76
+        radius: 16
+        color: "transparent"
 
-    Layout.fillWidth: true
-    Layout.preferredHeight: 34
-
-    readonly property color _text: theme ? theme.text : "#D4D4DA"
-    readonly property color _muted: theme ? theme.textMuted : "#8E8E96"
-    readonly property color _bright: theme ? theme.textBright : "#F0F0F4"
-    readonly property string _font: theme ? theme.fontFamily : "Inter"
-    readonly property real prog: {
-        var p = WeatherService.isDay ? WeatherService.sunProgress : WeatherService.nightProgress;
-        return Math.max(0, Math.min(1, p))
-    }
-
-    ColumnLayout {
-        anchors.fill: parent
-        spacing: 3
-
-        // İnce çizgi + gezegen noktası
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 14
-            spacing: 6
-
-            Text {
-                text: WeatherService.isDay ? "wb_sunny" : "dark_mode"
-                font.family: "Material Symbols Outlined"
-                color: root._muted
-                font.pixelSize: 10
-            }
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            spacing: 0
 
             Item {
-                id: trackArea
+                id: celestialContainer
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.preferredHeight: 76
 
-                Rectangle {
-                    id: track
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width
-                    height: 2
-                    radius: 1
-                    color: Qt.rgba(1, 1, 1, 0.10)
+                function getExactSunPathY(x, W, H) {
+                    if (x < H) {
+                        return Math.sqrt(Math.pow(H, 2) - Math.pow(x - H, 2));
+                    } else if (x > W - H) {
+                        return Math.sqrt(Math.pow(H, 2) - Math.pow(x - (W - H), 2));
+                    } else {
+                        return H;
+                    }
                 }
 
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: track.width * root.prog
-                    height: 2
-                    radius: 1
-                    color: Qt.rgba(1, 1, 1, 0.55)
+                function getPos(prog, isDay) {
+                    var W = celestialArc.width;
+                    var H = celestialArc.height;
+                    if (W <= 0) W = 1;
+                    
+                    var px = prog * W;
+                    var y = getExactSunPathY(px, W, H);
+                    var py = isDay ? (H - y) : y;
+                    
+                    return Qt.point(px, py);
                 }
 
+                // Gündüz Ufuk çizgisi (Zemin) - Arc'ın hemen altında
                 Rectangle {
-                    id: knob
-                    width: 8
-                    height: 8
-                    radius: 4
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: Math.max(0, Math.min(track.width - width,
-                        root.prog * track.width - width / 2))
-                    color: root._bright
+                    id: dayGround
+                    visible: WeatherService.isDay
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: "#26262B"
+                }
 
+                // Gece Ufuk çizgisi (Zemin) - Arc'ın hemen üstünde
+                Rectangle {
+                    id: nightGround
+                    visible: !WeatherService.isDay
+                    anchors.top: parent.top
+                    anchors.topMargin: 8
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: "#26262B"
+                }
+
+                // Kesik yay
+                Canvas {
+                    id: celestialArc
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    // Gündüz: alt kısmı ground çizgisinin üstünde, Gece: normal dibe kadar
+                    anchors.bottom: WeatherService.isDay ? dayGround.top : parent.bottom
+                    anchors.bottomMargin: WeatherService.isDay ? 4 : 0
+                    // Gece: üst kısmı ground çizgisinin altında, Gündüz: normal tepeye kadar
+                    anchors.top: !WeatherService.isDay ? nightGround.bottom : parent.top
+                    anchors.topMargin: !WeatherService.isDay ? 4 : 0
+                    
+                    property bool dayMode: WeatherService.isDay
+                    onDayModeChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+
+                    onPaint: {
+                        var ctx = getContext("2d");
+                        ctx.clearRect(0, 0, width, height);
+                        ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+                        ctx.lineWidth = 2;
+                        
+                        var W = width;
+                        var H = height;
+                        var dashLen = 2;
+
+                        var L_curve = Math.PI * H / 2;
+
+                        // 1. Sol Kavis (Daha sık çentik)
+                        var N_curve = Math.max(2, Math.round((L_curve + 1) / 3)); // ~1px gap
+                        var gap_curve = (L_curve - N_curve * dashLen) / (N_curve - 1);
+                        
+                        ctx.beginPath();
+                        ctx.setLineDash([dashLen, gap_curve]);
+                        ctx.lineDashOffset = 0;
+                        if (dayMode) {
+                            ctx.arc(H, H, H, Math.PI, Math.PI * 1.5, false);
+                        } else {
+                            ctx.arc(H, 0, H, Math.PI, Math.PI * 0.5, true);
+                        }
+                        ctx.stroke();
+
+                        // 2. Orta Düzlük (Daha seyrek çentik)
+                        var L_flat = W - 2 * H;
+                        if (L_flat > 0) {
+                            var N_flat = Math.max(1, Math.round((L_flat - 3) / 5)); // ~3px gap
+                            var gap_flat = (L_flat - N_flat * dashLen) / (N_flat + 1);
+                            
+                            ctx.beginPath();
+                            ctx.setLineDash([dashLen, gap_flat]);
+                            ctx.lineDashOffset = gap_flat; // Boşluk ile başla ki simetrik olsun
+                            if (dayMode) {
+                                ctx.moveTo(H, 0);
+                                ctx.lineTo(W - H, 0);
+                            } else {
+                                ctx.moveTo(H, H);
+                                ctx.lineTo(W - H, H);
+                            }
+                            ctx.stroke();
+                        }
+
+                        // 3. Sağ Kavis (Daha sık çentik)
+                        ctx.beginPath();
+                        ctx.setLineDash([dashLen, gap_curve]);
+                        ctx.lineDashOffset = 0;
+                        if (dayMode) {
+                            ctx.arc(W - H, H, H, Math.PI * 1.5, Math.PI * 2, false);
+                        } else {
+                            ctx.arc(W - H, 0, H, Math.PI * 0.5, 0, true);
+                        }
+                        ctx.stroke();
+                    }
+                }
+
+                // Gezegen noktası
+                Rectangle {
+                    property bool isDay: WeatherService.isDay
+                    property real prog: isDay ? Math.max(0, Math.min(1, WeatherService.sunProgress)) : Math.max(0, Math.min(1, WeatherService.nightProgress))
+                    property point pos: celestialContainer.getPos(prog, isDay)
+                    
+                    x: celestialArc.x + pos.x - width / 2
+                    y: celestialArc.y + pos.y - height / 2
+
+                    width: 16; height: 16; radius: 12
+                    color: isDay ? "#E4E4E8" : "#ffffff"
+                    
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 16
-                        height: 16
-                        radius: 8
+                        width: 32; height: 32; radius: 16
                         color: parent.color
-                        opacity: 0.18
+                        opacity: 0.3
                         z: -1
                     }
                 }
-            }
 
-            Text {
-                text: WeatherService.isDay ? "dark_mode" : "wb_sunny"
-                font.family: "Material Symbols Outlined"
-                color: root._muted
-                font.pixelSize: 10
+                Text {
+                    id: sunriseText
+                    visible: WeatherService.isDay
+                    text: WeatherService.sunrise24h
+                    anchors.bottom: celestialArc.bottom
+                    anchors.bottomMargin: 4
+                    anchors.left: celestialArc.left
+                    anchors.leftMargin: 8
+                    color: theme ? theme.text : "#9ca3af"
+                    font.pixelSize: 11
+                    font.family: theme ? theme.fontFamily : "Inter"
+                }
+                Text {
+                    id: sunsetText
+                    visible: WeatherService.isDay
+                    text: WeatherService.sunset24h
+                    anchors.bottom: celestialArc.bottom
+                    anchors.bottomMargin: 4
+                    anchors.right: celestialArc.right
+                    anchors.rightMargin: 8
+                    color: theme ? theme.text : "#9ca3af"
+                    font.pixelSize: 11
+                    font.family: theme ? theme.fontFamily : "Inter"
+                }
+                Text {
+                    id: sunsetTextNight
+                    visible: !WeatherService.isDay
+                    text: WeatherService.sunset24h
+                    anchors.top: celestialArc.top
+                    anchors.topMargin: 4
+                    anchors.left: celestialArc.left
+                    anchors.leftMargin: 8
+                    color: theme ? theme.text : "#9ca3af"
+                    font.pixelSize: 11
+                    font.family: theme ? theme.fontFamily : "Inter"
+                }
+                Text {
+                    id: sunriseTextNight
+                    visible: !WeatherService.isDay
+                    text: WeatherService.sunrise24h
+                    anchors.top: celestialArc.top
+                    anchors.topMargin: 4
+                    anchors.right: celestialArc.right
+                    anchors.rightMargin: 8
+                    color: theme ? theme.text : "#9ca3af"
+                    font.pixelSize: 11
+                    font.family: theme ? theme.fontFamily : "Inter"
+                }
             }
         }
-
-        // Gün batımı / gün doğumu saatleri
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 4
-
-            Text {
-                text: WeatherService.isDay ? WeatherService.sunrise24h : WeatherService.sunset24h
-                color: root._muted
-                font.pixelSize: 9
-                font.family: root._font
-            }
-            Item { Layout.fillWidth: true }
-            Text {
-                text: WeatherService.isDay ? WeatherService.sunset24h : WeatherService.sunrise24h
-                color: root._muted
-                font.pixelSize: 9
-                font.family: root._font
-            }
-        }
-    }
 }

@@ -280,6 +280,25 @@ fn parse_weather(city: &str, data: &Value) -> Value {
         "Y: -° D: -°".to_string()
     };
 
+    let hourly: Vec<Value> = today
+        .get("hourly")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default()
+        .iter()
+        .map(|h| {
+            let code = str_value(h, "weatherCode");
+            let time = str_value(h, "time");
+            let hour = time.parse::<i32>().unwrap_or(0) / 100;
+            json!({
+                "time": format_hhmm(&time),
+                "hour": hour,
+                "temp": str_value(h, "tempC"),
+                "icon": svg_icon(&code),
+            })
+        })
+        .collect();
+
     let forecast: Vec<Value> = weather
         .iter()
         .take(3)
@@ -323,6 +342,7 @@ fn parse_weather(city: &str, data: &Value) -> Value {
         "rainChanceFormatted": rain_chance_formatted,
         "forecastMinMax": forecast_min_max,
         "forecast": forecast,
+        "hourly": hourly,
         "sunrise": sunrise,
         "sunset": sunset,
         "sunrise24h": sunrise24,
@@ -389,6 +409,11 @@ fn parse_ampm(s: &str) -> Option<i64> {
         h = 0;
     }
     Some(h * 60 + m)
+}
+
+fn format_hhmm(s: &str) -> String {
+    let n = s.trim().parse::<u32>().unwrap_or(0);
+    format!("{:02}:{:02}", (n / 100).min(23), n % 100)
 }
 
 fn format_time_24h(s: &str) -> String {
