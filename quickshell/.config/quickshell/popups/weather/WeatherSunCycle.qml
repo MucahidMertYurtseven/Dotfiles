@@ -6,20 +6,20 @@ import qs.services
 Rectangle {
     property Item theme: null
         Layout.fillWidth: true
-        Layout.preferredHeight: 76
+        Layout.preferredHeight: 84
         radius: 16
         color: "transparent"
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
+            anchors.leftMargin: 0
+            anchors.rightMargin: 0
             spacing: 0
 
             Item {
                 id: celestialContainer
                 Layout.fillWidth: true
-                Layout.preferredHeight: 76
+                Layout.preferredHeight: 84
 
                 function getExactSunPathY(x, W, H) {
                     if (x < H) {
@@ -150,14 +150,14 @@ Rectangle {
                     x: celestialArc.x + pos.x - width / 2
                     y: celestialArc.y + pos.y - height / 2
 
-                    width: 16; height: 16; radius: 12
+                    width: 12; height: 12; radius: 6
                     color: isDay ? "#E4E4E8" : "#ffffff"
                     
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 32; height: 32; radius: 16
+                        width: 24; height: 24; radius: 12
                         color: parent.color
-                        opacity: 0.3
+                        opacity: 0.22
                         z: -1
                     }
                 }

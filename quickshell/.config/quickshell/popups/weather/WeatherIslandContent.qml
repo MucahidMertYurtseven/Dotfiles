@@ -1,9 +1,9 @@
 // ============================================================
 // KOMPAKT HAVA DURUMU — dinamik ada içi yatay panel (560×316)
-// Solda: sıcaklık + hava ikonu + şehir, yatay kaydırılabilir
-//         saatlik tahmin ve kartsız güneş/ay kavisi.
-// Sağda: arka planla bütünleşik (kartsız) 3 günlük tahmin ve
-//         3x2 açık detay ızgarası.
+// Sol:  ortalanmış sıcaklık + büyük hava ikonu + şehir,
+//       altta kartsız güneş/ay kavisi.
+// Sağ:  ince bloklar halinde 3 günlük tahmin, yatay kaydırmalı
+//       gerçek saatlik tahmin ve 3x2 detay kartları.
 // ============================================================
 import QtQuick
 import QtQuick.Layouts
@@ -69,6 +69,9 @@ Item {
     implicitWidth: 560
     implicitHeight: 316
 
+    readonly property color _card: theme ? theme.empty : "#141418"
+    readonly property color _cardTop: theme ? theme.hover : "#1A1A1F"
+    readonly property color _edge: Qt.rgba(1, 1, 1, 0.06)
     readonly property color _pill: Qt.rgba(1, 1, 1, 0.08)
     readonly property color _track: Qt.rgba(1, 1, 1, 0.08)
     readonly property color _hair: Qt.rgba(1, 1, 1, 0.06)
@@ -78,7 +81,7 @@ Item {
     readonly property color _accent: theme ? theme.accentBright : "#E4E4E8"
     readonly property string _font: theme ? theme.fontFamily : "Inter"
     readonly property string _iconDir: Quickshell.shellDir + "/bar/icons/weather-color/"
-    readonly property real hourItemW: 44
+    readonly property real hourItemW: 48
 
     readonly property string currentIconFile: {
         var ic = WeatherService.icon || "weather-cloudy.svg"
@@ -134,81 +137,210 @@ Item {
 
         // ================= SOL =================
         ColumnLayout {
-            Layout.preferredWidth: 210
-            Layout.minimumWidth: 210
-            Layout.maximumWidth: 210
+            Layout.preferredWidth: 200
+            Layout.minimumWidth: 200
+            Layout.maximumWidth: 200
             Layout.fillHeight: true
             spacing: 0
 
-            // Sıcaklık + hava ikonu + konum
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 4
+            // Ortalanmış sıcaklık + büyük hava ikonu
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 6
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Text {
-                        text: WeatherService.temp + "\u00B0"
-                        color: root._bright
-                        font.pixelSize: 44
-                        font.bold: true
-                        font.family: root._font
-                    }
-                    Image {
-                        Layout.alignment: Qt.AlignVCenter
-                        Layout.preferredWidth: 64
-                        Layout.preferredHeight: 64
-                        source: root._iconDir + root.currentIconFile
-                        sourceSize.width: 128
-                        sourceSize.height: 128
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                    }
-                    Item { Layout.fillWidth: true }
+                Text {
+                    text: WeatherService.temp + "\u00B0"
+                    color: root._bright
+                    font.pixelSize: 46
+                    font.bold: true
+                    font.family: root._font
                 }
+                Image {
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.preferredWidth: 70
+                    Layout.preferredHeight: 70
+                    source: root._iconDir + root.currentIconFile
+                    sourceSize.width: 140
+                    sourceSize.height: 140
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                }
+            }
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 3
+            Item { Layout.preferredHeight: 6 }
 
-                    Text {
-                        text: "location_on"
-                        font.family: "Material Symbols Outlined"
-                        color: root._muted
-                        font.pixelSize: 12
+            // Şehir — ortalanmış
+            RowLayout {
+                Layout.alignment: Qt.AlignHCenter
+                spacing: 3
+
+                Text {
+                    text: "location_on"
+                    font.family: "Material Symbols Outlined"
+                    color: root._muted
+                    font.pixelSize: 13
+                }
+                Text {
+                    text: WeatherService.city
+                    color: root._muted
+                    font.pixelSize: 12
+                    font.family: root._font
+                }
+            }
+
+            Item { Layout.fillHeight: true }
+
+            // Kartsız güneş/ay kavisi
+            WeatherSunCycle {
+                Layout.fillWidth: true
+                Layout.leftMargin: 14
+                Layout.rightMargin: 14
+                theme: root.theme
+            }
+
+            Item { Layout.fillHeight: true }
+        }
+
+        // ================= SAĞ =================
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 8
+
+            // 3 günlük tahmin bloğu
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 96
+                radius: 12
+                color: root._card
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: root._cardTop }
+                    GradientStop { position: 1.0; color: root._card }
+                }
+                border.color: root._edge
+                border.width: 1
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 9
+                    anchors.rightMargin: 9
+                    anchors.topMargin: 6
+                    anchors.bottomMargin: 6
+                    spacing: 2
+
+                    RowLayout {
+                        spacing: 4
+                        Text {
+                            text: "calendar_month"
+                            font.family: "Material Symbols Outlined"
+                            color: root._muted
+                            font.pixelSize: 11
+                        }
+                        Text {
+                            text: "3 GÜNLÜK TAHMİN"
+                            color: root._muted
+                            font.pixelSize: 8
+                            font.bold: true
+                            font.letterSpacing: 0.8
+                            font.family: root._font
+                        }
                     }
-                    Text {
-                        Layout.fillWidth: true
-                        text: WeatherService.city
-                        color: root._muted
-                        font.pixelSize: 11
-                        font.family: root._font
-                        elide: Text.ElideRight
+
+                    Repeater {
+                        model: WeatherService.forecast
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 21
+                            spacing: 6
+
+                            Text {
+                                Layout.preferredWidth: 40
+                                text: index === 0 ? "Bugün"
+                                    : index === 1 ? "Yarın"
+                                    : WeatherService.getDayName(modelData.date)
+                                color: root._text
+                                font.pixelSize: 11
+                                font.family: root._font
+                                elide: Text.ElideRight
+                            }
+
+                            Image {
+                                Layout.preferredWidth: 17
+                                Layout.preferredHeight: 17
+                                source: root._iconDir + (modelData.icon || "weather-cloudy.svg")
+                                sourceSize.width: 48
+                                sourceSize.height: 48
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                            }
+
+                            Text {
+                                Layout.preferredWidth: 22
+                                horizontalAlignment: Text.AlignRight
+                                text: modelData.min + "\u00B0"
+                                color: root._muted
+                                font.pixelSize: 11
+                                font.family: root._font
+                            }
+
+                            Rectangle {
+                                id: rangeTrack
+                                Layout.fillWidth: true
+                                height: 3
+                                radius: 1.5
+                                color: root._track
+
+                                Rectangle {
+                                    readonly property real span: Math.max(1, root.forecastMax - root.forecastMin)
+                                    readonly property real lo: (Number(modelData.min) - root.forecastMin) / span
+                                    readonly property real hi: (Number(modelData.max) - root.forecastMin) / span
+
+                                    x: Math.max(0, Math.min(rangeTrack.width, rangeTrack.width * lo))
+                                    width: Math.max(4, Math.min(rangeTrack.width - x,
+                                        rangeTrack.width * Math.max(0.04, hi - lo)))
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: root._accent
+                                }
+                            }
+
+                            Text {
+                                Layout.preferredWidth: 22
+                                horizontalAlignment: Text.AlignRight
+                                text: modelData.max + "\u00B0"
+                                color: root._bright
+                                font.pixelSize: 11
+                                font.bold: true
+                                font.family: root._font
+                            }
+                        }
                     }
                 }
             }
 
-            Item { Layout.preferredHeight: 12 }
-
-            // Saatlik tahmin — kart yok, yatay kaydırmalı
-            ColumnLayout {
+            // Saatlik tahmin bloğu — başlıksız, yatay kaydırmalı
+            Rectangle {
+                visible: root.hourlyModel.length > 0
                 Layout.fillWidth: true
-                spacing: 4
-
-                Text {
-                    text: "SAATLİK TAHMİN"
-                    color: root._muted
-                    font.pixelSize: 8
-                    font.bold: true
-                    font.letterSpacing: 0.8
-                    font.family: root._font
+                Layout.preferredHeight: 64
+                radius: 12
+                color: root._card
+                gradient: Gradient {
+                    orientation: Gradient.Vertical
+                    GradientStop { position: 0.0; color: root._cardTop }
+                    GradientStop { position: 1.0; color: root._card }
                 }
+                border.color: root._edge
+                border.width: 1
 
                 Item {
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: 56
+                    anchors.fill: parent
+                    anchors.leftMargin: 6
+                    anchors.rightMargin: 6
+                    anchors.topMargin: 4
+                    anchors.bottomMargin: 4
 
                     Flickable {
                         id: hourlyFlick
@@ -241,26 +373,26 @@ Item {
 
                                     ColumnLayout {
                                         anchors.fill: parent
-                                        anchors.topMargin: 3
-                                        anchors.bottomMargin: 3
-                                        spacing: 2
+                                        anchors.topMargin: 2
+                                        anchors.bottomMargin: 2
+                                        spacing: 1
 
                                         Text {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignHCenter
                                             text: modelData.time
                                             color: modelData.now ? root._bright : root._muted
-                                            font.pixelSize: 10
+                                            font.pixelSize: 9
                                             font.bold: modelData.now
                                             font.family: root._font
                                         }
                                         Image {
                                             Layout.alignment: Qt.AlignHCenter
-                                            Layout.preferredWidth: 24
-                                            Layout.preferredHeight: 24
+                                            Layout.preferredWidth: 22
+                                            Layout.preferredHeight: 22
                                             source: root._iconDir + modelData.icon
-                                            sourceSize.width: 64
-                                            sourceSize.height: 64
+                                            sourceSize.width: 56
+                                            sourceSize.height: 56
                                             fillMode: Image.PreserveAspectFit
                                             smooth: true
                                         }
@@ -269,7 +401,7 @@ Item {
                                             horizontalAlignment: Text.AlignHCenter
                                             text: modelData.temp + "\u00B0"
                                             color: modelData.now ? root._bright : root._text
-                                            font.pixelSize: 11
+                                            font.pixelSize: 10
                                             font.bold: modelData.now
                                             font.family: root._font
                                         }
@@ -277,11 +409,11 @@ Item {
                                 }
                             }
 
-                            // Son öğenin de sola hizalanabilmesi için sağ boşluk
                             Item { width: Math.max(0, hourlyFlick.width - root.hourItemW); height: 1 }
                         }
 
                         function scrollToNow() {
+                            if (wheelAnim.running) wheelAnim.stop()
                             var idx = 0
                             for (var i = 0; i < root.hourlyModel.length; i++)
                                 if (root.hourlyModel[i].now) { idx = i; break }
@@ -298,7 +430,15 @@ Item {
                         }
                     }
 
-                    // Tekerlek ve sürükleme ile yatay kaydırma
+                    NumberAnimation {
+                        id: wheelAnim
+                        target: hourlyFlick
+                        property: "contentX"
+                        duration: 300
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 1.12
+                    }
+
                     MouseArea {
                         anchors.fill: parent
                         hoverEnabled: true
@@ -307,6 +447,7 @@ Item {
                         property real pressContentX: 0
 
                         onPressed: function(mouse) {
+                            if (wheelAnim.running) wheelAnim.stop()
                             pressX = mouse.x
                             pressContentX = hourlyFlick.contentX
                         }
@@ -318,145 +459,30 @@ Item {
                         }
                         onWheel: function(wheel) {
                             var d = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x
-                            var step = Math.abs(d) >= 90 ? -Math.sign(d) * root.hourItemW : -d * 0.5
+                            if (d === 0) return
+                            var step = Math.abs(d) >= 90 ? -Math.sign(d) * root.hourItemW : -d * 0.65
+                            var base = wheelAnim.running ? wheelAnim.to : hourlyFlick.contentX
                             var maxX = Math.max(0, hourlyFlick.contentWidth - hourlyFlick.width)
-                            hourlyFlick.contentX = Math.max(0, Math.min(maxX, hourlyFlick.contentX + step))
+                            var target = Math.max(0, Math.min(maxX, base + step))
+                            wheelAnim.stop()
+                            wheelAnim.from = hourlyFlick.contentX
+                            wheelAnim.to = target
+                            wheelAnim.start()
                             wheel.accepted = true
                         }
                     }
                 }
             }
 
-            Item { Layout.preferredHeight: 10 }
-
-            WeatherSunCycle {
-                Layout.fillWidth: true
-                theme: root.theme
-            }
-
-            Item { Layout.fillHeight: true }
-        }
-
-        // ================= SAĞ (arka planla bütünleşik, kartsız) =================
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 0
-
-            // 3 günlük tahmin — açık satırlar
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 3
-
-                RowLayout {
-                    spacing: 4
-                    Text {
-                        text: "calendar_month"
-                        font.family: "Material Symbols Outlined"
-                        color: root._muted
-                        font.pixelSize: 11
-                    }
-                    Text {
-                        text: "3 GÜNLÜK TAHMİN"
-                        color: root._muted
-                        font.pixelSize: 8
-                        font.bold: true
-                        font.letterSpacing: 0.8
-                        font.family: root._font
-                    }
-                }
-
-                Repeater {
-                    model: WeatherService.forecast
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 24
-                        spacing: 6
-
-                        Text {
-                            Layout.preferredWidth: 40
-                            text: index === 0 ? "Bugün"
-                                : index === 1 ? "Yarın"
-                                : WeatherService.getDayName(modelData.date)
-                            color: root._text
-                            font.pixelSize: 11
-                            font.family: root._font
-                            elide: Text.ElideRight
-                        }
-
-                        Image {
-                            Layout.preferredWidth: 17
-                            Layout.preferredHeight: 17
-                            source: root._iconDir + (modelData.icon || "weather-cloudy.svg")
-                            sourceSize.width: 48
-                            sourceSize.height: 48
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                        }
-
-                        Text {
-                            Layout.preferredWidth: 22
-                            horizontalAlignment: Text.AlignRight
-                            text: modelData.min + "\u00B0"
-                            color: root._muted
-                            font.pixelSize: 11
-                            font.family: root._font
-                        }
-
-                        Rectangle {
-                            id: rangeTrack
-                            Layout.fillWidth: true
-                            height: 3
-                            radius: 1.5
-                            color: root._track
-
-                            Rectangle {
-                                readonly property real span: Math.max(1, root.forecastMax - root.forecastMin)
-                                readonly property real lo: (Number(modelData.min) - root.forecastMin) / span
-                                readonly property real hi: (Number(modelData.max) - root.forecastMin) / span
-
-                                x: Math.max(0, Math.min(rangeTrack.width, rangeTrack.width * lo))
-                                width: Math.max(4, Math.min(rangeTrack.width - x,
-                                    rangeTrack.width * Math.max(0.04, hi - lo)))
-                                height: parent.height
-                                radius: parent.radius
-                                color: root._accent
-                            }
-                        }
-
-                        Text {
-                            Layout.preferredWidth: 22
-                            horizontalAlignment: Text.AlignRight
-                            text: modelData.max + "\u00B0"
-                            color: root._bright
-                            font.pixelSize: 11
-                            font.bold: true
-                            font.family: root._font
-                        }
-                    }
-                }
-            }
-
-            Item { Layout.preferredHeight: 10 }
-
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 1
-                color: root._hair
-            }
-
-            Item { Layout.preferredHeight: 10 }
-
-            // 3x2 açık detay ızgarası
+            // 3x2 detay kartları (ince bloklar)
             GridLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 columns: 3
-                columnSpacing: 16
-                rowSpacing: 12
+                columnSpacing: 8
+                rowSpacing: 8
 
-                component Detail: Item {
+                component Detail: Rectangle {
                     property string icon: ""
                     property string label: ""
                     property string value: ""
@@ -470,21 +496,32 @@ Item {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    implicitHeight: 72
+                    implicitHeight: 50
+                    radius: 10
+                    color: root._card
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop { position: 0.0; color: root._cardTop }
+                        GradientStop { position: 1.0; color: root._card }
+                    }
+                    border.color: root._edge
+                    border.width: 1
 
                     ColumnLayout {
-                        anchors.centerIn: parent
-                        width: parent.width
-                        spacing: 2
+                        anchors.fill: parent
+                        anchors.leftMargin: 8
+                        anchors.rightMargin: 8
+                        anchors.topMargin: 6
+                        anchors.bottomMargin: 6
+                        spacing: 1
 
-                        // 1) başlık
                         RowLayout {
                             spacing: 4
                             Text {
                                 text: icon
                                 font.family: "Material Symbols Outlined"
                                 color: root._accent
-                                font.pixelSize: 11
+                                font.pixelSize: 10
                             }
                             Text {
                                 text: label
@@ -498,7 +535,8 @@ Item {
                             }
                         }
 
-                        // 2) değer (+ birim / kapsül / pusula)
+                        Item { Layout.fillHeight: true }
+
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 2
@@ -506,7 +544,7 @@ Item {
                             Text {
                                 text: value
                                 color: root._bright
-                                font.pixelSize: 16
+                                font.pixelSize: 15
                                 font.bold: true
                                 font.family: root._font
                             }
@@ -543,11 +581,11 @@ Item {
                                 Layout.alignment: Qt.AlignVCenter
 
                                 Item {
-                                    Layout.preferredWidth: 15
-                                    Layout.preferredHeight: 15
+                                    Layout.preferredWidth: 14
+                                    Layout.preferredHeight: 14
                                     Rectangle {
                                         anchors.fill: parent
-                                        radius: 7.5
+                                        radius: 7
                                         color: "transparent"
                                         border.color: root._hair
                                         border.width: 1
@@ -557,7 +595,7 @@ Item {
                                         anchors.centerIn: parent
                                         font.family: "Material Symbols Outlined"
                                         color: root._accent
-                                        font.pixelSize: 9
+                                        font.pixelSize: 8
                                         rotation: compassAngle
                                     }
                                 }
@@ -570,11 +608,9 @@ Item {
                             }
                         }
 
-                        // 3) ince bar (olmayanlarda da 3px yer tutar, değerler aynı hizada kalır)
                         Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 3
-                            Layout.topMargin: 1
 
                             Rectangle {
                                 visible: barProgress >= 0
