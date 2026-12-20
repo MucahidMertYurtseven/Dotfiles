@@ -24,6 +24,24 @@ git diff -- \
 
 ---
 
+## 1B. KORUMALI TAKVİM DOSYALARI — ONAYSIZ DOKUNMA
+
+Aşağıdaki takvim dosyaları finalize edilmiş tasarımdır (**kilit commit `74735cd`, git etiketi `takvim-kilit`**); kullanıcının açık onayı olmadan değiştirilmez:
+
+- `quickshell/.config/quickshell/popups/CalendarPopup.qml`
+- `quickshell/.config/quickshell/bar/DynamicIsland.qml`
+
+Kilitli tasarım: 520×300 Gün/Ay takvimi, sonsuz 3 sayfalık dikey gün akışı, yerinde kapsül etkinlik düzenleyici (referans mockup uyarlaması), etkinlik renkleri, gece yarısı geçişli etkinlikler ve tüm adalarda orijinal OutBack/200 ms animasyonlar. Onaylı bir işte yalnızca hedeflenen kapsamda kal; commit öncesi yalnızca amaçlanan diff'in kaldığını doğrula:
+
+```bash
+cd ~/dotfiles
+git diff -- \
+  quickshell/.config/quickshell/popups/CalendarPopup.qml \
+  quickshell/.config/quickshell/bar/DynamicIsland.qml
+```
+
+---
+
 ## 2. DEĞİŞMEZ TASARIM VE TEKNİK KURALLAR
 
 ### 2.1 Bento renk paleti (opak monokrom)
