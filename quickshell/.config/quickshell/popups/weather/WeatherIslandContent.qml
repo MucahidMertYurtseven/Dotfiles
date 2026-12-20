@@ -113,7 +113,7 @@ Item {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 6
+                    spacing: 4
 
                     Text {
                         text: WeatherService.temp + "\u00B0"
@@ -122,13 +122,13 @@ Item {
                         font.bold: true
                         font.family: root._font
                     }
-                    Item { Layout.fillWidth: true }
                     ColorizedIcon {
                         Layout.alignment: Qt.AlignVCenter
                         source: Quickshell.shellDir + "/bar/icons/weather/" + WeatherService.icon
-                        iconSize: 72
+                        iconSize: 56
                         iconColor: root._accent
                     }
+                    Item { Layout.fillWidth: true }
                 }
 
                 RowLayout {
