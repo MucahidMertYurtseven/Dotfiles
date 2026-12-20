@@ -3,8 +3,7 @@
 // Apple Weather sadeliğinde, Hyprland widget'ına uygun kompakt düzen:
 // Sol:  ortalanmış sıcaklık + büyük hava ikonu + şehir,
 //       altta zarif güneş/ay kavisi (kartsız).
-// Sağ:  yatay kaydırmalı saatlik tahmin, 3 günlük tahmin bloğu
-//       ve 3x2 kompakt detay blokları.
+// Sağ:  ferah saatlik tahmin ve 3 günlük tahmin blokları.
 // ============================================================
 import QtQuick
 import QtQuick.Layouts
@@ -14,34 +13,6 @@ import qs.services
 Item {
     id: root
     property Item theme: null
-
-    function windAngle(dirStr) {
-        var map = {
-            "Kuzey": 0, "Kuzey Kuzeydoğu": 22.5, "Kuzeydoğu": 45, "Doğu Kuzeydoğu": 67.5,
-            "Doğu": 90, "Doğu Güneydoğu": 112.5, "Güneydoğu": 135, "Güney Güneydoğu": 157.5,
-            "Güney": 180, "Güney Güneybatı": 202.5, "Güneybatı": 225, "Batı Güneybatı": 247.5,
-            "Batı": 270, "Batı Kuzeybatı": 292.5, "Kuzeybatı": 315, "Kuzey Kuzeybatı": 337.5,
-            "N": 0, "NNE": 22.5, "NE": 45, "ENE": 67.5,
-            "E": 90, "ESE": 112.5, "SE": 135, "SSE": 157.5,
-            "S": 180, "SSW": 202.5, "SW": 225, "WSW": 247.5,
-            "W": 270, "WNW": 292.5, "NW": 315, "NNW": 337.5
-        };
-        if (map[dirStr] !== undefined) return map[dirStr];
-        var u = String(dirStr || "").toUpperCase();
-        return map[u] !== undefined ? map[u] : 0;
-    }
-
-    function windShort(dirStr) {
-        var map = {
-            "Kuzey": "K", "Kuzey Kuzeydoğu": "KKD", "Kuzeydoğu": "KD",
-            "Doğu Kuzeydoğu": "DKD", "Doğu": "D", "Doğu Güneydoğu": "DGD",
-            "Güneydoğu": "GD", "Güney Güneydoğu": "GGD", "Güney": "G",
-            "Güney Güneybatı": "GGB", "Güneybatı": "GB", "Batı Güneybatı": "BGB",
-            "Batı": "B", "Batı Kuzeybatı": "BKB", "Kuzeybatı": "KB",
-            "Kuzey Kuzeybatı": "KKB"
-        };
-        return map[dirStr] !== undefined ? map[dirStr] : String(dirStr || "");
-    }
 
     function timeToMinutes(t) {
         var p = String(t || "").split(":")
@@ -82,7 +53,7 @@ Item {
     readonly property color _accent: theme ? theme.accentBright : "#E4E4E8"
     readonly property string _font: theme ? theme.fontFamily : "Inter"
     readonly property string _iconDir: Quickshell.shellDir + "/bar/icons/weather-color/"
-    readonly property real hourItemW: 46
+    readonly property real hourItemW: 56
 
     readonly property string currentIconFile: {
         var ic = WeatherService.icon || "weather-cloudy.svg"
@@ -235,14 +206,14 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            spacing: 8
+            spacing: 10
 
             // Yatay kaydırmalı saatlik tahmin (kartsız)
             Rectangle {
                 visible: root.hourlyModel.length > 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: 56
-                radius: 12
+                Layout.preferredHeight: 104
+                radius: 14
                 color: root._card
                 gradient: Gradient {
                     orientation: Gradient.Vertical
@@ -254,10 +225,10 @@ Item {
 
                 Item {
                     anchors.fill: parent
-                    anchors.leftMargin: 5
-                    anchors.rightMargin: 5
-                    anchors.topMargin: 3
-                    anchors.bottomMargin: 3
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
+                    anchors.topMargin: 6
+                    anchors.bottomMargin: 6
 
                     Flickable {
                         id: hourlyFlick
@@ -283,33 +254,32 @@ Item {
                                     Rectangle {
                                         visible: modelData.now
                                         anchors.fill: parent
-                                        anchors.margins: 1
-                                        radius: 8
+                                        anchors.margins: 2
+                                        radius: 10
                                         color: root._pill
                                     }
 
                                     ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.topMargin: 2
-                                        anchors.bottomMargin: 2
-                                        spacing: 1
+                                        anchors.centerIn: parent
+                                        width: parent.width
+                                        spacing: 2
 
                                         Text {
                                             Layout.fillWidth: true
                                             horizontalAlignment: Text.AlignHCenter
                                             text: modelData.time
                                             color: modelData.now ? root._bright : root._muted
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             font.bold: modelData.now
                                             font.family: root._font
                                         }
                                         Image {
                                             Layout.alignment: Qt.AlignHCenter
-                                            Layout.preferredWidth: 20
-                                            Layout.preferredHeight: 20
+                                            Layout.preferredWidth: 28
+                                            Layout.preferredHeight: 28
                                             source: root._iconDir + modelData.icon
-                                            sourceSize.width: 52
-                                            sourceSize.height: 52
+                                            sourceSize.width: 72
+                                            sourceSize.height: 72
                                             fillMode: Image.PreserveAspectFit
                                             smooth: true
                                         }
@@ -318,7 +288,7 @@ Item {
                                             horizontalAlignment: Text.AlignHCenter
                                             text: modelData.temp + "\u00B0"
                                             color: modelData.now ? root._bright : root._text
-                                            font.pixelSize: 10
+                                            font.pixelSize: 12
                                             font.bold: modelData.now
                                             font.family: root._font
                                         }
@@ -393,8 +363,8 @@ Item {
             // 3 günlük tahmin bloğu
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 94
-                radius: 12
+                Layout.fillHeight: true
+                radius: 14
                 color: root._card
                 gradient: Gradient {
                     orientation: Gradient.Vertical
@@ -406,11 +376,11 @@ Item {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    anchors.topMargin: 7
-                    anchors.bottomMargin: 7
-                    spacing: 2
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    anchors.topMargin: 12
+                    anchors.bottomMargin: 12
+                    spacing: 4
 
                     RowLayout {
                         spacing: 4
@@ -418,12 +388,12 @@ Item {
                             text: "calendar_month"
                             font.family: "Material Symbols Outlined"
                             color: root._muted
-                            font.pixelSize: 11
+                            font.pixelSize: 13
                         }
                         Text {
                             text: "3 GÜNLÜK TAHMİN"
                             color: root._muted
-                            font.pixelSize: 9
+                            font.pixelSize: 10
                             font.bold: true
                             font.letterSpacing: 0.7
                             font.family: root._font
@@ -435,44 +405,44 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 21
-                            spacing: 6
+                            Layout.fillHeight: true
+                            spacing: 8
 
                             Text {
-                                Layout.preferredWidth: 42
+                                Layout.preferredWidth: 46
                                 text: index === 0 ? "Bugün"
                                     : index === 1 ? "Yarın"
                                     : WeatherService.getDayName(modelData.date)
                                 color: root._text
-                                font.pixelSize: 12
+                                font.pixelSize: 13
                                 font.family: root._font
                                 elide: Text.ElideRight
                             }
 
                             Image {
-                                Layout.preferredWidth: 18
-                                Layout.preferredHeight: 18
+                                Layout.preferredWidth: 22
+                                Layout.preferredHeight: 22
                                 source: root._iconDir + (modelData.icon || "weather-cloudy.svg")
-                                sourceSize.width: 48
-                                sourceSize.height: 48
+                                sourceSize.width: 64
+                                sourceSize.height: 64
                                 fillMode: Image.PreserveAspectFit
                                 smooth: true
                             }
 
                             Text {
-                                Layout.preferredWidth: 24
+                                Layout.preferredWidth: 28
                                 horizontalAlignment: Text.AlignRight
                                 text: modelData.min + "\u00B0"
                                 color: root._muted
-                                font.pixelSize: 12
+                                font.pixelSize: 13
                                 font.family: root._font
                             }
 
                             Rectangle {
                                 id: rangeTrack
                                 Layout.fillWidth: true
-                                height: 3
-                                radius: 1.5
+                                height: 4
+                                radius: 2
                                 color: root._track
 
                                 Rectangle {
@@ -490,11 +460,11 @@ Item {
                             }
 
                             Text {
-                                Layout.preferredWidth: 24
+                                Layout.preferredWidth: 28
                                 horizontalAlignment: Text.AlignRight
                                 text: modelData.max + "\u00B0"
                                 color: root._bright
-                                font.pixelSize: 12
+                                font.pixelSize: 13
                                 font.bold: true
                                 font.family: root._font
                             }
@@ -503,201 +473,6 @@ Item {
                 }
             }
 
-            // 3x2 kompakt detay blokları
-            GridLayout {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                columns: 3
-                columnSpacing: 8
-                rowSpacing: 8
-
-                component Detail: Rectangle {
-                    property string icon: ""
-                    property string label: ""
-                    property string value: ""
-                    property string unit: ""
-                    property string pillText: ""
-                    property real barProgress: -1
-                    property color barColor: root._accent
-                    property bool compass: false
-                    property real compassAngle: 0
-                    property string compassLabel: ""
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    implicitHeight: 57
-                    radius: 11
-                    color: root._card
-                    gradient: Gradient {
-                        orientation: Gradient.Vertical
-                        GradientStop { position: 0.0; color: root._cardTop }
-                        GradientStop { position: 1.0; color: root._card }
-                    }
-                    border.color: root._edge
-                    border.width: 1
-
-                    ColumnLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 9
-                        anchors.rightMargin: 9
-                        anchors.topMargin: 7
-                        anchors.bottomMargin: 7
-                        spacing: 2
-
-                        RowLayout {
-                            spacing: 4
-                            Text {
-                                text: icon
-                                font.family: "Material Symbols Outlined"
-                                color: root._accent
-                                font.pixelSize: 11
-                            }
-                            Text {
-                                text: label
-                                color: root._muted
-                                font.pixelSize: 9
-                                font.bold: true
-                                font.letterSpacing: 0.4
-                                font.family: root._font
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
-                        }
-
-                        Item { Layout.fillHeight: true }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-
-                            Text {
-                                text: value
-                                color: root._bright
-                                font.pixelSize: 17
-                                font.bold: true
-                                font.family: root._font
-                            }
-                            Text {
-                                visible: unit !== ""
-                                text: unit
-                                color: root._muted
-                                font.pixelSize: 9
-                                font.family: root._font
-                                Layout.alignment: Qt.AlignBottom
-                                Layout.bottomMargin: 2
-                            }
-                            Rectangle {
-                                visible: pillText !== ""
-                                Layout.leftMargin: 2
-                                Layout.alignment: Qt.AlignVCenter
-                                implicitWidth: levelText.implicitWidth + 12
-                                implicitHeight: 15
-                                radius: 7.5
-                                color: root._pill
-                                Text {
-                                    id: levelText
-                                    anchors.centerIn: parent
-                                    text: pillText
-                                    color: root._text
-                                    font.pixelSize: 8
-                                    font.family: root._font
-                                }
-                            }
-                            Item { Layout.fillWidth: true }
-                            RowLayout {
-                                visible: compass
-                                spacing: 2
-                                Layout.alignment: Qt.AlignVCenter
-
-                                Item {
-                                    Layout.preferredWidth: 15
-                                    Layout.preferredHeight: 15
-                                    Rectangle {
-                                        anchors.fill: parent
-                                        radius: 7.5
-                                        color: "transparent"
-                                        border.color: root._hair
-                                        border.width: 1
-                                    }
-                                    Text {
-                                        text: "navigation"
-                                        anchors.centerIn: parent
-                                        font.family: "Material Symbols Outlined"
-                                        color: root._accent
-                                        font.pixelSize: 9
-                                        rotation: compassAngle
-                                    }
-                                }
-                                Text {
-                                    text: compassLabel
-                                    color: root._muted
-                                    font.pixelSize: 9
-                                    font.family: root._font
-                                }
-                            }
-                        }
-
-                        Item {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 3
-
-                            Rectangle {
-                                visible: barProgress >= 0
-                                anchors.fill: parent
-                                radius: 1.5
-                                color: root._track
-
-                                Rectangle {
-                                    width: parent.width * Math.max(0, Math.min(1, barProgress / 100))
-                                    height: parent.height
-                                    radius: parent.radius
-                                    color: barColor
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Detail {
-                    icon: "thermostat"
-                    label: "HİSSEDİLEN"
-                    value: WeatherService.feelsLikeFormatted
-                }
-                Detail {
-                    icon: "wb_sunny"
-                    label: "UV"
-                    value: WeatherService.uvIndex
-                    pillText: WeatherService.uvLevel
-                }
-                Detail {
-                    icon: "air"
-                    label: "RÜZGAR"
-                    value: WeatherService.windSpeed
-                    unit: "km/s"
-                    compass: true
-                    compassAngle: (root.windAngle(WeatherService.windDir) + 180) % 360
-                    compassLabel: root.windShort(WeatherService.windDir)
-                }
-                Detail {
-                    icon: "water_drop"
-                    label: "NEM"
-                    value: "%" + WeatherService.humidity
-                    barProgress: parseInt(WeatherService.humidity) || 0
-                }
-                Detail {
-                    icon: "visibility"
-                    label: "GÖRÜŞ"
-                    value: WeatherService.visibility
-                    unit: "km"
-                    barProgress: Math.min(100, (parseFloat(WeatherService.visibility) || 0) / 20 * 100)
-                }
-                Detail {
-                    icon: "rainy"
-                    label: "YAĞIŞ"
-                    value: WeatherService.rainChanceFormatted
-                    barProgress: parseInt(WeatherService.rainChance) || 0
-                }
-            }
         }
     }
 }
