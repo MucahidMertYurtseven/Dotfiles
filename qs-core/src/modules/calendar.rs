@@ -37,6 +37,12 @@ pub struct Event {
     #[serde(default)]
     pub remind_before: u32,
     #[serde(default)]
+    pub notify_end: bool,
+    #[serde(default)]
+    pub end_notified: bool,
+    #[serde(default)]
+    pub last_end_notified: String,
+    #[serde(default)]
     pub color: String,
 }
 
@@ -137,8 +143,8 @@ impl Calendar {
         loop {
             let now = Local::now();
             let events = self.events.read().await.clone();
-            let next = next_alarm(&events, now);
-            let Some((alarm, idx, date_key)) = next else {
+            let next = next_notification(&events, now);
+            let Some((alarm, idx, date_key, is_end)) = next else {
                 self.wake.notified().await;
                 continue;
             };
@@ -162,17 +168,27 @@ impl Calendar {
                     continue;
                 }
                 title = ev.title.clone();
-                let lead = ev.remind_before;
-                let when = if ev.all_day { "Tüm gün".to_string() } else { ev.time.clone() };
-                body = format!(
-                    "{} · {}",
-                    when,
-                    if lead > 0 { format!("{lead} dk önce") } else { "şimdi".to_string() }
-                );
-                if ev.repeat == "none" {
-                    ev.reminded = true;
+                if is_end {
+                    let when = if ev.all_day { "Tüm gün".to_string() } else { ev.end_time.clone() };
+                    body = format!("Sona erdi · {}", if when.is_empty() { "—".to_string() } else { when });
+                    if ev.repeat == "none" {
+                        ev.end_notified = true;
+                    } else {
+                        ev.last_end_notified = date_key;
+                    }
                 } else {
-                    ev.last_reminded = date_key;
+                    let lead = ev.remind_before;
+                    let when = if ev.all_day { "Tüm gün".to_string() } else { ev.time.clone() };
+                    body = format!(
+                        "{} · {}",
+                        when,
+                        if lead > 0 { format!("{lead} dk önce") } else { "şimdi".to_string() }
+                    );
+                    if ev.repeat == "none" {
+                        ev.reminded = true;
+                    } else {
+                        ev.last_reminded = date_key;
+                    }
                 }
                 let snapshot = list.clone();
                 drop(list);
@@ -226,67 +242,104 @@ async fn notify(conn: &Connection, title: &str, body: &str) -> Result<(), String
     Ok(())
 }
 
-fn next_alarm(events: &[Event], now: chrono::DateTime<Local>) -> Option<(chrono::DateTime<Local>, usize, String)> {
+fn local_datetime(day: NaiveDate, time: NaiveTime) -> Option<chrono::DateTime<Local>> {
+    let naive = day.and_hms_opt(time.hour(), time.minute(), 0)?;
+    Local.from_local_datetime(&naive).single()
+}
+
+fn occurs_on(ev: &Event, day: NaiveDate, base_date: NaiveDate) -> bool {
+    match ev.repeat.as_str() {
+        "daily" => true,
+        "weekly" => day.weekday() == base_date.weekday(),
+        "monthly" => day.day() == base_date.day(),
+        _ => day == base_date,
+    }
+}
+
+/// Başlangıç hatırlatıcısı veya bitiş bildirimi için sıradaki zamanı bulur.
+/// Dönüş: (zaman, etkinlik index'i, tekrar/occurrence gün anahtarı, bitiş_mi)
+fn next_notification(
+    events: &[Event],
+    now: chrono::DateTime<Local>,
+) -> Option<(chrono::DateTime<Local>, usize, String, bool)> {
     let today = now.date_naive();
-    let mut best: Option<(chrono::DateTime<Local>, usize, String)> = None;
+    let min_time = now - CDuration::hours(1);
+    let max_time = now + CDuration::days(400);
+    let mut best: Option<(chrono::DateTime<Local>, usize, String, bool)> = None;
+
     for (idx, ev) in events.iter().enumerate() {
-        if !ev.alarm {
+        if !ev.alarm && !ev.notify_end {
             continue;
         }
         let Some(base_date) = NaiveDate::parse_from_str(&ev.date, "%Y-%m-%d").ok() else {
             continue;
         };
-        let time_text = if ev.all_day {
-            "09:00".to_string()
+        let start_clock = if ev.all_day {
+            NaiveTime::from_hms_opt(9, 0, 0).unwrap()
         } else {
-            ev.time.clone()
+            let Ok(t) = NaiveTime::parse_from_str(ev.time.trim(), "%H:%M") else {
+                continue;
+            };
+            t
         };
-        let Some(base_time) = NaiveTime::parse_from_str(&time_text, "%H:%M").ok() else {
-            continue;
+        let actual_clock = if ev.all_day {
+            NaiveTime::from_hms_opt(0, 0, 0).unwrap()
+        } else {
+            start_clock
         };
-        for day_offset in 0..=370i64 {
+        let end_clock = match NaiveTime::parse_from_str(ev.end_time.trim(), "%H:%M") {
+            Ok(t) => t,
+            Err(_) => {
+                if ev.all_day {
+                    NaiveTime::from_hms_opt(23, 59, 0).unwrap()
+                } else {
+                    let m = actual_clock.hour() * 60 + actual_clock.minute() + 60;
+                    NaiveTime::from_hms_opt((m / 60) % 24, m % 60, 0).unwrap_or(actual_clock)
+                }
+            }
+        };
+        let overnight = !ev.all_day && end_clock <= actual_clock;
+
+        for day_offset in -1..=370i64 {
             let Some(day) = today.checked_add_signed(CDuration::days(day_offset)) else {
                 break;
             };
-            if day < base_date {
-                continue;
-            }
-            let occurs = match ev.repeat.as_str() {
-                "daily" => true,
-                "weekly" => day.weekday() == base_date.weekday(),
-                "monthly" => day.day() == base_date.day(),
-                _ => day == base_date,
-            };
-            if !occurs {
+            if day < base_date || !occurs_on(ev, day, base_date) {
                 continue;
             }
             let key = format!("{:04}-{:02}-{:02}", day.year(), day.month(), day.day());
-            if ev.repeat == "none" {
-                if ev.reminded {
-                    continue;
+
+            if ev.alarm {
+                let skip = if ev.repeat == "none" { ev.reminded } else { ev.last_reminded == key };
+                if !skip {
+                    if let Some(local_start) = local_datetime(day, start_clock) {
+                        let when = local_start - CDuration::minutes(ev.remind_before as i64);
+                        if when >= min_time
+                            && when <= max_time
+                            && best.as_ref().map(|(b, _, _, _)| when < *b).unwrap_or(true)
+                        {
+                            best = Some((when, idx, key.clone(), false));
+                        }
+                    }
                 }
-            } else if ev.last_reminded == key {
-                continue;
             }
-            let Some(naive) = NaiveDate::from_ymd_opt(day.year(), day.month(), day.day())
-                .and_then(|d| d.and_hms_opt(base_time.hour(), base_time.minute(), 0))
-            else {
-                continue;
-            };
-            let Some(local) = Local.from_local_datetime(&naive).single() else {
-                continue;
-            };
-            let alarm = local - CDuration::minutes(ev.remind_before as i64);
-            if alarm < now - CDuration::hours(1) {
-                continue;
+
+            if ev.notify_end {
+                let skip = if ev.repeat == "none" { ev.end_notified } else { ev.last_end_notified == key };
+                if !skip {
+                    let end_day = if overnight { day.succ_opt() } else { Some(day) };
+                    if let Some(ed) = end_day {
+                        if let Some(local_end) = local_datetime(ed, end_clock) {
+                            if local_end >= min_time
+                                && local_end <= max_time
+                                && best.as_ref().map(|(b, _, _, _)| local_end < *b).unwrap_or(true)
+                            {
+                                best = Some((local_end, idx, key.clone(), true));
+                            }
+                        }
+                    }
+                }
             }
-            if alarm > now + CDuration::days(400) {
-                break;
-            }
-            if best.as_ref().map(|(b, _, _)| alarm < *b).unwrap_or(true) {
-                best = Some((alarm, idx, key));
-            }
-            break;
         }
     }
     best
@@ -308,5 +361,100 @@ pub async fn handle(cal: &Arc<Calendar>, cmd: &str, args: &Value) {
         }
         "calendar_refresh" => cal.reload().await,
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_event(date: &str, time: &str, end: &str) -> Event {
+        Event {
+            id: 1,
+            date: date.into(),
+            time: time.into(),
+            end_time: end.into(),
+            all_day: false,
+            repeat: "none".into(),
+            alarm: false,
+            title: "Test".into(),
+            reminded: false,
+            last_reminded: String::new(),
+            remind_before: 0,
+            notify_end: true,
+            end_notified: false,
+            last_end_notified: String::new(),
+            color: "#E4E4E8".into(),
+        }
+    }
+
+    fn at(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> chrono::DateTime<Local> {
+        Local.with_ymd_and_hms(y, mo, d, h, mi, 0).single().unwrap()
+    }
+
+    #[test]
+    fn end_notification_is_scheduled() {
+        let ev = base_event("2026-12-20", "09:00", "11:00");
+        let (when, idx, key, is_end) = next_notification(&[ev], at(2026, 12, 20, 10, 0)).unwrap();
+        assert_eq!(idx, 0);
+        assert_eq!(key, "2026-12-20");
+        assert!(is_end);
+        assert_eq!(when, at(2026, 12, 20, 11, 0));
+    }
+
+    #[test]
+    fn overnight_end_notification_lands_next_day() {
+        let ev = base_event("2026-12-20", "23:00", "01:00");
+        let (when, _, key, is_end) =
+            next_notification(&[ev], at(2026, 12, 21, 0, 30)).unwrap();
+        assert!(is_end);
+        assert_eq!(key, "2026-12-20");
+        assert_eq!(when, at(2026, 12, 21, 1, 0));
+    }
+
+    #[test]
+    fn start_reminder_comes_before_end_notification() {
+        let mut ev = base_event("2026-12-20", "10:00", "11:00");
+        ev.alarm = true;
+        ev.remind_before = 15;
+        let (when, _, _, is_end) =
+            next_notification(&[ev.clone()], at(2026, 12, 20, 8, 0)).unwrap();
+        assert!(!is_end);
+        assert_eq!(when, at(2026, 12, 20, 9, 45));
+
+        ev.reminded = true;
+        let (when, _, _, is_end) =
+            next_notification(&[ev], at(2026, 12, 20, 9, 50)).unwrap();
+        assert!(is_end);
+        assert_eq!(when, at(2026, 12, 20, 11, 0));
+    }
+
+    #[test]
+    fn repeat_end_notification_tracks_each_occurrence() {
+        let mut ev = base_event("2026-12-20", "09:00", "10:00");
+        ev.repeat = "daily".into();
+        ev.last_end_notified = "2026-12-20".into();
+        let (when, _, key, is_end) =
+            next_notification(&[ev], at(2026, 12, 20, 9, 30)).unwrap();
+        assert!(is_end);
+        assert_eq!(key, "2026-12-21");
+        assert_eq!(when, at(2026, 12, 21, 10, 0));
+    }
+
+    #[test]
+    fn all_day_end_notification_at_2359() {
+        let mut ev = base_event("2026-12-20", "00:00", "23:59");
+        ev.all_day = true;
+        let (when, _, _, is_end) =
+            next_notification(&[ev], at(2026, 12, 20, 12, 0)).unwrap();
+        assert!(is_end);
+        assert_eq!(when, at(2026, 12, 20, 23, 59));
+    }
+
+    #[test]
+    fn notify_end_disabled_ignores_end() {
+        let mut ev = base_event("2026-12-20", "09:00", "10:00");
+        ev.notify_end = false;
+        assert!(next_notification(&[ev], at(2026, 12, 20, 8, 0)).is_none());
     }
 }

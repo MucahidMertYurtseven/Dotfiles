@@ -58,6 +58,7 @@ Item {
     property bool draftAllDay: false
     property string draftRepeat: "none"
     property int draftReminder: 15          // -1 = hatırlatıcı yok
+    property bool draftNotifyEnd: true      // etkinlik bitince bildirim
     property string draftColor: "#E4E4E8"
 
     readonly property var repeatChoices: ["none", "daily", "weekly", "monthly"]
@@ -422,6 +423,7 @@ Item {
         draftAllDay = false
         draftRepeat = "none"
         draftReminder = 15
+        draftNotifyEnd = true
         draftColor = eventColors[0]
         addOpen = true
         Qt.callLater(function() {
@@ -444,6 +446,7 @@ Item {
         draftAllDay = !!ev.allDay
         draftRepeat = ev.repeat || "none"
         draftReminder = ev.alarm === false ? -1 : (ev.remindBefore !== undefined ? ev.remindBefore : 15)
+        draftNotifyEnd = !!ev.notifyEnd
         draftColor = normalizeColor(ev.color)
         addOpen = true
         Qt.callLater(function() {
@@ -484,9 +487,12 @@ Item {
             repeat: draftRepeat,
             alarm: draftReminder >= 0,
             remindBefore: draftReminder < 0 ? 0 : draftReminder,
+            notifyEnd: draftNotifyEnd,
             color: normalizeColor(draftColor),
             reminded: false,
-            lastReminded: ""
+            lastReminded: "",
+            endNotified: false,
+            lastEndNotified: ""
         }
         if (editMode) {
             CalendarService.updateEvent(editingId, data)
@@ -496,7 +502,8 @@ Item {
                     endTime: end,
                     allDay: allDay,
                     repeat: data.repeat,
-                    alarm: data.alarm
+                    alarm: data.alarm,
+                    notifyEnd: data.notifyEnd
                 })
         }
         addOpen = false
@@ -1591,7 +1598,7 @@ Item {
 
         // sağ sütun: tekrar (kapsül seçenekler)
         Text {
-            x: 340; y: 68; width: 156; height: 12
+            x: 340; y: 64; width: 156; height: 12
             text: "Tekrar"
             color: root.text2
             font.family: root.fontFamily
@@ -1602,7 +1609,7 @@ Item {
             Rectangle {
                 readonly property bool picked: root.draftRepeat === modelData
                 x: 340 + (index % 2) * 81
-                y: 86 + Math.floor(index / 2) * 28
+                y: 80 + Math.floor(index / 2) * 28
                 width: 75; height: 24; radius: 12
                 color: picked ? root.raised2 : (chipMouse.containsMouse ? root.raised : root.chipBg)
                 border.color: picked ? "#3A3A42" : root.border
@@ -1630,7 +1637,7 @@ Item {
 
         // sağ sütun: hatırlatıcı (kapsül seçenekler)
         Text {
-            x: 340; y: 160; width: 156; height: 12
+            x: 340; y: 142; width: 156; height: 12
             text: "Hatırlatıcı"
             color: root.text2
             font.family: root.fontFamily
@@ -1641,7 +1648,7 @@ Item {
             Rectangle {
                 readonly property bool picked: root.draftReminder === modelData
                 x: 340 + (index % 2) * 81
-                y: 178 + Math.floor(index / 2) * 28
+                y: 158 + Math.floor(index / 2) * 28
                 width: 75; height: 24; radius: 12
                 color: picked ? root.raised2 : (alarmMouse.containsMouse ? root.raised : root.chipBg)
                 border.color: picked ? "#3A3A42" : root.border
@@ -1665,6 +1672,34 @@ Item {
                     onClicked: root.draftReminder = modelData
                 }
             }
+        }
+
+        // sağ sütun: bitiş bildirimi anahtarı
+        Text {
+            x: 340; y: 220; width: 118; height: 22
+            text: "Bitişte bildir"
+            color: root.draftNotifyEnd ? root.textMain : root.text2
+            font.family: root.fontFamily
+            font.pixelSize: 9
+            font.weight: root.draftNotifyEnd ? Font.DemiBold : Font.Normal
+            verticalAlignment: Text.AlignVCenter
+        }
+        Rectangle {
+            x: 466; y: 223; width: 30; height: 16; radius: 8
+            color: root.draftNotifyEnd ? root.accentFill : root.raised2
+            border.color: root.draftNotifyEnd ? root.accentFill : "#3A3A42"
+            border.width: 1
+            Rectangle {
+                x: root.draftNotifyEnd ? 16 : 2
+                y: 2; width: 12; height: 12; radius: 6
+                color: root.draftNotifyEnd ? root.onAccent : root.text2
+                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            }
+        }
+        MouseArea {
+            x: 340; y: 220; width: 156; height: 22
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.draftNotifyEnd = !root.draftNotifyEnd
         }
 
         // alt satır: renk + butonlar

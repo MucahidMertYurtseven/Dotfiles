@@ -74,6 +74,7 @@ Item {
         var tm = allDay ? "00:00" : _normTime(time)
         var et = allDay ? "23:59" : _normTime(o.endTime || _plusHour(tm))
         var alarm = o.alarm === undefined ? true : !!o.alarm
+        var notifyEnd = o.notifyEnd === undefined ? true : !!o.notifyEnd
         var rep = String(o.repeat || "none")
         if (["none", "daily", "weekly", "monthly"].indexOf(rep) < 0) rep = "none"
         var list = events.slice()
@@ -88,6 +89,9 @@ Item {
             title: t,
             reminded: false,
             lastReminded: "",
+            notifyEnd: notifyEnd,
+            endNotified: false,
+            lastEndNotified: "",
             remindBefore: alarm ? Math.max(0, parseInt(remindBefore) || 0) : 0,
             color: color || "#D9D9D9"
         })
