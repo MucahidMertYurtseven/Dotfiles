@@ -81,37 +81,41 @@ Item {
         }
     }
 
-    // Yumuşak morph: zıplama yok; diğer popup'ların sakin OutCubic hissi.
+    // Tek morph animasyonu: tüm yüzler aynı ince Apple yayını kullanır.
     Behavior on width {
         NumberAnimation {
-            duration: 300
-            easing.type: Easing.OutCubic
+            duration: 400
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.92
         }
     }
     Behavior on height {
         NumberAnimation {
-            duration: 300
-            easing.type: Easing.OutCubic
+            duration: 400
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.92
         }
     }
     Behavior on cornerRadius {
         NumberAnimation {
-            duration: 260
-            easing.type: Easing.OutCubic
+            duration: 400
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.92
         }
     }
     Behavior on anchorShift {
         NumberAnimation {
-            duration: 300
-            easing.type: Easing.OutCubic
+            duration: 400
+            easing.type: Easing.OutBack
+            easing.overshoot: 0.92
         }
     }
 
-    // Açık içerik kısa gecikmeyle, üstten hafif büyüyerek belirsin.
+    // Açık içerik 200 ms gecikmeyle belirsin
     property bool _contentVisible: false
     Timer {
         id: contentDelay
-        interval: 70
+        interval: 200
         repeat: false
         onTriggered: root._contentVisible = true
     }
@@ -363,10 +367,7 @@ Item {
                 id: expandedHost
                 anchors.fill: parent
                 opacity: root._contentVisible ? 1 : 0
-                scale: root._contentVisible ? 1 : 0.96
-                transformOrigin: Item.Top
-                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                Behavior on opacity { NumberAnimation { duration: 200 } }
                 visible: root.expanded || opacity > 0
 
                 Loader {

@@ -304,15 +304,6 @@ Item {
         return monthEntriesFor(d).length > 0
     }
 
-    readonly property var dayAllDay: {
-        var n = CalendarService.events.length
-        return allDayFor(selectedDate)
-    }
-    readonly property var dayTimed: {
-        var n = CalendarService.events.length
-        return layoutTimed(timedEntriesFor(selectedDate))
-    }
-    readonly property bool dayHasAllDay: dayAllDay.length > 0
     readonly property var selectedEntries: {
         var n = CalendarService.events.length
         return monthEntriesFor(selectedDate)
@@ -336,83 +327,60 @@ Item {
         return cells
     }
 
-    // ---- gün zaman çizelgesi ölçüleri ----------------------------
-    // Tek geometri kaynağı: gün başlıkları, tüm gün şeridi, çizgiler ve
-    // kartlar aynı sol kenar / genişlikten türetilir.
+    // ---- gün zaman çizelgesi ölçüleri (sonsuz dikey gün akışı) ---
+    // 3 sayfa (dün / bugün / yarın) sabit yükseklikte tutulur; sınır aşılınca
+    // selectedDate kaydırılıp contentY aynı sayfa kadar geri alınır, böylece
+    // görüntü zıplamadan sonsuz akar ve bellekte hep 3 gün kalır.
     readonly property real gridLeft: 50
     readonly property real gridWidth: 454
     readonly property real gridTop: 6
-    readonly property real allDayPad: (viewMode === 1 && dayHasAllDay) ? 20 : 0
-    readonly property real rowH: (172 - allDayPad - 12) / 9
-    readonly property real daySwitchH: 22
+    readonly property real dayHeaderH: 22
+    readonly property real rowH: (172 - 12) / 9
     readonly property real timeContentHeight: gridTop + 24 * rowH + 6
-    readonly property real dayScrollHeight: daySwitchH + timeContentHeight + daySwitchH
-    readonly property real defaultScrollY: daySwitchH + Math.max(0, gridTop + 9 * rowH - 10)
-    readonly property real dayWheelThreshold: 72
-    readonly property real daySwitchCooldown: 260
-    property double _dayWheelAccum: 0
-    property double _dayWheelLast: 0
-    property double _daySwitchLockUntil: 0
-    property string _dayAnchor: ""
-    onAllDayPadChanged: if (viewMode === 1 && _dayAnchor === "") Qt.callLater(resetScroll)
+    readonly property real dayPageHeight: dayHeaderH + timeContentHeight
+    readonly property real dayScrollHeight: 3 * dayPageHeight
+    readonly property real defaultScrollY: dayPageHeight + dayHeaderH + Math.max(0, gridTop + 9 * rowH - 10)
     readonly property real nowHour: now.getHours() + now.getMinutes() / 60
+    property bool _shiftingDay: false
 
     function resetScroll() {
         if (!dailyFlick) return
-        if (Date.now() < _daySwitchLockUntil) return
         var maxY = Math.max(0, dailyFlick.contentHeight - dailyFlick.height)
         dailyFlick.contentY = Math.min(maxY, defaultScrollY)
     }
-    function applyDayScroll() {
-        if (!dailyFlick) return
-        var maxY = Math.max(0, dailyFlick.contentHeight - dailyFlick.height)
-        if (_dayAnchor === "top")
-            dailyFlick.contentY = Math.min(maxY, daySwitchH)
-        else if (_dayAnchor === "bottom")
-            dailyFlick.contentY = Math.max(0, maxY - daySwitchH)
-        else
-            dailyFlick.contentY = Math.min(maxY, defaultScrollY)
-        _dayAnchor = ""
-        _daySwitchLockUntil = Math.max(_daySwitchLockUntil, Date.now() + 120)
-    }
-    function goAdjacentDay(delta, anchor) {
-        if (Date.now() < _daySwitchLockUntil) return
-        _daySwitchLockUntil = Date.now() + daySwitchCooldown
-        _dayWheelAccum = 0
-        _dayAnchor = anchor || ""
-        var target = addDays(selectedDate, delta)
-        if (sameDay(target, selectedDate)) {
-            _dayAnchor = ""
-            return
+    function recenterInfiniteDay() {
+        if (!dailyFlick || viewMode !== 1) return
+        var p = dayPageHeight
+        var h = dailyFlick.height
+        var y = dailyFlick.contentY
+        var dayDelta = 0
+        var guard = 0
+        while (guard++ < 8) {
+            if (y >= 2 * p) {
+                y -= p
+                dayDelta += 1
+            } else if (y <= p - h) {
+                y += p
+                dayDelta -= 1
+            } else break
         }
-        selectedDate = target
+        if (dayDelta !== 0) {
+            _shiftingDay = true
+            selectedDate = addDays(selectedDate, dayDelta)
+            _shiftingDay = false
+        }
+        if (Math.abs(y - dailyFlick.contentY) > 0.01)
+            dailyFlick.contentY = y
     }
     function handleDayWheel(deltaPixels) {
         if (!dailyFlick || viewMode !== 1) return
-        var nowMs = Date.now()
-        if (nowMs - _dayWheelLast > 380) _dayWheelAccum = 0
-        _dayWheelLast = nowMs
         var maxY = Math.max(0, dailyFlick.contentHeight - dailyFlick.height)
-        var y = Math.max(0, Math.min(maxY, dailyFlick.contentY))
-        if (deltaPixels < 0 && y >= maxY - 0.5) {
-            _dayWheelAccum -= deltaPixels
-            if (_dayWheelAccum >= dayWheelThreshold) goAdjacentDay(1, "top")
-            return
-        }
-        if (deltaPixels > 0 && y <= 0.5) {
-            _dayWheelAccum += deltaPixels
-            if (_dayWheelAccum >= dayWheelThreshold) goAdjacentDay(-1, "bottom")
-            return
-        }
-        _dayWheelAccum = 0
-        dailyFlick.contentY = Math.max(0, Math.min(maxY, y - deltaPixels))
+        var y = Math.max(0, Math.min(maxY, dailyFlick.contentY - deltaPixels))
+        dailyFlick.contentY = y
+        recenterInfiniteDay()
     }
     Component.onCompleted: Qt.callLater(resetScroll)
-    onViewModeChanged: {
-        _dayAnchor = ""
-        _daySwitchLockUntil = 0
-        Qt.callLater(resetScroll)
-    }
+    onViewModeChanged: Qt.callLater(resetScroll)
 
     Timer {
         interval: 15000
@@ -426,14 +394,9 @@ Item {
     function closeCalendar() { AppState.activePopup = "" }
 
     function defaultStart() {
-        var h = now.getHours()
-        var m = now.getMinutes()
-        if (h >= 9 && h < 18) {
-            if (m === 0) return pad(h) + ":00"
-            if (m < 30) return pad(h) + ":30"
-            return pad(h + 1) + ":00"
-        }
-        return "12:00"
+        // Yeni etkinlik her zaman o anki saate başlar.
+        var d = new Date()
+        return pad(d.getHours()) + ":" + pad(d.getMinutes())
     }
 
     function dateFromKey(k) {
@@ -564,7 +527,7 @@ Item {
         var mv = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
         if (monthView.getFullYear() !== mv.getFullYear() || monthView.getMonth() !== mv.getMonth())
             monthView = mv
-        if (viewMode === 1) Qt.callLater(applyDayScroll)
+        if (viewMode === 1 && !_shiftingDay) Qt.callLater(resetScroll)
     }
 
     // ---- ana gövde yüzeyi (520×300) ------------------------------
@@ -945,166 +908,147 @@ Item {
         color: root.borderSoft
     }
 
-    // ---- GÜN ZAMAN ÇİZELGESİ (24 saat, 09–18 arası açılır) -----
+    // ---- GÜN ZAMAN ÇİZELGESİ (sonsuz dikey gün akışı) -----------
     Item {
         x: 0; y: 112; width: 520; height: 172
         clip: true
 
-        // tüm gün etkinlikleri (sabit 20 px şerit)
-        Row {
-            x: root.gridLeft; y: 0
-            width: root.gridWidth; height: 16
-            spacing: 6
-            clip: true
-            visible: root.dayHasAllDay
-            Repeater {
-                model: root.dayAllDay
-                Rectangle {
-                    readonly property color evTint: root.eventColor(modelData)
-                    width: Math.min(172, adText.implicitWidth + 28)
-                    height: 16; radius: 5
-                    color: allDayHover.hovered ? root.raised2 : root.raised
-                    border.color: root.border; border.width: 1
-                    Rectangle {
-                        x: 7
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 4; height: 4; radius: 2
-                        color: parent.evTint
-                    }
-                    Text {
-                        id: adText
-                        x: 15
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: modelData.title
-                        color: root.textMain
-                        font.family: root.fontFamily
-                        font.pixelSize: 9
-                        font.weight: Font.DemiBold
-                        elide: Text.ElideRight
-                        width: Math.min(implicitWidth, 146)
-                    }
-                    HoverHandler { id: allDayHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler {
-                        acceptedButtons: Qt.LeftButton
-                        onTapped: root.openEvent(modelData)
-                    }
-                }
-            }
-        }
-
         Flickable {
             id: dailyFlick
-            x: 0; y: root.allDayPad
-            width: 520; height: 172 - root.allDayPad
+            x: 0; y: 0
+            width: 520; height: 172
             contentWidth: 520
             contentHeight: root.dayScrollHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            onMovementEnded: root.recenterInfiniteDay()
 
-            // önceki gün kapsülü (yukarı kaydırınca görünür)
-            Item {
-                id: prevDayStrip
-                width: 520; height: root.daySwitchH
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: prevStripLabel.implicitWidth + 28
-                    height: 18; radius: 9
-                    color: prevStripMouse.containsMouse ? root.raised2 : root.chipBg
-                    border.color: root.border; border.width: 1
-                    Text {
-                        id: prevStripLabel
-                        anchors.centerIn: parent
-                        text: "↑  " + root.formatDayMonthLong(root.addDays(root.selectedDate, -1))
-                        color: prevStripMouse.containsMouse ? root.textMain : root.text2
-                        font.family: root.fontFamily
-                        font.pixelSize: 9
-                        font.weight: Font.DemiBold
+            Repeater {
+                model: 3
+                Item {
+                    id: dayPage
+                    property date pageDate: root.addDays(root.selectedDate, index - 1)
+                    readonly property bool todayPage: root.isToday(pageDate)
+                    readonly property bool activePage: root.sameDay(pageDate, root.selectedDate)
+                    readonly property var allDayList: {
+                        var n = CalendarService.events.length
+                        return root.allDayFor(pageDate)
                     }
-                    MouseArea {
-                        id: prevStripMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.goAdjacentDay(-1, "bottom")
+                    readonly property var timedList: {
+                        var n = CalendarService.events.length
+                        return root.layoutTimed(root.timedEntriesFor(pageDate))
                     }
-                }
-            }
+                    y: index * root.dayPageHeight
+                    width: 520; height: root.dayPageHeight
 
-            Item {
-                y: root.daySwitchH
-                width: 520; height: root.timeContentHeight
+                    // gün başlığı + tüm gün etkinlikleri (22 px)
+                    Row {
+                        x: root.gridLeft; y: 0
+                        width: root.gridWidth; height: root.dayHeaderH
+                        spacing: 6
+                        clip: true
+                        Rectangle {
+                            y: 2
+                            width: pageLabel.implicitWidth + 20
+                            height: 18; radius: 9
+                            color: dayPage.todayPage ? root.accentFill
+                                : (dayPage.activePage ? root.raised2 : root.chipBg)
+                            border.color: dayPage.todayPage ? root.accentFill
+                                : (dayPage.activePage ? "#3A3A42" : root.border)
+                            border.width: 1
+                            Text {
+                                id: pageLabel
+                                anchors.centerIn: parent
+                                text: (dayPage.todayPage ? "Bugün · " : "") + root.formatDayMonthLong(dayPage.pageDate)
+                                color: dayPage.todayPage ? root.onAccent
+                                    : (dayPage.activePage ? root.textMain : root.text2)
+                                font.family: root.fontFamily
+                                font.pixelSize: 9
+                                font.weight: Font.DemiBold
+                            }
+                        }
+                        Repeater {
+                            model: dayPage.allDayList
+                            Rectangle {
+                                readonly property color evTint: root.eventColor(modelData)
+                                y: 3
+                                width: Math.min(150, adText.implicitWidth + 24)
+                                height: 16; radius: 8
+                                color: allDayHover.hovered ? root.raised2 : root.chipBg
+                                border.color: root.border; border.width: 1
+                                Rectangle {
+                                    x: 6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 4; height: 4; radius: 2
+                                    color: parent.evTint
+                                }
+                                Text {
+                                    id: adText
+                                    x: 13
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(implicitWidth, 126)
+                                    text: modelData.title
+                                    color: root.textMain
+                                    font.family: root.fontFamily
+                                    font.pixelSize: 9
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                }
+                                HoverHandler { id: allDayHover; cursorShape: Qt.PointingHandCursor }
+                                TapHandler {
+                                    acceptedButtons: Qt.LeftButton
+                                    onTapped: root.openEvent(modelData)
+                                }
+                            }
+                        }
+                    }
 
-                Repeater {
-                    model: 24
+                    // 24 saatlik ızgara
                     Item {
-                        Text {
-                            x: 8; y: root.gridTop + index * root.rowH - 6
-                            width: 36; height: 12
-                            text: root.pad(index) + ":00"
-                            color: root.text3
-                            font.family: root.fontFamily
-                            font.pixelSize: 9
-                            horizontalAlignment: Text.AlignRight
-                            verticalAlignment: Text.AlignVCenter
+                        y: root.dayHeaderH
+                        width: 520; height: root.timeContentHeight
+
+                        Repeater {
+                            model: 24
+                            Item {
+                                Text {
+                                    x: 8; y: root.gridTop + index * root.rowH - 6
+                                    width: 36; height: 12
+                                    text: root.pad(index) + ":00"
+                                    color: root.text3
+                                    font.family: root.fontFamily
+                                    font.pixelSize: 9
+                                    horizontalAlignment: Text.AlignRight
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                                Rectangle {
+                                    x: root.gridLeft; y: root.gridTop + index * root.rowH
+                                    width: root.gridWidth; height: 1
+                                    color: index === 0 ? root.borderSoft : root.gridColor
+                                }
+                            }
                         }
                         Rectangle {
-                            x: root.gridLeft; y: root.gridTop + index * root.rowH
+                            x: root.gridLeft; y: root.gridTop + 24 * root.rowH
                             width: root.gridWidth; height: 1
-                            color: index === 0 ? root.borderSoft : root.gridColor
+                            color: root.gridColor
                         }
-                    }
-                }
-                Rectangle {
-                    x: root.gridLeft; y: root.gridTop + 24 * root.rowH
-                    width: root.gridWidth; height: 1
-                    color: root.gridColor
-                }
-
-                Item {
-                    visible: root.isToday(root.selectedDate)
-                    y: root.gridTop + root.nowHour * root.rowH
-                    Rectangle {
-                        x: root.gridLeft - 7; y: -3.5; width: 7; height: 7; radius: 3.5
-                        color: root.accent
-                    }
-                    Rectangle {
-                        x: root.gridLeft; y: -0.5; width: root.gridWidth; height: 1
-                        color: root.accent
-                    }
-                }
-
-                Repeater {
-                    model: root.dayTimed
-                    DailyEventCard { entry: modelData }
-                }
-            }
-
-            // sonraki gün kapsülü (aşağı kaydırınca görünür)
-            Item {
-                id: nextDayStrip
-                y: root.daySwitchH + root.timeContentHeight
-                width: 520; height: root.daySwitchH
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: nextStripLabel.implicitWidth + 28
-                    height: 18; radius: 9
-                    color: nextStripMouse.containsMouse ? root.raised2 : root.chipBg
-                    border.color: root.border; border.width: 1
-                    Text {
-                        id: nextStripLabel
-                        anchors.centerIn: parent
-                        text: root.formatDayMonthLong(root.addDays(root.selectedDate, 1)) + "  ↓"
-                        color: nextStripMouse.containsMouse ? root.textMain : root.text2
-                        font.family: root.fontFamily
-                        font.pixelSize: 9
-                        font.weight: Font.DemiBold
-                    }
-                    MouseArea {
-                        id: nextStripMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.goAdjacentDay(1, "top")
+                        Item {
+                            visible: dayPage.todayPage
+                            y: root.gridTop + root.nowHour * root.rowH
+                            Rectangle {
+                                x: root.gridLeft - 7; y: -3.5; width: 7; height: 7; radius: 3.5
+                                color: root.accent
+                            }
+                            Rectangle {
+                                x: root.gridLeft; y: -0.5; width: root.gridWidth; height: 1
+                                color: root.accent
+                            }
+                        }
+                        Repeater {
+                            model: dayPage.timedList
+                            DailyEventCard { entry: modelData }
+                        }
                     }
                 }
             }
@@ -1125,20 +1069,6 @@ Item {
                     root.handleDayWheel(delta)
                     event.accepted = true
                 }
-            }
-        }
-
-        // ince kaydırma çubuğu
-        Rectangle {
-            x: 511; y: dailyFlick.y; width: 3; height: dailyFlick.height
-            radius: 1.5
-            color: root.borderSoft
-            visible: dailyFlick.contentHeight > dailyFlick.height
-            Rectangle {
-                x: 0; width: 3; radius: 1.5
-                y: dailyFlick.visibleArea.yPosition * dailyFlick.height
-                height: Math.max(24, dailyFlick.visibleArea.heightRatio * dailyFlick.height)
-                color: "#4A4A52"
             }
         }
     }
