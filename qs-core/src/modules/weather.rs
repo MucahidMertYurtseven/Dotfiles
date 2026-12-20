@@ -112,80 +112,7 @@ fn fetch_and_parse(city: &str) -> Result<Value, String> {
         .into_string()
         .map_err(|e| e.to_string())?;
     let data: Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-    let mut out = parse_weather(city, &data);
-    if let Some(hourly) = fetch_openmeteo_hourly(&data) {
-        out["hourly"] = json!(hourly);
-    }
-    Ok(out)
-}
-
-// Open-Meteo: bulunulan günün gerçek saatlik tahmini (24 saat).
-fn fetch_openmeteo_hourly(wttr: &Value) -> Option<Vec<Value>> {
-    let area = wttr
-        .get("nearest_area")
-        .and_then(|v| v.as_array())
-        .and_then(|a| a.first())?;
-    let lat = str_value(area, "latitude");
-    let lon = str_value(area, "longitude");
-    if lat.is_empty() || lon.is_empty() {
-        return None;
-    }
-    let url = format!(
-        "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&hourly=temperature_2m,weather_code,is_day&timezone=auto&forecast_days=1",
-        lat, lon
-    );
-    let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(8))
-        .build();
-    let body = agent.get(&url).call().ok()?.into_string().ok()?;
-    let data: Value = serde_json::from_str(&body).ok()?;
-    let hourly = data.get("hourly")?;
-    let times = hourly.get("time")?.as_array()?;
-    let temps = hourly.get("temperature_2m")?.as_array()?;
-    let codes = hourly.get("weather_code")?.as_array()?;
-    let days = hourly.get("is_day").and_then(|v| v.as_array());
-    let mut out = Vec::new();
-    for (i, t) in times.iter().enumerate() {
-        let ts = t.as_str().unwrap_or("");
-        if ts.len() < 16 {
-            continue;
-        }
-        let hhmm = &ts[11..16];
-        let hour = ts[11..13].parse::<i32>().unwrap_or(0);
-        let temp = temps
-            .get(i)
-            .and_then(|v| v.as_f64())
-            .map(|v| v.round() as i32)
-            .unwrap_or(0);
-        let code = codes.get(i).and_then(|v| v.as_i64()).unwrap_or(0) as i32;
-        let is_day = days
-            .and_then(|d| d.get(i))
-            .and_then(|v| v.as_i64())
-            .map(|v| v != 0)
-            .unwrap_or(true);
-        out.push(json!({
-            "time": hhmm,
-            "hour": hour,
-            "temp": temp.to_string(),
-            "icon": wmo_icon(code),
-            "isDay": is_day,
-        }));
-    }
-    if out.is_empty() { None } else { Some(out) }
-}
-
-fn wmo_icon(code: i32) -> String {
-    let name = match code {
-        0 => "weather-sunny.svg",
-        1 | 2 => "weather-partly-cloudy.svg",
-        3 => "weather-cloudy.svg",
-        45 | 48 => "weather-fog.svg",
-        51 | 53 | 55 | 56 | 57 | 61 | 63 | 65 | 66 | 67 | 80 | 81 | 82 => "weather-rainy.svg",
-        71 | 73 | 75 | 77 | 85 | 86 => "weather-snowy.svg",
-        95 | 96 | 99 => "weather-lightning.svg",
-        _ => "weather-cloudy.svg",
-    };
-    name.to_string()
+    Ok(parse_weather(city, &data))
 }
 
 fn parse_weather(city: &str, data: &Value) -> Value {
@@ -353,25 +280,6 @@ fn parse_weather(city: &str, data: &Value) -> Value {
         "Y: -° D: -°".to_string()
     };
 
-    let hourly: Vec<Value> = today
-        .get("hourly")
-        .and_then(|v| v.as_array())
-        .cloned()
-        .unwrap_or_default()
-        .iter()
-        .map(|h| {
-            let code = str_value(h, "weatherCode");
-            let time = str_value(h, "time");
-            let hour = time.parse::<i32>().unwrap_or(0) / 100;
-            json!({
-                "time": format_hhmm(&time),
-                "hour": hour,
-                "temp": str_value(h, "tempC"),
-                "icon": svg_icon(&code),
-            })
-        })
-        .collect();
-
     let forecast: Vec<Value> = weather
         .iter()
         .take(3)
@@ -415,7 +323,6 @@ fn parse_weather(city: &str, data: &Value) -> Value {
         "rainChanceFormatted": rain_chance_formatted,
         "forecastMinMax": forecast_min_max,
         "forecast": forecast,
-        "hourly": hourly,
         "sunrise": sunrise,
         "sunset": sunset,
         "sunrise24h": sunrise24,
@@ -482,11 +389,6 @@ fn parse_ampm(s: &str) -> Option<i64> {
         h = 0;
     }
     Some(h * 60 + m)
-}
-
-fn format_hhmm(s: &str) -> String {
-    let n = s.trim().parse::<u32>().unwrap_or(0);
-    format!("{:02}:{:02}", (n / 100).min(23), n % 100)
 }
 
 fn format_time_24h(s: &str) -> String {

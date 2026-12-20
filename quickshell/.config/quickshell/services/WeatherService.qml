@@ -33,7 +33,6 @@ Item {
     property string forecastMinMax: "Y: -° D: -°"
 
     property var forecast: []
-    property var hourly: []
     property string sunrise: "--:--"
     property string sunset: "--:--"
     property string sunrise24h: "--:--"
@@ -98,7 +97,6 @@ Item {
             if (data.rainChanceFormatted !== undefined) root.rainChanceFormatted = data.rainChanceFormatted
             if (data.forecastMinMax !== undefined) root.forecastMinMax = data.forecastMinMax
             if (data.forecast !== undefined) root.forecast = data.forecast
-            if (data.hourly !== undefined) root.hourly = data.hourly
             if (data.sunrise !== undefined) root.sunrise = data.sunrise
             if (data.sunset !== undefined) root.sunset = data.sunset
             if (data.sunrise24h !== undefined) root.sunrise24h = data.sunrise24h

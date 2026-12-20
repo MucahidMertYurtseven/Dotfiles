@@ -7,21 +7,46 @@ Rectangle {
     property Item theme: null
         Layout.fillWidth: true
         Layout.preferredHeight: 84
-        implicitHeight: 84
         radius: 16
         color: "transparent"
 
         ColumnLayout {
             anchors.fill: parent
-            anchors.leftMargin: 0
-            anchors.rightMargin: 0
-            spacing: 0
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            anchors.topMargin: 0
+            spacing: 1
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    text: WeatherService.isDay ? "wb_sunny" : "nights_stay"
+                    font.family: "Material Symbols Outlined"
+                    color: theme ? theme.textMuted : "#9ca3af"
+                    font.pixelSize: 10
+                }
+                Text {
+                    text: WeatherService.isDay ? "GÜNEŞ DÖNGÜSÜ" : "AY DÖNGÜSÜ"
+                    color: theme ? theme.textMuted : "#9ca3af"
+                    font.pixelSize: 9
+                    font.bold: true
+                    font.letterSpacing: 0.8
+                }
+                Item { Layout.fillWidth: true }
+                Text {
+                    text: WeatherService.isDay ? "gündüz" : "gece"
+                    color: WeatherService.isDay
+                        ? (theme ? theme.green : "#E4E4E8")
+                        : (theme ? theme.textMuted : "#9ca3af")
+                    font.pixelSize: 8
+                }
+            }
 
             Item {
                 id: celestialContainer
                 Layout.fillWidth: true
-                Layout.preferredHeight: 84
-        implicitHeight: 84
+                Layout.preferredHeight: 64
 
                 function getExactSunPathY(x, W, H) {
                     if (x < H) {
@@ -152,14 +177,14 @@ Rectangle {
                     x: celestialArc.x + pos.x - width / 2
                     y: celestialArc.y + pos.y - height / 2
 
-                    width: 12; height: 12; radius: 6
+                    width: 16; height: 16; radius: 12
                     color: isDay ? "#E4E4E8" : "#ffffff"
                     
                     Rectangle {
                         anchors.centerIn: parent
-                        width: 24; height: 24; radius: 12
+                        width: 32; height: 32; radius: 16
                         color: parent.color
-                        opacity: 0.22
+                        opacity: 0.3
                         z: -1
                     }
                 }
@@ -174,7 +199,6 @@ Rectangle {
                     anchors.leftMargin: 8
                     color: theme ? theme.text : "#9ca3af"
                     font.pixelSize: 11
-                    font.family: theme ? theme.fontFamily : "Inter"
                 }
                 Text {
                     id: sunsetText
@@ -186,7 +210,6 @@ Rectangle {
                     anchors.rightMargin: 8
                     color: theme ? theme.text : "#9ca3af"
                     font.pixelSize: 11
-                    font.family: theme ? theme.fontFamily : "Inter"
                 }
                 Text {
                     id: sunsetTextNight
@@ -198,7 +221,6 @@ Rectangle {
                     anchors.leftMargin: 8
                     color: theme ? theme.text : "#9ca3af"
                     font.pixelSize: 11
-                    font.family: theme ? theme.fontFamily : "Inter"
                 }
                 Text {
                     id: sunriseTextNight
@@ -210,7 +232,6 @@ Rectangle {
                     anchors.rightMargin: 8
                     color: theme ? theme.text : "#9ca3af"
                     font.pixelSize: 11
-                    font.family: theme ? theme.fontFamily : "Inter"
                 }
             }
         }
