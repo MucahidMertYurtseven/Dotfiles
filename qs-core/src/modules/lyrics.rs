@@ -126,14 +126,32 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
     let ytm_active = player_app.contains("ytm");
     let key = track_key(title, artist, album, duration, art_url, video_id.as_deref());
 
-    let cached = { state.mem.lock().unwrap().get(&key).cloned() };
-    if let Some(data) = cached {
-        publish(hub, data, request_id).await;
-        return;
-    }
-    if let Some(data) = read_cache(&state.cache_dir, &key) {
-        {
-            state.mem.lock().unwrap().insert(key.clone(), data.clone());
+    // Önbellekteki plain sonucu, ytm-rs cache'inde artık synced söz varsa yükselt.
+    // (ytm-rs dosyası sonradan yazıldıysa eski plain sonuç kalıcı olmasın.)
+    let cached_mem = { state.mem.lock().unwrap().get(&key).cloned() };
+    let cached = match cached_mem {
+        Some(data) => Some(data),
+        None => {
+            let disk = read_cache(&state.cache_dir, &key);
+            if let Some(ref data) = disk {
+                state.mem.lock().unwrap().insert(key.clone(), data.clone());
+            }
+            disk
+        }
+    };
+    if let Some(mut data) = cached {
+        if !data.synced {
+            if let Some(pick) = fetch_ytm_local(title, artist, video_id.as_deref(), duration) {
+                if let Some((_, _, lines)) = pick.synced {
+                    data.found = true;
+                    data.synced = true;
+                    data.lines = lines;
+                    state.mem.lock().unwrap().insert(key.clone(), data.clone());
+                    if let Ok(bytes) = serde_json::to_vec(&data) {
+                        let _ = fs::write(state.cache_dir.join(format!("{key}.json")), bytes);
+                    }
+                }
+            }
         }
         publish(hub, data, request_id).await;
         return;
