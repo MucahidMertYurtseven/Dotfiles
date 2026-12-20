@@ -535,14 +535,16 @@ Item {
     // Takvim içeriği (düzenleyici açılınca yerini ona bırakır)
     Item {
         id: calendarContent
-        x: 0; y: 0; width: 520; height: 300
+        y: 0; width: 520; height: 300
+        x: root.addOpen ? -26 : 0
         enabled: !root.addOpen
         opacity: root.addOpen ? 0 : 1
         visible: opacity > 0
-        scale: root.addOpen ? 0.97 : 1
+        scale: root.addOpen ? 0.98 : 1
         transformOrigin: Item.Center
-        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 210; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.05 } }
+        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.1 } }
 
     // ---- üst segment + ekle butonu -------------------------------
     Rectangle {
@@ -1249,6 +1251,7 @@ Item {
         property int maximum: 59
         property bool wrap: true
         signal changed(int value)
+        property real _glide: 0
         implicitWidth: 36
         implicitHeight: 54
 
@@ -1263,13 +1266,28 @@ Item {
         function step(delta) {
             var nv = wrap ? modv(value + delta) : Math.max(0, Math.min(maximum, value + delta))
             if (nv !== value) {
+                // Çok ince OutBack: değer yönünde birkaç piksel kayıp yumuşakça oturur
+                glideAnim.stop()
+                wheel._glide = delta > 0 ? -3 : 3
+                glideAnim.from = wheel._glide
+                glideAnim.to = 0
+                glideAnim.start()
                 value = nv
                 changed(nv)
             }
         }
 
+        NumberAnimation {
+            id: glideAnim
+            target: wheel
+            property: "_glide"
+            duration: 230
+            easing.type: Easing.OutBack
+            easing.overshoot: 1.12
+        }
+
         Text {
-            width: parent.width; height: 18; y: 0
+            width: parent.width; height: 18; y: 0 + wheel._glide
             text: wheel.labelFor(wheel.value - 1)
             color: root.text2
             opacity: 0.4
@@ -1279,7 +1297,7 @@ Item {
             verticalAlignment: Text.AlignVCenter
         }
         Text {
-            width: parent.width; height: 18; y: 18
+            width: parent.width; height: 18; y: 18 + wheel._glide
             text: wheel.labelFor(wheel.value)
             color: root.textMain
             font.family: root.fontFamily
@@ -1289,7 +1307,7 @@ Item {
             verticalAlignment: Text.AlignVCenter
         }
         Text {
-            width: parent.width; height: 18; y: 36
+            width: parent.width; height: 18; y: 36 + wheel._glide
             text: wheel.labelFor(wheel.value + 1)
             color: root.text2
             opacity: 0.4
@@ -1328,14 +1346,16 @@ Item {
     // ---- yerinde etkinlik düzenleyici (520×300, aynı yüzey) -----
     Item {
         id: addPanel
-        x: 0; y: 0; width: 520; height: 300
+        y: 0; width: 520; height: 300
+        x: root.addOpen ? 0 : 28
         visible: opacity > 0
         enabled: root.addOpen
         opacity: root.addOpen ? 1 : 0
-        scale: root.addOpen ? 1 : 0.96
+        scale: root.addOpen ? 1 : 0.97
         transformOrigin: Item.Center
-        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 210; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: 360; easing.type: Easing.OutBack; easing.overshoot: 1.15 } }
+        Behavior on opacity { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
 
         // başlık
         Text {
