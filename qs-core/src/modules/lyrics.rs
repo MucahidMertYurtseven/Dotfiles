@@ -504,11 +504,15 @@ fn fetch_lyrics(
         }
     }
     let mut local_plain: Option<(usize, Vec<LyricLine>)> = None;
-    if let Some((rank, lines)) = local_ytm {
-        if has_timing(&lines) {
+    if let Some(pick) = local_ytm {
+        // 1. tur: öncelik sırasına göre yalnızca zamanlamalı (synced) söz ara.
+        if let Some((_, _, lines)) = pick.synced {
             return (true, true, lines);
         }
-        local_plain = Some((rank, lines));
+        // 1. tur bulamazsa 2. tur için zamanlamasız adayı sakla.
+        if let Some((rank, _, lines)) = pick.plain {
+            local_plain = Some((rank, lines));
+        }
     }
     // 2) NetEase YRC (word-level timings) — ekran görüntüsünde kapalı.
     if NETEASE_FALLBACK_ENABLED {
@@ -904,20 +908,82 @@ fn parse_ms_value(raw: &str) -> Option<u64> {
     }
 }
 
+#[derive(Default)]
+struct YtmLocalPick {
+    // (sağlayıcı sırası, kalite puanı, satırlar)
+    synced: Option<(usize, usize, Vec<LyricLine>)>,
+    plain: Option<(usize, usize, Vec<LyricLine>)>,
+}
+
+fn consider_ytm_source(pick: &mut YtmLocalPick, source: &Value) {
+    let provider = source
+        .get("provider")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let Some(rank) = ytm_provider_rank(provider) else {
+        return;
+    };
+    let lines = parse_ytm_source(source);
+    if lines.is_empty()
+        || !lines
+            .iter()
+            .any(|line| !line.is_instrumental && !line.text.trim().is_empty())
+    {
+        return;
+    }
+    let raw_parts: usize = source
+        .get("lines")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .map(|line| {
+                    line.get("parts")
+                        .and_then(|v| v.as_array())
+                        .map(|p| p.len())
+                        .unwrap_or(0)
+                })
+                .sum()
+        })
+        .unwrap_or(0);
+    let score = raw_parts * 10 + lines.len();
+    let slot = if has_timing(&lines) {
+        &mut pick.synced
+    } else {
+        &mut pick.plain
+    };
+    let better = match slot {
+        None => true,
+        Some((best_rank, best_score, _)) => {
+            rank < *best_rank || (rank == *best_rank && score > *best_score)
+        }
+    };
+    if better {
+        *slot = Some((rank, score, lines));
+    }
+}
+
+#[cfg(test)]
+fn choose_ytm_sources(sources: &[Value]) -> YtmLocalPick {
+    let mut pick = YtmLocalPick::default();
+    for source in sources {
+        consider_ytm_source(&mut pick, source);
+    }
+    pick
+}
+
 fn fetch_ytm_local(
     title: &str,
     artist: &str,
     known_video_id: Option<&str>,
     duration: f64,
-) -> Option<(usize, Vec<LyricLine>)> {
+) -> Option<YtmLocalPick> {
     let home = PathBuf::from(std::env::var("HOME").ok()?);
     let video_id = known_video_id
         .map(|s| s.to_string())
         .or_else(|| ytm_current_video_id(&home, title, artist, duration))?;
     let dir = home.join(".local/share/ytm-rs/lyrics_cache");
     let prefix = format!("{video_id}-");
-    // (sağlayıcı sırası, kalite puanı, satırlar)
-    let mut best: Option<(usize, usize, Vec<LyricLine>)> = None;
+    let mut pick = YtmLocalPick::default();
     for entry in fs::read_dir(dir).ok()?.flatten() {
         let name = entry.file_name().to_string_lossy().to_string();
         if !name.starts_with(&prefix) || !name.ends_with(".json.gz") {
@@ -937,51 +1003,14 @@ fn fetch_ytm_local(
             continue;
         };
         for source in sources {
-            let provider = source
-                .get("provider")
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-            let Some(rank) = ytm_provider_rank(provider) else {
-                continue;
-            };
-            let lines = parse_ytm_source(source);
-            if lines.is_empty() {
-                continue;
-            }
-            let raw_parts: usize = source
-                .get("lines")
-                .and_then(|v| v.as_array())
-                .map(|arr| {
-                    arr.iter()
-                        .map(|line| {
-                            line.get("parts")
-                                .and_then(|v| v.as_array())
-                                .map(|p| p.len())
-                                .unwrap_or(0)
-                        })
-                        .sum()
-                })
-                .unwrap_or(0);
-            let score = raw_parts * 10 + lines.len();
-            let better = match &best {
-                None => true,
-                Some((best_rank, best_score, _)) => {
-                    rank < *best_rank || (rank == *best_rank && score > *best_score)
-                }
-            };
-            if better {
-                best = Some((rank, score, lines));
-            }
+            consider_ytm_source(&mut pick, source);
         }
     }
-    let (rank, _, lines) = best?;
-    if !lines
-        .iter()
-        .any(|line| !line.is_instrumental && !line.text.trim().is_empty())
-    {
-        return None;
+    if pick.synced.is_none() && pick.plain.is_none() {
+        None
+    } else {
+        Some(pick)
     }
-    Some((rank, lines))
 }
 
 fn ytm_current_video_id(
@@ -1111,6 +1140,39 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
     let Some(raw_lines) = source.get("lines").and_then(|v| v.as_array()) else {
         return Vec::new();
     };
+    let timed_source = raw_lines.iter().any(|raw| {
+        let instrumental = raw
+            .get("instrumental")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+        let start = raw.get("start").and_then(|v| v.as_u64()).unwrap_or(0);
+        let dur = raw.get("dur").and_then(|v| v.as_u64()).unwrap_or(0);
+        !instrumental && (start > 0 || dur > 0)
+    });
+    if !timed_source {
+        // Zamanlamasız (plain) kaynak: satırları 0 ms olarak, kelime zamanlaması
+        // üretmeden döndür; UI bunları plainMode ile "söylenmiş gibi" gösterir.
+        let mut lines = Vec::new();
+        for raw in raw_lines {
+            let text = raw
+                .get("text")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim();
+            if text.is_empty() {
+                continue;
+            }
+            lines.push(LyricLine {
+                start_ms: 0,
+                end_ms: 0,
+                text: text.to_string(),
+                words: Vec::new(),
+                is_instrumental: false,
+                translation: ytm_translation(raw),
+            });
+        }
+        return lines;
+    }
     let mut lines = Vec::new();
     for raw in raw_lines {
         let text = raw.get("text").and_then(|v| v.as_str()).unwrap_or("");
@@ -1652,7 +1714,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v10|{}|{}|{}|{}|{}|{}",
+        "v11|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -1990,6 +2052,48 @@ mod tests {
         assert_eq!(ytm_provider_rank("NeteaseWord"), None);
         assert_eq!(ytm_provider_rank("NeteaseSynced"), None);
         assert_eq!(ytm_provider_rank("NeteasePlain"), None);
+    }
+
+    #[test]
+    fn ytm_sources_use_two_passes_synced_first() {
+        let sources = vec![
+            json!({
+                "provider": "BLyricsRich",
+                "sync": "Word",
+                "lines": [{"start": 0, "dur": 0, "text": "zamanlamasız satır", "parts": [], "instrumental": false}]
+            }),
+            json!({
+                "provider": "LrclibSynced",
+                "sync": "Line",
+                "lines": [{"start": 1000, "dur": 3000, "text": "zamanlı satır", "parts": [], "instrumental": false}]
+            }),
+        ];
+        let pick = choose_ytm_sources(&sources);
+        let synced = pick.synced.expect("synced seçilmeli");
+        let plain = pick.plain.expect("plain yedek seçilmeli");
+        assert_eq!(synced.0, ytm_provider_rank("LrclibSynced").unwrap());
+        assert_eq!(synced.2[0].text, "zamanlı satır");
+        assert_eq!(plain.0, ytm_provider_rank("BLyricsRich").unwrap());
+        assert_eq!(plain.2[0].text, "zamanlamasız satır");
+        assert!(!has_timing(&plain.2));
+    }
+
+    #[test]
+    fn ytm_plain_source_keeps_lines_without_timing() {
+        let source = json!({
+            "provider": "LrclibPlain",
+            "sync": "None",
+            "lines": [
+                {"start": 0, "dur": 0, "text": "ilk düz satır", "parts": [], "instrumental": false},
+                {"start": 0, "dur": 0, "text": "ikinci düz satır", "parts": [], "instrumental": false}
+            ]
+        });
+        let lines = parse_ytm_source(&source);
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].text, "ilk düz satır");
+        assert_eq!(lines[1].text, "ikinci düz satır");
+        assert!(!has_timing(&lines));
+        assert!(lines[0].words.is_empty());
     }
 
     #[test]

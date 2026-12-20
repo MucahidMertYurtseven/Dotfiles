@@ -273,6 +273,7 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
 | 2026-12-20 | **Medya adası:** `IslandMediaContent.qml` sol bloktaki başlık ve sanatçı marquee'lerine iki yandan 12 px boşluk eklendi (`x: 12; width: parent.width - 24`); mevcut kaydırma davranışı korundu. `AGENTS.md` medya adası bölümü, korumalı dosya onay notu ve değişiklik kaydı kuralıyla güncellendi. |
 | 2026-12-20 | **Ambilight geri alındı (`1045b01`):** `edd7403` revert edildi; kapak arkası ışık halesi, `artGlow` renk çıkarımı ve ilgili `LyricsService`/`AGENTS.md` değişiklikleri kaldırıldı; medya kartı önceki sade haline döndü (12 px marquee boşluğu korunuyor). |
 | 2026-12-20 | **Apple tarzı medya ikonları:** Alt dock denemesi geri alındı (`8e6e21d`, düz kontrol şeridi korunuyor); `media-skip-backward/forward` çift üçgen Apple `backward.fill`/`forward.fill` olarak, play/pause yuvarlatılmış SF tarzı olarak yenilendi. |
+| 2026-12-20 | **İki turlu söz kaynağı seçimi:** `fetch_ytm_local` kaynakları `YtmLocalPick` içinde synced/plain olarak ayırır; 1. turda sırayla zamanlamalı söz, yoksa 2. turda sırayla zamanlamasız söz seçilir. `parse_ytm_source` plain kaynakları 0 ms satırlarla döndürür; LRCLib/YouTube plain yedekleri ikinci turda sıraya göre değerlendirilir; cache anahtarı `v11`. |
 | 2026-12-20 | **Medya kartı tutamağı:** `IslandMediaContent.qml` içindeki ikinci üst tutamak/tam genişlik tıklama şeridi kaldırıldı; medya kartı artık diğer bar ve popup'larla aynı `DynamicIsland.closeHandle` üst tutamağını/tıklama alanını kullanıyor. |
 | 2026-12-20 | **Plain söz + kapak geçişi:** `IslandMediaContent.qml` `plainMode` eklendi; zamanlamasız sözler ListView'da baştan başlayıp tüm satırlar söylenmiş gibi `activeFillColor` beyazıyla gösteriliyor, gezinme oku yalnız senkron modda. `rowContent` yüksekliği `hasWords`/`hasTranslation` bayraklarıyla hesaplanıyor (gizli `blurSource` çocuklarının efektif `visible` değeri false döndüğü için satır üst üste binmesi giderildi). `AlbumCover` `retainWhileLoading` + `_hasLoaded` ile geçişte eski kapağı koruyor; `coverMask` görsel hazır olana kadar gizli, müzik ikonu yalnız `Image.Error` durumunda. |
 | 2026-12-20 | **Kontrol aktif durumu:** `Ctl` butonlarındaki aktif arka plan kapsülü kaldırıldı; aktifken yalnızca parlak ikon + küçük nokta (repeat-one için `1`), hover'da yuvarlak `#1F1F24` zemin. |
@@ -297,7 +298,7 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
   - Gece yarısını aşan etkinlikler iki güne bölünerek gösterilir (ertesi gün `(devam)`); çakışanlar `layoutTimed` ile şeritlere ayrılır.
   - Animasyon: tüm adalar (takvim dahil) orijinal 400 ms `Easing.OutBack` (`overshoot: 0.92`) + 200 ms içerik gecikmesi; takvim zeminini/kenarlığını `DynamicIsland` orijinal haliyle çizer.
 - **Kontrol Merkezi** `312 × 420` dış tuval, `304 px` iç kapsül, `400 ms Easing.OutBack` (`overshoot: 1.4`).
-- **Medya adası tasarım kilidi — değiştirilmesin** (son hali `e8479ec`, git etiketi `medya-bar-kilit`; kullanıcı açıkça istemeden değiştirilmez):
+- **Medya adası tasarım kilidi — değiştirilmesin** (git etiketi `medya-bar-kilit`; kullanıcı açıkça istemeden değiştirilmez):
   - Kart `560×316`, köşe `18 px`; sol blok kapak `172×172`, başlık/sanatçı marquee'leri iki yanda `12 px` boşluklu (`x: 12; width: parent.width - 24`).
   - Sözler YouTube Music mantığında: pasif (geçmiş/gelecek) satırlar sabit `#4DFFFFFF`, blur yok, mesafeyle renk/opaklık değişmez; aktif satırın söylenen kısmı beyaz / söylenmeyen kısmı `#4DFFFFFF` karaoke dolgusu korunur.
   - Söz viewport'unun üstünde ve altında simetrik `40 px` sabit `#0A0A0C` gradyan gölgeleri kaydırma/oynatmadan bağımsız yerinde kalır.
@@ -306,7 +307,7 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
   - Zamanlamasız (plain) sözler de gösterilir: `plainMode` açıkken liste baştan başlar, gezinme oku gizlenir, tüm satırlar `activeFillColor` beyazıyla "söylenmiş gibi" görünür; satır yüksekliği `hasWords` / `hasTranslation` bayraklarıyla hesaplanır, satırlar üst üste binmez.
   - Kapak geçişinde `retainWhileLoading` ile önceki kapak korunur; müzik notası placeholder'ı yalnız yükleme hatasında görünür, parça geçişlerinde ikon flash'i olmaz.
   - Alt kontrol şeridi düz (dock'suz) düzendir; `media-skip-backward/forward` Apple tarzı çift yuvarlak üçgen, `play/pause` SF tarzı yuvarlatılmış ikon; `Ctl` aktifken arka plan kapsülü çizilmez (parlak ikon + küçük nokta/`1`), hover'da yuvarlak `#1F1F24` zemin.
-  - Söz kaynak sırası `YTM_PROVIDER_ORDER` (17 sağlayıcı, NetEase kapalı) ve `parse_ytm_parts` kelime bölme + `v10` cache anahtarı korunur.
+  - Söz kaynak sırası `YTM_PROVIDER_ORDER` (17 sağlayıcı, NetEase kapalı), iki turlu seçim (önce tüm sağlayıcılarda synced, yoksa aynı sırayla plain), `parse_ytm_parts` kelime bölme, plain kaynakların 0 ms satır olarak okunması ve `v11` cache anahtarı korunur.
 - **`0d7166a`** ikon netliği/renkleri ve `ColorizedIcon.qml` yapısı.
 - **`9af1b88` / `92610d0`**: `mask: Region { item: island }`, `HyprlandFocusGrab` yok, `Escape` odaklaması, `power.rs` 2.5 sn koruması.
 - **`apps.rs`**: systemd env temizliği, `hyprctl dispatch exec` başlatıcısı, Electron bayrakları.
