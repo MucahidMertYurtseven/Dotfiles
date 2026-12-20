@@ -126,7 +126,7 @@ Item {
                     ColorizedIcon {
                         Layout.alignment: Qt.AlignVCenter
                         source: Quickshell.shellDir + "/bar/icons/weather/" + WeatherService.icon
-                        iconSize: 44
+                        iconSize: 72
                         iconColor: root._accent
                     }
                 }
@@ -413,21 +413,15 @@ Item {
                 }
             }
 
-            // Tek panelde 3x2 detay ızgarası (ince ayraçlar, iç kart yok)
-            Rectangle {
+            // 3x2 ayrı detay blokları
+            GridLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                radius: 12
-                color: root._card
-                gradient: Gradient {
-                    orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: root._cardTop }
-                    GradientStop { position: 1.0; color: root._card }
-                }
-                border.color: root._line
-                border.width: 1
+                columns: 3
+                columnSpacing: 7
+                rowSpacing: 7
 
-                component Detail: Item {
+                component Detail: Rectangle {
                     property string icon: ""
                     property string label: ""
                     property string value: ""
@@ -441,10 +435,20 @@ Item {
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    implicitHeight: 62
+                    implicitHeight: 72
+                    radius: 10
+                    color: root._card
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop { position: 0.0; color: root._cardTop }
+                        GradientStop { position: 1.0; color: root._card }
+                    }
+                    border.color: root._line
+                    border.width: 1
 
                     ColumnLayout {
                         anchors.fill: parent
+                        anchors.margins: 8
                         spacing: 2
 
                         // 1) başlık
@@ -566,69 +570,44 @@ Item {
                     }
                 }
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 8
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 8
-
-                        Detail {
-                            icon: "thermostat"
-                            label: "HİSSEDİLEN"
-                            value: WeatherService.feelsLikeFormatted
-                        }
-                        Rectangle { Layout.fillHeight: true; Layout.topMargin: 2; Layout.bottomMargin: 2; width: 1; color: root._sep }
-                        Detail {
-                            icon: "wb_sunny"
-                            label: "UV"
-                            value: WeatherService.uvIndex
-                            pillText: WeatherService.uvLevel
-                        }
-                        Rectangle { Layout.fillHeight: true; Layout.topMargin: 2; Layout.bottomMargin: 2; width: 1; color: root._sep }
-                        Detail {
-                            icon: "air"
-                            label: "RÜZGAR"
-                            value: WeatherService.windSpeed
-                            unit: "km/s"
-                            compass: true
-                            compassAngle: (root.windAngle(WeatherService.windDir) + 180) % 360
-                            compassLabel: root.windShort(WeatherService.windDir)
-                        }
-                    }
-
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: root._sep }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        spacing: 8
-
-                        Detail {
-                            icon: "water_drop"
-                            label: "NEM"
-                            value: "%" + WeatherService.humidity
-                            barProgress: parseInt(WeatherService.humidity) || 0
-                        }
-                        Rectangle { Layout.fillHeight: true; Layout.topMargin: 2; Layout.bottomMargin: 2; width: 1; color: root._sep }
-                        Detail {
-                            icon: "visibility"
-                            label: "GÖRÜŞ"
-                            value: WeatherService.visibility
-                            unit: "km"
-                            barProgress: Math.min(100, (parseFloat(WeatherService.visibility) || 0) / 20 * 100)
-                        }
-                        Rectangle { Layout.fillHeight: true; Layout.topMargin: 2; Layout.bottomMargin: 2; width: 1; color: root._sep }
-                        Detail {
-                            icon: "rainy"
-                            label: "YAĞIŞ"
-                            value: WeatherService.rainChanceFormatted
-                            barProgress: parseInt(WeatherService.rainChance) || 0
-                        }
-                    }
+                Detail {
+                    icon: "thermostat"
+                    label: "HİSSEDİLEN"
+                    value: WeatherService.feelsLikeFormatted
+                }
+                Detail {
+                    icon: "wb_sunny"
+                    label: "UV"
+                    value: WeatherService.uvIndex
+                    pillText: WeatherService.uvLevel
+                }
+                Detail {
+                    icon: "air"
+                    label: "RÜZGAR"
+                    value: WeatherService.windSpeed
+                    unit: "km/s"
+                    compass: true
+                    compassAngle: (root.windAngle(WeatherService.windDir) + 180) % 360
+                    compassLabel: root.windShort(WeatherService.windDir)
+                }
+                Detail {
+                    icon: "water_drop"
+                    label: "NEM"
+                    value: "%" + WeatherService.humidity
+                    barProgress: parseInt(WeatherService.humidity) || 0
+                }
+                Detail {
+                    icon: "visibility"
+                    label: "GÖRÜŞ"
+                    value: WeatherService.visibility
+                    unit: "km"
+                    barProgress: Math.min(100, (parseFloat(WeatherService.visibility) || 0) / 20 * 100)
+                }
+                Detail {
+                    icon: "rainy"
+                    label: "YAĞIŞ"
+                    value: WeatherService.rainChanceFormatted
+                    barProgress: parseInt(WeatherService.rainChance) || 0
                 }
             }
         }
