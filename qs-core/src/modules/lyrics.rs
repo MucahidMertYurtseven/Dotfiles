@@ -444,6 +444,123 @@ fn inner_video_meta(agent: &ureq::Agent, video_id: &str) -> Option<(String, u64)
     Some((title, secs))
 }
 
+fn mobile_music_context() -> Value {
+    // Resmî YouTube Music zamanlamalı sözler (timedLyricsData) yalnız mobil
+    // istemci context'inde dönüyor; WEB_REMIX sadece düz LyricFind metni verir.
+    json!({
+        "client": {
+            "clientName": "ANDROID_MUSIC",
+            "clientVersion": "7.21.50",
+            "androidSdkVersion": 30,
+            "osName": "Android",
+            "osVersion": "11",
+            "hl": "en",
+            "gl": "US"
+        }
+    })
+}
+
+fn json_ms(value: &Value) -> Option<u64> {
+    value
+        .as_u64()
+        .or_else(|| value.as_str().and_then(|s| s.trim().parse::<u64>().ok()))
+}
+
+fn find_timed_lyrics_data(value: &Value) -> Option<&Vec<Value>> {
+    if let Some(data) = value
+        .pointer("/contents/elementRenderer/newElement/type/componentType/model/timedLyricsModel/lyricsData/timedLyricsData")
+        .and_then(|v| v.as_array())
+    {
+        return Some(data);
+    }
+    if let Some(data) = value.get("timedLyricsData").and_then(|v| v.as_array()) {
+        return Some(data);
+    }
+    match value {
+        Value::Object(map) => map.values().find_map(find_timed_lyrics_data),
+        Value::Array(items) => items.iter().find_map(find_timed_lyrics_data),
+        _ => None,
+    }
+}
+
+fn parse_timed_lyrics(value: &Value) -> Option<Vec<LyricLine>> {
+    let raw = find_timed_lyrics_data(value)?;
+    let mut lines: Vec<LyricLine> = Vec::new();
+    for item in raw {
+        let Some(text) = item.get("lyricLine").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let text = text.trim();
+        if text.is_empty() {
+            continue;
+        }
+        let cue = item.get("cueRange");
+        let start = cue
+            .and_then(|c| c.get("startTimeMilliseconds"))
+            .and_then(json_ms)
+            .unwrap_or(0);
+        let mut end = cue
+            .and_then(|c| c.get("endTimeMilliseconds"))
+            .and_then(json_ms)
+            .unwrap_or(0);
+        if end <= start {
+            end = start.saturating_add(natural_line_ms(text));
+        }
+        lines.push(LyricLine {
+            start_ms: start,
+            end_ms: end.max(start.saturating_add(1)),
+            text: text.to_string(),
+            words: Vec::new(),
+            is_instrumental: false,
+            translation: String::new(),
+        });
+    }
+    lines.sort_by_key(|l| l.start_ms);
+    if lines.is_empty() || !has_timing(&lines) {
+        return None;
+    }
+    Some(lines)
+}
+
+fn inner_tube_timed(
+    agent: &ureq::Agent,
+    video_id: &str,
+    title: &str,
+    duration_ms: u64,
+) -> Option<Vec<LyricLine>> {
+    let next_body = json!({
+        "context": inner_context(),
+        "videoId": video_id
+    });
+    let next = inner_post(
+        agent,
+        "https://youtubei.googleapis.com/youtubei/v1/next?prettyPrint=false",
+        &next_body,
+    )?;
+    let Some((candidate_title, candidate_secs)) = inner_video_meta(agent, video_id) else {
+        return None;
+    };
+    if !accept_candidate(
+        Some(&candidate_title),
+        Some(candidate_secs.saturating_mul(1000)),
+        title,
+        duration_ms,
+    ) {
+        return None;
+    }
+    let browse_id = find_lyrics_browse_id(&next)?;
+    let browse_body = json!({
+        "context": mobile_music_context(),
+        "browseId": browse_id
+    });
+    let browse = inner_post(
+        agent,
+        "https://youtubei.googleapis.com/youtubei/v1/browse?prettyPrint=false",
+        &browse_body,
+    )?;
+    parse_timed_lyrics(&browse)
+}
+
 fn inner_tube_plain(
     agent: &ureq::Agent,
     video_id: &str,
@@ -532,7 +649,15 @@ fn fetch_lyrics(
             local_plain = Some((rank, lines));
         }
     }
-    // 2) NetEase YRC (word-level timings) — ekran görüntüsünde kapalı.
+    // 2) Resmî YouTube Music zamanlamalı sözleri (mobil InnerTube timedLyrics)
+    let mut timed_tried = false;
+    if let Some(id) = resolved_video.as_deref() {
+        timed_tried = true;
+        if let Some(lines) = inner_tube_timed(agent, id, title, duration_ms) {
+            return (true, true, lines);
+        }
+    }
+    // 3) NetEase YRC (word-level timings) — ekran görüntüsünde kapalı.
     if NETEASE_FALLBACK_ENABLED {
         if let Some(lines) = fetch_netease(agent, title, artist, duration_ms) {
             if !lines.is_empty() {
@@ -621,8 +746,15 @@ fn fetch_lyrics(
         }
     }
     let resolved_video = resolved_video.or_else(|| search_video_id(agent, title, artist));
-    if let Some(id) = resolved_video {
-        if let Some(lines) = inner_tube_plain(agent, &id, title, duration_ms) {
+    if !timed_tried {
+        if let Some(id) = resolved_video.as_deref() {
+            if let Some(lines) = inner_tube_timed(agent, id, title, duration_ms) {
+                return (true, true, lines);
+            }
+        }
+    }
+    if let Some(id) = resolved_video.as_deref() {
+        if let Some(lines) = inner_tube_plain(agent, id, title, duration_ms) {
             if best_plain
                 .as_ref()
                 .map_or(true, |(rank, _)| YOUTUBE_PLAIN_RANK < *rank)
@@ -891,7 +1023,38 @@ fn title_matches_wanted(candidate: &str, wanted: &str) -> bool {
     if c.is_empty() || w.is_empty() {
         return true;
     }
-    c.contains(&w) || w.contains(&c)
+    if c.contains(&w) || w.contains(&c) {
+        return true;
+    }
+    // YouTube bazı başlıkları ayrıştırılmış (NFD: "Gu\u{308}n", "I\u{307}nan...")
+    // veya aksanlı döndürür; karşılaştırmayı ASCII katlamasıyla tekrar dene.
+    let cf = fold_ascii(candidate);
+    let wf = fold_ascii(wanted);
+    !cf.is_empty() && !wf.is_empty() && (cf.contains(&wf) || wf.contains(&cf))
+}
+
+fn fold_ascii(text: &str) -> String {
+    turkish_lower(text)
+        .chars()
+        .filter_map(|c| {
+            if c.is_ascii_alphanumeric() {
+                return Some(c);
+            }
+            match c {
+                'ı' | 'î' | 'í' | 'ì' | 'ï' => Some('i'),
+                'ç' => Some('c'),
+                'ğ' => Some('g'),
+                'ö' | 'ó' | 'ò' | 'ô' | 'õ' => Some('o'),
+                'ş' => Some('s'),
+                'ü' | 'ú' | 'ù' | 'û' => Some('u'),
+                'â' | 'á' | 'à' | 'ä' | 'ã' => Some('a'),
+                'é' | 'è' | 'ê' | 'ë' => Some('e'),
+                'ñ' => Some('n'),
+                'ß' => Some('s'),
+                _ => None, // birleştirici aksan işaretleri (U+0300..) burada düşer
+            }
+        })
+        .collect()
 }
 
 fn duration_matches_wanted(candidate_ms: u64, expected_ms: u64) -> bool {
@@ -1732,7 +1895,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v11|{}|{}|{}|{}|{}|{}",
+        "v12|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -2045,6 +2208,14 @@ mod tests {
     }
 
     #[test]
+    fn matches_decomposed_youtube_titles() {
+        let candidate = "I\u{307}nanırsan Bana Bir Gu\u{308}n";
+        assert!(title_matches_wanted(candidate, "İnanırsan Bana Bir Gün"));
+        assert!(accept_candidate(Some(candidate), Some(126_000), "İnanırsan Bana Bir Gün", 125_741));
+        assert!(!title_matches_wanted(candidate, "Tamamen Başka Şarkı"));
+    }
+
+    #[test]
     fn decodes_ron_escaped_json_string() {
         let decoded = decode_ron_string(r#"{"title":"LUPI\'O","q":"a\"b"}"#).unwrap();
         assert!(decoded.contains("LUPI'O"));
@@ -2130,5 +2301,51 @@ mod tests {
         assert_eq!(texts, vec!["It", "was", "coming", "to", "an", "end"]);
         assert_eq!(words[2].start_ms, 1500);
         assert_eq!(words[2].end_ms, 1750);
+    }
+
+    #[test]
+    fn parses_youtube_music_timed_lyrics() {
+        let value = json!({
+            "contents": {
+                "elementRenderer": {
+                    "newElement": {
+                        "type": {
+                            "componentType": {
+                                "model": {
+                                    "timedLyricsModel": {
+                                        "lyricsData": {
+                                            "timedLyricsData": [
+                                                {
+                                                    "lyricLine": "birinci satır",
+                                                    "cueRange": {
+                                                        "startTimeMilliseconds": "1000",
+                                                        "endTimeMilliseconds": "3000"
+                                                    }
+                                                },
+                                                {
+                                                    "lyricLine": "ikinci satır",
+                                                    "cueRange": {
+                                                        "startTimeMilliseconds": 3200,
+                                                        "endTimeMilliseconds": 5000
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        let lines = parse_timed_lyrics(&value).expect("timed sözler");
+        assert_eq!(lines.len(), 2);
+        assert_eq!(lines[0].text, "birinci satır");
+        assert_eq!(lines[0].start_ms, 1000);
+        assert_eq!(lines[0].end_ms, 3000);
+        assert_eq!(lines[1].start_ms, 3200);
+        assert!(has_timing(&lines));
+        assert!(lines[0].words.is_empty());
     }
 }
