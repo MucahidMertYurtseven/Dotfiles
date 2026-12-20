@@ -231,7 +231,7 @@ Item {
             iconColor: "#E4E4E8"
             onClicked: root.volumeClicked()
             onWheeled: (delta) => {
-                var v = Math.max(0, Math.min(1, AudioService.volume + (delta > 0 ? 0.05 : -0.05)))
+                var v = Math.max(0, Math.min(AudioService.maxVolume, AudioService.volume + (delta > 0 ? 0.05 : -0.05)))
                 AudioService.setVolume(v)
                 AppState.showOsd("volume", v)
             }

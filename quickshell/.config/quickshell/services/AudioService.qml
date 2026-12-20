@@ -17,6 +17,7 @@ Item {
     readonly property var defaultInput: Pipewire.defaultAudioSource
 
     // Hoparlör / çıkış
+    readonly property real maxVolume: 1.5   // %150'ye kadar yazılımsal yükseltme
     property real volume: defaultOutput?.audio?.volume ?? 0
     property bool muted: defaultOutput?.audio?.muted ?? false
     property string deviceName: defaultOutput?.description
@@ -92,7 +93,7 @@ Item {
 
     function setVolume(v) {
         var a = defaultOutput?.audio
-        if (a) a.volume = v
+        if (a) a.volume = Math.max(0, Math.min(root.maxVolume, v))
     }
 
     function toggleMute() {

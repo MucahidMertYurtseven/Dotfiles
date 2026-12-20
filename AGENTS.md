@@ -108,6 +108,7 @@ git diff -- \
 - Servisler: `qs-core.service` (`Restart=on-failure`, `RestartSec=1`, `KillMode=process`), `quickshell.service` (`Restart=on-failure`, `RestartSec=1`, `Wants=qs-core.service` — `Requires` değil ki qs-core restart'ında quickshell durmasın).
 - `~/.local/bin/quickshell -> ~/.local/lib/noctalia-qs/quickshell`: Qt 6.12.1 için yeniden derlenmiş `noctalia-qs 0.0.13`; upstream veya eski 0.0.12 paketiyle değiştirme (`QML_IMPORT_PATH` bu dizine bakar).
 - Docker Desktop testlerinde UI'yi doğrudan GPU ile başlatmak Hyprland'i kilitleyebilir; Docker ayarında `DisableHardwareAcceleration: true` tutulur.
+- Ses yükseltme: `AudioService.maxVolume = 1.5` (%150). Kontrol Merkezi çıkış ses `CapsuleSlider`'ı `maxValue: AudioService.maxVolume` ile 0–150 aralığında çalışır (dolgu orana göre, metin gerçek yüzde); bar sağ kapsül tekerleği de `maxVolume`a kadar 0.05 adımlarla değiştirir, `AudioService.setVolume` 0–maxVolume aralığına kenetler. OSD `osdValue * 100` gösterir. Mikrofon/parlaklık slider'ları varsayılan `maxValue: 1` kalır.
 
 ### 2.9 DPI / netlik ve HDMI hotplug kuralları
 - `misc.lua`: `ELECTRON_OZONE_PLATFORM_HINT=auto`, `QT_AUTO_SCREEN_SCALE_FACTOR=1`, `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`, `QT_QPA_PLATFORM=wayland;xcb`, `GDK_BACKEND=wayland,x11` korunur; hepsi `dbus-update-activation-environment --systemd` listesinde olmalı.

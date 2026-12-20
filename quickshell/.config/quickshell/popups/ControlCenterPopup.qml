@@ -293,6 +293,7 @@ Item {
     component CapsuleSlider: Item {
         id: cs
         property real value: 0
+        property real maxValue: 1
         property string iconFile: ""
         property bool showIcon: true
         property bool showValue: true
@@ -325,7 +326,8 @@ Item {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            width: Math.max(0, Math.min(parent.width, parent.width * Math.max(0, Math.min(1, cs.displayValue))))
+            width: Math.max(0, Math.min(parent.width,
+                parent.width * Math.max(0, Math.min(1, cs.displayValue / Math.max(0.001, cs.maxValue)))))
             radius: height / 2
             color: root.accent
             Behavior on width {
@@ -391,20 +393,20 @@ Item {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             onPressed: (mouse) => {
-                var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width)))
+                var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))) * cs.maxValue
                 cs.localValue = v
                 cs.dragging = true
                 cs.moved(v)
             }
             onPositionChanged: (mouse) => {
                 if (pressed) {
-                    var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width)))
+                    var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))) * cs.maxValue
                     cs.localValue = v
                     cs.moved(v)
                 }
             }
             onReleased: (mouse) => {
-                var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width)))
+                var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))) * cs.maxValue
                 cs.localValue = v
                 cs.dragging = false
                 cs.released(v)
@@ -905,6 +907,7 @@ Item {
         CapsuleSlider {
             x: 10; y: 206
             width: 242; height: 34
+            maxValue: AudioService.maxVolume
             value: AudioService.volume
             iconFile: "audio-volume-high-symbolic.svg"
             onMoved: (v) => AudioService.setVolume(v)
@@ -1560,6 +1563,7 @@ Item {
                             Layout.fillWidth: true
                             height: 28
                             valueRightMargin: 12
+                            maxValue: AudioService.maxVolume
                             value: AudioService.volume
                             iconFile: "audio-volume-high-symbolic.svg"
                             onMoved: (v) => AudioService.setVolume(v)
