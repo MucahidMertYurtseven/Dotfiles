@@ -175,10 +175,8 @@ Item {
         id: bg
         anchors.fill: parent
         radius: root.cornerRadius
-        // Takvim kendi yüzeyini (520×300, köşe yarıçapı 18) kendisi çizer;
-        // düzenleyici de aynı yüzeyin içinde açılır.
-        color: root.activeName === "calendar" ? "transparent" : "#0A0A0C"
-        border.color: root.activeName === "calendar" ? "transparent" : (root.expanded ? "#222226" : "#2a2a2e")
+        color: "#0A0A0C"
+        border.color: root.expanded ? "#222226" : "#2a2a2e"
         border.width: 1
         clip: true
 

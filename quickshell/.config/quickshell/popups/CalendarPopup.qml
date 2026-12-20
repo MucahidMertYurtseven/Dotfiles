@@ -530,15 +530,6 @@ Item {
         if (viewMode === 1 && !_shiftingDay) Qt.callLater(resetScroll)
     }
 
-    // ---- ana gövde yüzeyi (520×300) ------------------------------
-    Rectangle {
-        id: mainBody
-        x: 0; y: 0; width: 520; height: 300; radius: 18
-        color: root.surface
-        border.color: "#222226"
-        border.width: 1
-    }
-
     readonly property real tabW: (440 - 6) / 2
 
     // Takvim içeriği (düzenleyici açılınca yerini ona bırakır)
