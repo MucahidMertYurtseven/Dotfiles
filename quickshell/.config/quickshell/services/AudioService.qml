@@ -18,8 +18,22 @@ Item {
 
     // Hoparlör / çıkış
     readonly property real maxVolume: 1.5   // %150'ye kadar yazılımsal yükseltme
-    property real volume: defaultOutput?.audio?.volume ?? 0
+    // Düşük yüzdelerin duyulabilir kalması için UI -> ham ses eğrisi (0.55 üssü).
+    readonly property real curveExponent: 0.55
+    readonly property real rawVolume: defaultOutput?.audio?.volume ?? 0
+    readonly property real volume: rawToUi(rawVolume)
     property bool muted: defaultOutput?.audio?.muted ?? false
+    function rawToUi(raw) {
+        var r = Math.max(0, raw)
+        if (r <= 0) return 0
+        if (r <= 1.0) return Math.pow(r, 1.0 / root.curveExponent)
+        return Math.min(root.maxVolume, r)
+    }
+    function uiToRaw(ui) {
+        var u = Math.max(0, Math.min(root.maxVolume, ui))
+        if (u <= 1.0) return Math.pow(u, root.curveExponent)
+        return u
+    }
     property string deviceName: defaultOutput?.description
         ?? defaultOutput?.name ?? "Ses"
 
@@ -93,7 +107,7 @@ Item {
 
     function setVolume(v) {
         var a = defaultOutput?.audio
-        if (a) a.volume = Math.max(0, Math.min(root.maxVolume, v))
+        if (a) a.volume = root.uiToRaw(v)
     }
 
     function toggleMute() {
