@@ -467,13 +467,13 @@ fn format_remaining(secs: i64) -> String {
 fn battery_time_text(bat: &Battery, on_battery: bool) -> String {
     if bat.state == 1 {
         if bat.time_to_full > 0 {
-            return format!("dolmasına {}", format_remaining(bat.time_to_full));
+            return format_remaining(bat.time_to_full);
         }
         return "Prizde".to_string();
     }
     if on_battery {
         if bat.time_to_empty > 0 {
-            return format!("{} kaldı", format_remaining(bat.time_to_empty));
+            return format_remaining(bat.time_to_empty);
         }
         return "Pilde".to_string();
     }
@@ -552,11 +552,11 @@ mod tests {
             time_to_empty: 4057,
             time_to_full: 0,
         };
-        assert_eq!(battery_time_text(&bat, true), "1 sa 7 dk kaldı");
+        assert_eq!(battery_time_text(&bat, true), "1 sa 7 dk");
 
         bat.state = 1;
         bat.time_to_full = 4800;
-        assert_eq!(battery_time_text(&bat, false), "dolmasına 1 sa 20 dk");
+        assert_eq!(battery_time_text(&bat, false), "1 sa 20 dk");
 
         bat.state = 4;
         bat.percentage = 100.0;

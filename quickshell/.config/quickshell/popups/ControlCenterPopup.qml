@@ -1994,7 +1994,12 @@ Item {
                     font.family: root.fontFamily
                 }
                 Rectangle {
-                    width: statusLabel.implicitWidth + 16
+                    readonly property real labelWidth: Math.ceil(statusLabel.implicitWidth) + 18
+                    implicitWidth: labelWidth
+                    implicitHeight: 20
+                    Layout.preferredWidth: labelWidth
+                    Layout.preferredHeight: 20
+                    width: labelWidth
                     height: 20
                     radius: 10
                     color: "#1F1F24"
@@ -2007,6 +2012,7 @@ Item {
                         color: root.textColor
                         font.pixelSize: 10
                         font.family: root.fontFamily
+                        wrapMode: Text.NoWrap
                     }
                 }
                 Item { Layout.fillWidth: true }
