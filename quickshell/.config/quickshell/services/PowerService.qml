@@ -54,6 +54,12 @@ Item {
     property string chargeLimitError: ""
     property bool onBatteryPower: false
     property bool autoBatterySaver: true
+    property int timeToEmpty: 0
+    property int timeToFull: 0
+    property string batteryTimeText: ""
+    readonly property string batteryTimeLabel: batteryTimeText !== ""
+        ? batteryTimeText
+        : (onBatteryPower ? "Pilde" : "Prizde")
 
     readonly property bool chargeLimitReached: {
         if (!battery || !battery.ready) return false
@@ -152,6 +158,9 @@ Item {
                 root.sleepMinutes = data.sleepMinutes
             if (data.onBattery !== undefined) root.onBatteryPower = data.onBattery
             if (data.autoBatterySaver !== undefined) root.autoBatterySaver = data.autoBatterySaver
+            if (data.timeToEmpty !== undefined) root.timeToEmpty = data.timeToEmpty
+            if (data.timeToFull !== undefined) root.timeToFull = data.timeToFull
+            if (data.batteryTimeText !== undefined) root.batteryTimeText = String(data.batteryTimeText)
             root.chargeLimitError = data.error !== undefined ? String(data.error) : ""
         }
     }
