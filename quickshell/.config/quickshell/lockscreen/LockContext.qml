@@ -43,6 +43,56 @@ Scope {
 		fpPam.abort()
 	}
 
+	// Askıya almadan önce yarım kalan parmak izi/şifre oturumunu temizle;
+	// uyandıktan sonra eski PAM oturumu yeni denemeyi engellemesin.
+	function prepareSuspend() {
+		root.showFailure = false
+		root.failMessage = ""
+		root.cancelFingerprint()
+		if (root.passwordAuth) {
+			root.passwordAuth = false
+			root.unlockInProgress = false
+			pam.abort()
+		}
+		root.currentText = ""
+	}
+
+	// Uyandıktan sonra parmak izini otomatik yeniden başlat.
+	function restartFingerprint() {
+		if (root.currentText.length > 0 || root.passwordAuth) return
+		root.showFailure = false
+		root.failMessage = ""
+		if (root.fpActive) {
+			root.fpActive = false
+			root.unlockInProgress = false
+			fpPam.abort()
+		}
+		restartFingerprintTimer.restart()
+	}
+
+	Timer {
+		id: restartFingerprintTimer
+		interval: 400
+		repeat: false
+		onTriggered: root.startFingerprint()
+	}
+
+	// Sistem uykudayken QML timer'ları durur; uyanışta duvar saati sıçramasını
+	// görüp parmak izi oturumunu tazele.
+	property double _lastWakeTick: Date.now()
+	Timer {
+		interval: 1000
+		running: true
+		repeat: true
+		onTriggered: {
+			var now = Date.now()
+			var gap = now - root._lastWakeTick
+			root._lastWakeTick = now
+			if (gap > 5000)
+				root.restartFingerprint()
+		}
+	}
+
 	onCurrentTextChanged: {
 		// Şifre yazılmaya başlandığı anda parmak izi oturumunu iptal et;
 		// kullanıcı sadece şifre alanında kalsın.

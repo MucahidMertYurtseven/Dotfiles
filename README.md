@@ -258,6 +258,7 @@ journalctl -b -u greetd | grep -E "greeter|Hyprland|quickshell"
 
 | Tarih / Commit | Özet |
 |---|---|
+| 2026-12-21 | **Kilit ekranı parmak izi uyku düzeltmesi:** `LockSurface` Esc/suspend öncesi `prepareSuspend()` ile yarım kalan parmak izi/şifre PAM oturumlarını iptal edip durumu sıfırlıyor; `LockContext` uyku sonrası duvar saati sıçramasını algılayıp `restartFingerprint()` ile parmak izini otomatik yeniden başlatıyor (takılı `fpPam` abort edilir, 400 ms sonra yeni deneme). |
 | `0d7166a` | Bar ikon düzeni geri dönüşü ve CC menü ikon rengi; ikon netliği/renk standartları (Wi-Fi `#68D391`, BT `#63B3ED`, CC `#E4E4E8`, bildirim `#F87171`, pil `%77`). |
 | `d496ba8` | **Performans: ağır işler Rust'a taşındı.** `weather.rs`, `clipboard.rs` eklendi; QML `curl`/`Process`/`cliphist`/`wl-copy` parse'ları kaldırıldı; `PowerService` `powerprofilesctl get` Process'i kaldırıldı; `hypr_command`, `apps_launch`, `wallpaper_set`, `power_action` Rust IPC'ye bağlandı; tema/wallpaper/uygulama başlatma QML süreçlerinden arındırıldı. |
 | `a542801` | Bar kapsül kenarlıkları kaldırıldı (`border.width: 0`); arka plan timer'ları (Calendar 15 sn `running: root.open`, PlayerService `players.length > 0`, DynamicIsland saat 1000 ms) sınırlandı. |

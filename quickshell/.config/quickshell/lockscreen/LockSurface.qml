@@ -62,6 +62,7 @@ Rectangle {
 		focus: true
 		Keys.onPressed: (event) => {
 			if (event.key === Qt.Key_Escape) {
+				root.context.prepareSuspend()
 				_sleepProc.running = true
 				event.accepted = true
 			}
@@ -202,6 +203,7 @@ Rectangle {
 				Component.onCompleted: forceActiveFocus()
 
 				Keys.onEscapePressed: (event) => {
+					root.context.prepareSuspend()
 					_sleepProc.running = true
 					event.accepted = true
 				}
