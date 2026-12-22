@@ -5,9 +5,8 @@
 #
 # - udev: açılışta %80/%75 uygular; /var/lib/battery-charge-limit/off
 #   varsa hiç dokunmaz (kullanıcı kapattıysa).
-# - sysfs eşik ve charge_behaviour dosyalarını kullanıcı grubuna
-#   yazılabilir yapar; Quickshell root/parola olmadan açıp kapatabilir
-#   ve %80 üstünde pili %75'e kadar deşarj edebilir.
+# - sysfs eşik dosyalarını kullanıcı grubuna yazılabilir yapar,
+#   böylece Quickshell root/parola olmadan açıp kapatabilir.
 # ============================================================
 set -euo pipefail
 
@@ -37,8 +36,8 @@ cat > "$RULE" <<EOF
 # /var/lib/battery-charge-limit/off varsa eşik uygulanmaz (tam şarj).
 ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT0", TEST!="$STATE_DIR/off", ATTR{charge_control_start_threshold}="75", ATTR{charge_control_end_threshold}="80"
 
-# Kullanıcı root olmadan eşiği ve deşarj davranışını değiştirebilsin
-ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT0", RUN+="/bin/sh -c 'chgrp $TARGET_GROUP /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold /sys/class/power_supply/BAT0/charge_behaviour; chmod 0664 /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold /sys/class/power_supply/BAT0/charge_behaviour'"
+# Kullanıcı root olmadan eşiği değiştirebilsin
+ACTION=="add", SUBSYSTEM=="power_supply", KERNEL=="BAT0", RUN+="/bin/sh -c 'chgrp $TARGET_GROUP /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold; chmod 0664 /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold'"
 EOF
 chmod 0644 "$RULE"
 
@@ -71,7 +70,7 @@ After=systemd-udevd.service
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh -c 'chgrp $TARGET_GROUP /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold /sys/class/power_supply/BAT0/charge_behaviour; chmod 0664 /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold /sys/class/power_supply/BAT0/charge_behaviour'
+ExecStart=/bin/sh -c 'chgrp $TARGET_GROUP /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold; chmod 0664 /sys/class/power_supply/BAT0/charge_control_end_threshold /sys/class/power_supply/BAT0/charge_control_start_threshold'
 
 [Install]
 WantedBy=multi-user.target
@@ -81,8 +80,8 @@ systemctl daemon-reload
 systemctl enable --now battery-charge-perms.service >/dev/null 2>&1 || true
 
 # Bu oturumda da yazılabilir olsun
-chgrp "$TARGET_GROUP" "$BAT/charge_control_end_threshold" "$BAT/charge_control_start_threshold" "$BAT/charge_behaviour"
-chmod 0664 "$BAT/charge_control_end_threshold" "$BAT/charge_control_start_threshold" "$BAT/charge_behaviour"
+chgrp "$TARGET_GROUP" "$BAT/charge_control_end_threshold" "$BAT/charge_control_start_threshold"
+chmod 0664 "$BAT/charge_control_end_threshold" "$BAT/charge_control_start_threshold"
 
 echo "Kuruldu."
 echo "  Kullanıcı : $TARGET_USER ($TARGET_GROUP)"
