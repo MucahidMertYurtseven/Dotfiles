@@ -2003,7 +2003,7 @@ Item {
                     Text {
                         id: statusLabel
                         anchors.centerIn: parent
-                        text: PowerService.batteryTimeLabel
+                        text: PowerService.onBatteryPower ? "Pilde" : "Prizde"
                         color: root.textColor
                         font.pixelSize: 10
                         font.family: root.fontFamily

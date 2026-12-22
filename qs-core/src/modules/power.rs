@@ -107,8 +107,6 @@ impl Power {
         let threshold = *self.threshold.read().await;
         let sleep = *self.sleep_minutes.read().await;
         let error = self.last_error.read().await.clone();
-        let on_battery = self.on_battery.load(Ordering::SeqCst);
-        let battery_time = battery_time_text(&bat, on_battery);
         let reached = enabled
             && threshold < 100
             && bat.percentage.round() as u32 >= threshold.saturating_sub(1)
@@ -124,14 +122,13 @@ impl Power {
                     "batteryHealth": bat.health,
                     "timeToEmpty": bat.time_to_empty,
                     "timeToFull": bat.time_to_full,
-                    "batteryTimeText": battery_time,
                     "chargeLimitEnabled": enabled,
                     "chargeLimitSupported": true,
                     "chargeThreshold": threshold,
                     "chargeLimitReached": reached,
                     "chargeThresholdKnown": threshold > 0,
                     "sleepMinutes": sleep,
-                    "onBattery": on_battery,
+                    "onBattery": self.on_battery.load(Ordering::SeqCst),
                     "autoBatterySaver": self.auto_battery.load(Ordering::SeqCst),
                     "error": error
                 }),
@@ -445,44 +442,6 @@ fn pretty_profile(p: &str) -> String {
     }
 }
 
-fn format_remaining(secs: i64) -> String {
-    if secs <= 0 {
-        return String::new();
-    }
-    let hours = secs / 3600;
-    let minutes = (secs % 3600) / 60;
-    if hours > 0 {
-        if minutes > 0 {
-            format!("{hours} sa {minutes} dk")
-        } else {
-            format!("{hours} sa")
-        }
-    } else if minutes > 0 {
-        format!("{minutes} dk")
-    } else {
-        "1 dk".to_string()
-    }
-}
-
-fn battery_time_text(bat: &Battery, on_battery: bool) -> String {
-    if bat.state == 1 {
-        if bat.time_to_full > 0 {
-            return format!("dolmasına {}", format_remaining(bat.time_to_full));
-        }
-        return "Prizde".to_string();
-    }
-    if on_battery {
-        if bat.time_to_empty > 0 {
-            return format!("{} kaldı", format_remaining(bat.time_to_empty));
-        }
-        return "Pilde".to_string();
-    }
-    if bat.state == 4 && bat.percentage >= 99.5 {
-        return "Dolu".to_string();
-    }
-    "Prizde".to_string()
-}
-
 fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -529,42 +488,3 @@ pub async fn handle(p: &Arc<Power>, cmd: &str, args: &Value) {
     }
 }
 
-
-#[cfg(test)]
-mod tests {
-    use super::{battery_time_text, format_remaining, Battery};
-
-    #[test]
-    fn formats_remaining_duration() {
-        assert_eq!(format_remaining(4057), "1 sa 7 dk");
-        assert_eq!(format_remaining(3600), "1 sa");
-        assert_eq!(format_remaining(2700), "45 dk");
-        assert_eq!(format_remaining(45), "1 dk");
-        assert_eq!(format_remaining(0), "");
-    }
-
-    #[test]
-    fn formats_battery_time_state() {
-        let mut bat = Battery {
-            percentage: 17.0,
-            state: 2,
-            health: 100.0,
-            time_to_empty: 4057,
-            time_to_full: 0,
-        };
-        assert_eq!(battery_time_text(&bat, true), "1 sa 7 dk kaldı");
-
-        bat.state = 1;
-        bat.time_to_full = 4800;
-        assert_eq!(battery_time_text(&bat, false), "dolmasına 1 sa 20 dk");
-
-        bat.state = 4;
-        bat.percentage = 100.0;
-        assert_eq!(battery_time_text(&bat, false), "Dolu");
-
-        bat.state = 2;
-        bat.time_to_empty = 0;
-        assert_eq!(battery_time_text(&bat, true), "Pilde");
-        assert_eq!(battery_time_text(&bat, false), "Prizde");
-    }
-}
