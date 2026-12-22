@@ -26,8 +26,11 @@ pub struct Power {
     pub battery_path: String,
     pub charge_end: PathBuf,
     pub charge_start: PathBuf,
+    pub charge_behaviour: PathBuf,
     pub marker: PathBuf,
     pub idle_minutes: PathBuf,
+    battery_ready: Arc<AtomicBool>,
+    behaviour_warned: Arc<AtomicBool>,
     pub battery: Arc<RwLock<Battery>>,
     pub mode: Arc<RwLock<String>>,
     pub enabled: Arc<RwLock<bool>>,
@@ -62,6 +65,9 @@ impl Power {
             charge_start: PathBuf::from(
                 "/sys/class/power_supply/BAT0/charge_control_start_threshold",
             ),
+            charge_behaviour: PathBuf::from(
+                "/sys/class/power_supply/BAT0/charge_behaviour",
+            ),
             marker: PathBuf::from("/var/lib/battery-charge-limit/off"),
             idle_minutes: home.join(".cache/quickshell/idle_minutes"),
             battery: Arc::new(RwLock::new(Battery::default())),
@@ -72,6 +78,8 @@ impl Power {
             last_error: Arc::new(RwLock::new(String::new())),
             on_battery: Arc::new(AtomicBool::new(false)),
             auto_battery: Arc::new(AtomicBool::new(auto_battery)),
+            battery_ready: Arc::new(AtomicBool::new(false)),
+            behaviour_warned: Arc::new(AtomicBool::new(false)),
             ac_profile: Arc::new(RwLock::new("Balanced".into())),
             profile_set_at: Arc::new(AtomicU64::new(0)),
         }
@@ -102,6 +110,9 @@ impl Power {
 
     async fn publish(&self) {
         let bat = self.battery.read().await.clone();
+        if self.battery_ready.load(Ordering::SeqCst) {
+            self.apply_charge_behaviour(&bat).await;
+        }
         let mode = self.mode.read().await.clone();
         let enabled = *self.enabled.read().await;
         let threshold = *self.threshold.read().await;
@@ -148,6 +159,30 @@ impl Power {
         *self.enabled.write().await = end < 100;
     }
 
+    async fn apply_charge_behaviour(&self, bat: &Battery) {
+        let enabled = *self.enabled.read().await;
+        let on_battery = self.on_battery.load(Ordering::SeqCst);
+        let discharging =
+            selected_behaviour(&self.read_behaviour()).as_deref() == Some("force-discharge");
+        let action = charge_action(bat.percentage, enabled, on_battery, discharging);
+        let value = match action {
+            ChargeAction::Keep => return,
+            ChargeAction::ForceDischarge => "force-discharge",
+            ChargeAction::Auto => "auto",
+        };
+        if let Err(e) = write_behaviour(&self.charge_behaviour, value) {
+            if !self.behaviour_warned.swap(true, Ordering::SeqCst) {
+                eprintln!("power: {e}");
+            }
+        } else {
+            self.behaviour_warned.store(false, Ordering::SeqCst);
+        }
+    }
+
+    fn read_behaviour(&self) -> String {
+        fs::read_to_string(&self.charge_behaviour).unwrap_or_default()
+    }
+
     async fn read_upower(&self) -> Result<(), String> {
         let conn = Connection::system().await.map_err(|e| e.to_string())?;
         let proxy = zbus::Proxy::new(
@@ -190,6 +225,7 @@ impl Power {
             time_to_empty,
             time_to_full,
         };
+        self.battery_ready.store(true, Ordering::SeqCst);
         self.publish().await;
         Ok(())
     }
@@ -433,6 +469,55 @@ fn write_epp(preference: &str) {
     }
 }
 
+const LIMIT_START: u32 = 75;
+const LIMIT_END: u32 = 80;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChargeAction {
+    Keep,
+    ForceDischarge,
+    Auto,
+}
+
+fn charge_action(
+    percentage: f64,
+    enabled: bool,
+    on_battery: bool,
+    discharging: bool,
+) -> ChargeAction {
+    if !enabled || on_battery {
+        return if discharging {
+            ChargeAction::Auto
+        } else {
+            ChargeAction::Keep
+        };
+    }
+    if discharging {
+        if percentage <= LIMIT_START as f64 {
+            ChargeAction::Auto
+        } else {
+            ChargeAction::Keep
+        }
+    } else if percentage > LIMIT_END as f64 {
+        ChargeAction::ForceDischarge
+    } else {
+        ChargeAction::Keep
+    }
+}
+
+fn selected_behaviour(raw: &str) -> Option<String> {
+    raw.split_whitespace().find_map(|token| {
+        token
+            .strip_prefix('[')
+            .and_then(|t| t.strip_suffix(']'))
+            .map(|t| t.to_string())
+    })
+}
+
+fn write_behaviour(path: &Path, value: &str) -> Result<(), String> {
+    fs::write(path, format!("{value}\n")).map_err(|e| format!("{}: {e}", path.display()))
+}
+
 fn write_num(path: &Path, value: u32) -> Result<(), String> {
     fs::write(path, format!("{value}\n")).map_err(|e| format!("{}: {e}", path.display()))
 }
@@ -532,7 +617,43 @@ pub async fn handle(p: &Arc<Power>, cmd: &str, args: &Value) {
 
 #[cfg(test)]
 mod tests {
-    use super::{battery_time_text, format_remaining, Battery};
+    use super::{
+        battery_time_text, charge_action, format_remaining, selected_behaviour, Battery,
+        ChargeAction,
+    };
+
+    #[test]
+    fn reads_selected_charge_behaviour() {
+        assert_eq!(
+            selected_behaviour("[auto] inhibit-charge force-discharge\n").as_deref(),
+            Some("auto")
+        );
+        assert_eq!(
+            selected_behaviour("auto inhibit-charge [force-discharge]\n").as_deref(),
+            Some("force-discharge")
+        );
+        assert_eq!(selected_behaviour(""), None);
+    }
+
+    #[test]
+    fn charge_policy_discharges_above_limit_until_start() {
+        // %80 üstündeyken deşarja başla, %75'e inince normal eşik düzenine dön.
+        assert_eq!(charge_action(100.0, true, false, false), ChargeAction::ForceDischarge);
+        assert_eq!(charge_action(81.0, true, false, false), ChargeAction::ForceDischarge);
+        assert_eq!(charge_action(80.0, true, false, false), ChargeAction::Keep);
+        assert_eq!(charge_action(79.0, true, false, true), ChargeAction::Keep);
+        assert_eq!(charge_action(75.0, true, false, true), ChargeAction::Auto);
+        assert_eq!(charge_action(70.0, true, false, true), ChargeAction::Auto);
+    }
+
+    #[test]
+    fn charge_policy_restores_auto_without_limit_or_ac() {
+        assert_eq!(charge_action(100.0, false, false, true), ChargeAction::Auto);
+        assert_eq!(charge_action(100.0, false, false, false), ChargeAction::Keep);
+        assert_eq!(charge_action(100.0, true, true, true), ChargeAction::Auto);
+        assert_eq!(charge_action(100.0, true, true, false), ChargeAction::Keep);
+        assert_eq!(charge_action(30.0, true, false, false), ChargeAction::Keep);
+    }
 
     #[test]
     fn formats_remaining_duration() {
