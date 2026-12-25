@@ -51,8 +51,8 @@ Item {
     readonly property real weatherW: Math.min(maxWidth, Math.max(162, weatherRow.implicitWidth + 32))
 
     readonly property real targetWidth: {
-        if (activeName === "calendar") return Math.min(maxWidth, 560)
-        if (activeName === "island-media") return Math.min(maxWidth, 560)
+        if (activeName === "calendar") return Math.min(maxWidth, 640)
+        if (activeName === "island-media") return Math.min(maxWidth, 640)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         if (activeName === "island-weather") return Math.min(maxWidth, 640)
         if (activeName === "wallpaper") return Math.min(maxWidth, 700)
@@ -60,8 +60,8 @@ Item {
         return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
     }
     readonly property real targetHeight: {
-        if (activeName === "calendar") return Math.min(maxHeight, 316)
-        if (activeName === "island-media") return Math.min(maxHeight, 316)
+        if (activeName === "calendar") return Math.min(maxHeight, 360)
+        if (activeName === "island-media") return Math.min(maxHeight, 360)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
         if (activeName === "island-weather") return Math.min(maxHeight, 360)
         if (activeName === "wallpaper") return Math.min(maxHeight, 164)
