@@ -33,8 +33,12 @@ Item {
     readonly property int _notifCount: notificationModel ? notificationModel.count : 0
 
     property string page: "home"
-    property string _prevPage: "home"
+    property string _pageFrom: "home"
     property int _slideDir: 1
+    property real _pageProgress: 1
+    property bool _pageAnimating: false
+    property bool _opening: false
+    property bool _frameTransition: false
     property bool wifiPasswordMode: false
     property var pendingWifi: null
     property string wifiError: ""
@@ -57,17 +61,49 @@ Item {
         }
     }
 
+    // Sağ üst bar ikon sırası (soldan sağa): bildirim, wifi, bluetooth,
+    // pil, parlaklık, ses, kontrol merkezi (home), güç.
+    function _barOrder(p) {
+        switch (p) {
+            case "notifications": return 0
+            case "wifi": return 1
+            case "bluetooth": return 2
+            case "battery": return 3
+            case "brightness": return 4
+            case "volume": return 5
+            case "home": return 6
+            case "power": return 7
+            default: return 6
+        }
+    }
+    function _heightForPage(key) {
+        return AppState.controlCenterPageHeight(key)
+    }
+    function pageX(key) {
+        if (_pageAnimating) {
+            if (key === page) return _slideDir * pageClip.width * (1 - _pageProgress)
+            if (key === _pageFrom) return -_slideDir * pageClip.width * _pageProgress
+            return _slideDir * pageClip.width
+        }
+        return key === page ? 0 : _slideDir * pageClip.width
+    }
+    function pageOpacity(key) {
+        if (_pageAnimating) {
+            var p = Math.max(0, Math.min(1, _pageProgress))
+            if (key === page) return 0.55 + 0.45 * p
+            if (key === _pageFrom) return 1.0 - 0.45 * p
+            return 0
+        }
+        return key === page ? 1 : 0
+    }
+    function pageVisible(key) {
+        return _pageAnimating ? (key === page || key === _pageFrom) : key === page
+    }
+
     onPageHeightChanged: if (visible) AppState.controlCenterHeight = pageHeight
     onPageChanged: {
         AppState.controlCenterPage = page
         AppState.controlCenterHeight = pageHeight
-        var from = _pageIndex(_prevPage)
-        var to = _pageIndex(page)
-        if (from !== to) {
-            _slideDir = to > from ? 1 : -1
-            pageAnim.restart()
-        }
-        _prevPage = page
         if (page !== "wifi")
             _cancelWifiPassword()
         if (page !== "power")
@@ -76,9 +112,12 @@ Item {
     }
     onVisibleChanged: {
         if (visible) {
+            _opening = true
+            _frameTransition = false
             AppState.controlCenterKeyboard = false
             BrightnessService.detectExternal()
             _gotoPage(targetSection || "home")
+            _opening = false
             AppState.controlCenterHeight = pageHeight
             _maybeScan()
             _animateOpen()
@@ -90,10 +129,10 @@ Item {
             _animateClose()
         }
     }
-    onTargetSectionChanged: if (visible) _gotoPage(targetSection)
-    onRequestChanged: if (visible) _gotoPage(targetSection)
+    onTargetSectionChanged: if (visible) _gotoPage(targetSection, true)
+    onRequestChanged: if (visible) _gotoPage(targetSection, true)
 
-    function _gotoPage(p) {
+    function _gotoPage(p, viaBar) {
         var next = (p === undefined || p === null || p === "") ? "home" : String(p)
         if (next === "audio") next = "volume"
         if (next === page) {
@@ -101,7 +140,30 @@ Item {
             AppState.controlCenterHeight = pageHeight
             return
         }
-        page = next
+        var from = page
+        if (visible && !_opening) {
+            var fromIdx = viaBar === true ? _barOrder(from) : _pageIndex(from)
+            var toIdx = viaBar === true ? _barOrder(next) : _pageIndex(next)
+            if (from === "home" && next !== "home")
+                _slideDir = 1
+            else if (from !== "home" && next === "home")
+                _slideDir = -1
+            else
+                _slideDir = toIdx >= fromIdx ? 1 : -1
+            _pageFrom = from
+            _pageProgress = 0
+            _pageAnimating = true
+            _frameTransition = true
+            page = next
+            pageAnim.restart()
+        } else {
+            pageAnim.stop()
+            _pageFrom = next
+            _pageProgress = 1
+            _pageAnimating = false
+            _frameTransition = false
+            page = next
+        }
     }
 
     function closePanel() {
@@ -126,6 +188,12 @@ Item {
         capsuleOpenAnim.stop()
         contentOpenAnim.stop()
         capsuleCloseAnim.start()
+        pageAnim.stop()
+        _pageAnimating = false
+        _pageProgress = 1
+        _pageFrom = page
+        _frameTransition = false
+        _opening = false
     }
 
     function _cancelWifiPassword() {
@@ -248,23 +316,18 @@ Item {
         onActivated: root.closePanel()
     }
 
-    ParallelAnimation {
+    NumberAnimation {
         id: pageAnim
-        NumberAnimation {
-            target: pageClip
-            property: "x"
-            from: root._slideDir * 28
-            to: 0
-            duration: 260
-            easing.type: Easing.OutCubic
-        }
-        NumberAnimation {
-            target: pageClip
-            property: "opacity"
-            from: 0
-            to: 1
-            duration: 180
-            easing.type: Easing.OutCubic
+        target: root
+        property: "_pageProgress"
+        from: 0; to: 1
+        duration: 320
+        easing.type: Easing.OutBack
+        easing.overshoot: 0.45
+        onFinished: {
+            root._pageFrom = root.page
+            root._pageAnimating = false
+            root._pageProgress = 1
         }
     }
 
@@ -684,11 +747,7 @@ Item {
         x: 4
         width: 304
         height: root.pageHeight
-        radius: 20
-        color: "#0A0A0C"
-        border.color: root.border
-        border.width: 1
-        clip: true
+        color: "transparent"
         transformOrigin: Item.TopRight
         scale: 0.82
         opacity: 1
@@ -702,12 +761,34 @@ Item {
             }
         }
 
-        Item {
-            id: pageClip
+        Rectangle {
+            id: panelFrame
             x: 0
             y: 0
             width: parent.width
             height: root.pageHeight
+            radius: 20
+            color: "#0A0A0C"
+            border.color: root.border
+            border.width: 1
+            clip: true
+
+            Behavior on height {
+                NumberAnimation {
+                    duration: root._frameTransition ? 320 : 400
+                    easing.type: Easing.OutBack
+                    easing.overshoot: root._frameTransition ? 0.45 : 1.4
+                }
+            }
+
+            Item {
+                id: pageClip
+                x: 0
+                y: 0
+                width: parent.width
+                height: parent.height
+                clip: true
+            }
         }
     }
 
@@ -771,9 +852,15 @@ Item {
     // HOME — Bento Grid
     // ============================================================
     Item {
+        id: homePage
         parent: pageClip
-        anchors.fill: parent
-        visible: root.page === "home"
+        width: parent.width
+        height: root._heightForPage("home")
+        x: root.pageX("home")
+        y: 0
+        opacity: root.pageOpacity("home")
+        visible: root.pageVisible("home")
+        enabled: root.page === "home"
 
         // Üst sol: Wi-Fi / Bluetooth / Rahatsız Etme
         Rectangle {
@@ -938,29 +1025,28 @@ Item {
     // DETAY SAYFALARI
     // ============================================================
     Item {
+        id: wifiPage
         parent: pageClip
-        anchors.fill: parent
-        visible: root.page !== "home"
+        width: parent.width
+        height: root._heightForPage("wifi")
+        x: root.pageX("wifi")
+        y: 0
+        opacity: root.pageOpacity("wifi")
+        visible: root.pageVisible("wifi")
+        enabled: root.page === "wifi"
 
         DetailHeader {
             x: 10; y: 12; width: 284
-            title: root.page === "wifi" ? "Wi-Fi"
-                : root.page === "bluetooth" ? "Bluetooth"
-                : root.page === "notifications" ? "Bildirimler"
-                : root.page === "volume" ? "Ses"
-                : root.page === "brightness" ? "Parlaklık"
-                : root.page === "battery" ? "Pil"
-                : root.page === "power" ? "Güç" : "Kontrol Merkezi"
+            title: "Wi-Fi"
             onBack: root._gotoPage("home")
             showBack: !AppState.standalonePage
-            actionText: root.page === "notifications" ? "Tümünü Temizle" : ""
+            actionText: ""
             actionEnabled: root._notifCount > 0
             onAction: root.clearAll()
         }
 
         // ---- Wi-Fi ----
         ColumnLayout {
-            visible: root.page === "wifi"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -1226,10 +1312,31 @@ Item {
                 font.family: root.fontFamily
             }
         }
+    }
+
+    Item {
+        id: bluetoothPage
+        parent: pageClip
+        width: parent.width
+        height: root._heightForPage("bluetooth")
+        x: root.pageX("bluetooth")
+        y: 0
+        opacity: root.pageOpacity("bluetooth")
+        visible: root.pageVisible("bluetooth")
+        enabled: root.page === "bluetooth"
+
+        DetailHeader {
+            x: 10; y: 12; width: 284
+            title: "Bluetooth"
+            onBack: root._gotoPage("home")
+            showBack: !AppState.standalonePage
+            actionText: ""
+            actionEnabled: root._notifCount > 0
+            onAction: root.clearAll()
+        }
 
         // ---- Bluetooth ----
         ColumnLayout {
-            visible: root.page === "bluetooth"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -1421,10 +1528,31 @@ Item {
                 }
             }
         }
+    }
+
+    Item {
+        id: notificationsPage
+        parent: pageClip
+        width: parent.width
+        height: root._heightForPage("notifications")
+        x: root.pageX("notifications")
+        y: 0
+        opacity: root.pageOpacity("notifications")
+        visible: root.pageVisible("notifications")
+        enabled: root.page === "notifications"
+
+        DetailHeader {
+            x: 10; y: 12; width: 284
+            title: "Bildirimler"
+            onBack: root._gotoPage("home")
+            showBack: !AppState.standalonePage
+            actionText: "Tümünü Temizle"
+            actionEnabled: root._notifCount > 0
+            onAction: root.clearAll()
+        }
 
         // ---- Bildirimler ----
         ColumnLayout {
-            visible: root.page === "notifications"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -1514,10 +1642,31 @@ Item {
                 }
             }
         }
+    }
+
+    Item {
+        id: volumePage
+        parent: pageClip
+        width: parent.width
+        height: root._heightForPage("volume")
+        x: root.pageX("volume")
+        y: 0
+        opacity: root.pageOpacity("volume")
+        visible: root.pageVisible("volume")
+        enabled: root.page === "volume"
+
+        DetailHeader {
+            x: 10; y: 12; width: 284
+            title: "Ses"
+            onBack: root._gotoPage("home")
+            showBack: !AppState.standalonePage
+            actionText: ""
+            actionEnabled: root._notifCount > 0
+            onAction: root.clearAll()
+        }
 
         // ---- Ses ----
         ColumnLayout {
-            visible: root.page === "volume"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -1798,10 +1947,31 @@ Item {
                 }
             }
         }
+    }
+
+    Item {
+        id: brightnessPage
+        parent: pageClip
+        width: parent.width
+        height: root._heightForPage("brightness")
+        x: root.pageX("brightness")
+        y: 0
+        opacity: root.pageOpacity("brightness")
+        visible: root.pageVisible("brightness")
+        enabled: root.page === "brightness"
+
+        DetailHeader {
+            x: 10; y: 12; width: 284
+            title: "Parlaklık"
+            onBack: root._gotoPage("home")
+            showBack: !AppState.standalonePage
+            actionText: ""
+            actionEnabled: root._notifCount > 0
+            onAction: root.clearAll()
+        }
 
         // ---- Parlaklık ----
         ColumnLayout {
-            visible: root.page === "brightness"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -1964,10 +2134,31 @@ Item {
                 }
             }
         }
+    }
+
+    Item {
+        id: batteryPage
+        parent: pageClip
+        width: parent.width
+        height: root._heightForPage("battery")
+        x: root.pageX("battery")
+        y: 0
+        opacity: root.pageOpacity("battery")
+        visible: root.pageVisible("battery")
+        enabled: root.page === "battery"
+
+        DetailHeader {
+            x: 10; y: 12; width: 284
+            title: "Pil"
+            onBack: root._gotoPage("home")
+            showBack: !AppState.standalonePage
+            actionText: ""
+            actionEnabled: root._notifCount > 0
+            onAction: root.clearAll()
+        }
 
         // ---- Pil ----
         ColumnLayout {
-            visible: root.page === "battery"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -2233,10 +2424,31 @@ Item {
                 }
             }
         }
+    }
+
+    Item {
+        id: powerPage
+        parent: pageClip
+        width: parent.width
+        height: root._heightForPage("power")
+        x: root.pageX("power")
+        y: 0
+        opacity: root.pageOpacity("power")
+        visible: root.pageVisible("power")
+        enabled: root.page === "power"
+
+        DetailHeader {
+            x: 10; y: 12; width: 284
+            title: "Güç"
+            onBack: root._gotoPage("home")
+            showBack: !AppState.standalonePage
+            actionText: ""
+            actionEnabled: root._notifCount > 0
+            onAction: root.clearAll()
+        }
 
         // ---- Güç ----
         ColumnLayout {
-            visible: root.page === "power"
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
