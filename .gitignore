@@ -8,3 +8,6 @@ hyprland/.config/hypr/modules/monitors_local.lua
 quickshell/.config/quickshell/bar/Theme.qml
 quickshell/.config/quickshell/bar/Theme.qml.next
 quickshell/.config/quickshell/lockscreen/Theme.qml
+
+# harita API anahtarı (makineye özel)
+quickshell/.config/quickshell/carto_key.txt

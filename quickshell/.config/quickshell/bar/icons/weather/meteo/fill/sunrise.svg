@@ -1,0 +1,29 @@
+<svg viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="sunGrad" x1="64" y1="52" x2="64" y2="88" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F9D45C"/>
+      <stop offset="1" stop-color="#F6A723"/>
+    </linearGradient>
+  </defs>
+  <!-- yükseliş oku -->
+  <g stroke="#F6C445" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M64 20V46"/>
+    <path d="M52 32L64 20L76 32"/>
+  </g>
+  <!-- yan ışınlar -->
+  <g stroke="#F6C445" stroke-width="6" stroke-linecap="round">
+    <path d="M45 46L37 37"/>
+    <path d="M83 46L91 37"/>
+    <path d="M31 62H19"/>
+    <path d="M97 62H109"/>
+  </g>
+  <!-- ufuk üstü yarım güneş -->
+  <path d="M40 86C40 72.745 50.745 62 64 62C77.255 62 88 72.745 88 86H40Z" fill="url(#sunGrad)"/>
+  <!-- ufuk / deniz çizgileri -->
+  <g stroke="#D9DCE3" stroke-width="5" stroke-linecap="round">
+    <path d="M20 86H36"/>
+    <path d="M92 86H108"/>
+    <path d="M36 100H92"/>
+    <path d="M48 112H80"/>
+  </g>
+</svg>

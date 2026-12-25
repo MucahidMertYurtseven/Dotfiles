@@ -7,7 +7,7 @@ import qs.components
 Rectangle {
     id: root
     property Item theme: null
-    property real cardSize: 127
+    property real cardSize: 153
     property string icon: ""
     property string label: ""
     property string value: ""
@@ -27,17 +27,17 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.margins: 14
         spacing: 0
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 13
-            spacing: 4
+            Layout.preferredHeight: 14
+            spacing: 5
             ColorizedIcon {
                 visible: root.icon !== ""
                 source: root.icon !== "" ? root._icons + root.icon + ".svg" : ""
-                iconSize: 13
+                iconSize: 14
                 iconColor: root._muted
             }
             Text {
@@ -54,12 +54,12 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 4
+            Layout.topMargin: 5
             spacing: 2
             Text {
                 text: root.value
                 color: root._bright
-                font.pixelSize: 20
+                font.pixelSize: 23
                 font.bold: true
                 font.family: root._font
             }
@@ -67,10 +67,10 @@ Rectangle {
                 visible: root.unit !== ""
                 text: root.unit
                 color: root._muted
-                font.pixelSize: 9
+                font.pixelSize: 10
                 font.family: root._font
                 Layout.alignment: Qt.AlignBottom
-                Layout.bottomMargin: 3
+                Layout.bottomMargin: 4
                 elide: Text.ElideRight
             }
             Item { Layout.fillWidth: true }
@@ -78,11 +78,11 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
-            Layout.topMargin: 2
+            Layout.topMargin: 3
             visible: root.sub !== ""
             text: root.sub
             color: root._muted
-            font.pixelSize: 9
+            font.pixelSize: 10
             font.family: root._font
             wrapMode: Text.WordWrap
             maximumLineCount: 3

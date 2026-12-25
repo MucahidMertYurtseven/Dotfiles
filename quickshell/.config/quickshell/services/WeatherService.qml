@@ -63,6 +63,10 @@ Item {
     property real mapMarkerY: 0.5
     property string mapAttribution: ""
     property int mapTileZ: 7
+    property bool offline: false
+    property bool radarStale: false
+    property real radarTime: 0
+    property string radarTimeLabel: "--:--"
     property string sunrise: "--:--"
     property string sunset: "--:--"
     property string sunrise24h: "--:--"
@@ -156,6 +160,10 @@ Item {
             if (data.mapMarkerY !== undefined) root.mapMarkerY = data.mapMarkerY
             if (data.mapAttribution !== undefined) root.mapAttribution = data.mapAttribution
             if (data.mapTileZ !== undefined) root.mapTileZ = data.mapTileZ
+            if (data.offline !== undefined) root.offline = !!data.offline
+            if (data.radarStale !== undefined) root.radarStale = !!data.radarStale
+            if (data.radarTime !== undefined) root.radarTime = data.radarTime
+            if (data.radarTimeLabel !== undefined) root.radarTimeLabel = data.radarTimeLabel
             if (data.sunrise !== undefined) root.sunrise = data.sunrise
             if (data.sunset !== undefined) root.sunset = data.sunset
             if (data.sunrise24h !== undefined) root.sunrise24h = data.sunrise24h

@@ -54,7 +54,7 @@ Item {
         if (activeName === "calendar") return Math.min(maxWidth, 560)
         if (activeName === "island-media") return Math.min(maxWidth, 560)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
-        if (activeName === "island-weather") return Math.min(maxWidth, 560)
+        if (activeName === "island-weather") return Math.min(maxWidth, 680)
         if (activeName === "wallpaper") return Math.min(maxWidth, 700)
         if (activeName === "clipboard") return Math.min(maxWidth, 600)
         return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
@@ -63,7 +63,7 @@ Item {
         if (activeName === "calendar") return Math.min(maxHeight, 316)
         if (activeName === "island-media") return Math.min(maxHeight, 316)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
-        if (activeName === "island-weather") return Math.min(maxHeight, 316)
+        if (activeName === "island-weather") return Math.min(maxHeight, 384)
         if (activeName === "wallpaper") return Math.min(maxHeight, 164)
         if (activeName === "clipboard") return Math.min(maxHeight, 360)
         return 32

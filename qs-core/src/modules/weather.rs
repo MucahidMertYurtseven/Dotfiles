@@ -1,11 +1,11 @@
 use crate::hub::Hub;
-use chrono::{Duration as CDuration, Timelike, Utc};
+use chrono::{Duration as CDuration, Local, TimeZone, Timelike, Utc};
 use serde_json::{json, Value};
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::RwLock;
 
 const CITY_FILE: &str = ".config/quickshell/weather_city.txt";
@@ -98,7 +98,65 @@ impl Weather {
     }
 }
 
+fn now_unix_secs() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+fn weather_cache_path(home: &str) -> PathBuf {
+    PathBuf::from(home).join(".cache/qs-core/weather-last.json")
+}
+
 fn fetch_and_parse(city: &str) -> Result<Value, String> {
+    match fetch_fresh(city) {
+        Ok(mut value) => {
+            if let Some(obj) = value.as_object_mut() {
+                obj.insert("offline".into(), json!(false));
+            }
+            if let Ok(home) = std::env::var("HOME") {
+                let path = weather_cache_path(&home);
+                if let Some(parent) = path.parent() {
+                    let _ = std::fs::create_dir_all(parent);
+                }
+                if let Ok(bytes) = serde_json::to_vec(&value) {
+                    let _ = std::fs::write(path, bytes);
+                }
+            }
+            Ok(value)
+        }
+        Err(e) => {
+            if let Ok(home) = std::env::var("HOME") {
+                let path = weather_cache_path(&home);
+                if let Ok(raw) = std::fs::read_to_string(&path) {
+                    if let Ok(mut cached) = serde_json::from_str::<Value>(&raw) {
+                        if let Some(obj) = cached.as_object_mut() {
+                            obj.insert("offline".into(), json!(true));
+                            let rt = obj.get("radarTime").and_then(|v| v.as_i64()).unwrap_or(0);
+                            let any_empty = obj
+                                .get("mapTiles")
+                                .and_then(|v| v.as_array())
+                                .map(|a| {
+                                    a.iter().any(|t| {
+                                        t.get("radar").and_then(|v| v.as_str()).unwrap_or("").is_empty()
+                                    })
+                                })
+                                .unwrap_or(true);
+                            let _ = (rt, any_empty);
+                            let stale = true;
+                            obj.insert("radarStale".into(), json!(stale));
+                        }
+                        return Ok(cached);
+                    }
+                }
+            }
+            Err(e)
+        }
+    }
+}
+
+fn fetch_fresh(city: &str) -> Result<Value, String> {
     let url = format!(
         "https://wttr.in/{}?format=j1&lang=tr",
         url_encode(city)
@@ -133,6 +191,23 @@ fn fetch_and_parse(city: &str) -> Result<Value, String> {
                 if let Some(map_obj) = map.as_object() {
                     for (k, v) in map_obj {
                         obj.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        } else if let Ok(home) = std::env::var("HOME") {
+            // Harita ağı başarısız: son başarılı harita alanlarını önbellekten koru
+            if let Ok(raw) = std::fs::read_to_string(weather_cache_path(&home)) {
+                if let Ok(prev) = serde_json::from_str::<Value>(&raw) {
+                    if let (Some(obj), Some(prev_obj)) = (value.as_object_mut(), prev.as_object()) {
+                        for key in [
+                            "mapTiles", "mapCenterX", "mapCenterY", "mapTileZ",
+                            "mapAttribution", "radarTime", "radarTimeLabel",
+                        ] {
+                            if let Some(v) = prev_obj.get(key) {
+                                obj.insert(key.into(), v.clone());
+                            }
+                        }
+                        obj.insert("radarStale".into(), json!(true));
                     }
                 }
             }
@@ -237,7 +312,7 @@ fn meteo_slug_wmo(code: i64, is_day: bool) -> &'static str {
         0 => if is_day { "clear-day" } else { "clear-night" },
         1 => if is_day { "mostly-clear-day" } else { "mostly-clear-night" },
         2 => if is_day { "partly-cloudy-day" } else { "partly-cloudy-night" },
-        3 => "cloudy",
+        3 => if is_day { "cloudy" } else { "overcast-night" },
         45 | 48 => "fog",
         51 | 53 | 55 => "drizzle",
         56 | 57 | 66 | 67 => "sleet",
@@ -253,7 +328,7 @@ fn meteo_slug_wttr(code: &str, is_day: bool) -> &'static str {
         "113" => if is_day { "clear-day" } else { "clear-night" },
         "116" => if is_day { "mostly-clear-day" } else { "mostly-clear-night" },
         "119" => if is_day { "partly-cloudy-day" } else { "partly-cloudy-night" },
-        "122" => "cloudy",
+        "122" => if is_day { "cloudy" } else { "overcast-night" },
         "143" | "248" | "260" => "fog",
         "176" | "263" | "266" | "293" | "296" | "299" | "302" | "305" | "308" | "353"
         | "356" | "359" | "362" | "365" | "368" | "371" => "rain",
@@ -375,19 +450,23 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
     if start >= htime.len() {
         start = 0;
     }
-    let end = (start + 12).min(htime.len());
+    let end = (start + 24).min(htime.len());
     let mut hours = Vec::new();
     for i in start..end {
         let code = om_round(om_num(hcode.get(i).unwrap_or(&json!(0))));
         let rain_i = om_round(om_num(hrain.get(i).unwrap_or(&json!(0))));
         let is_day_i = om_round(om_num(hday.get(i).unwrap_or(&json!(1)))) == 1;
-        let code_eff = if rain_i <= 0 && is_wet_wmo(code) { 3 } else { code };
+        let wet_code = is_wet_wmo(code);
+        let rainy = wet_code || rain_i >= 25;
+        // Yağış kodu yoksa ama ihtimal >= 25 ise sağanak ikonu göster.
+        let icon_code = if rainy && !wet_code { 61 } else { code };
         hours.push(json!({
             "time": hm_from_iso(htime.get(i).and_then(|v| v.as_str()).unwrap_or("")),
             "temp": om_round(om_num(htemp.get(i).unwrap_or(&json!(0)))),
             "feelsLike": om_round(om_num(hfeel.get(i).unwrap_or(&json!(0)))),
-            "icon": meteo_slug_wmo(code_eff, is_day_i),
-            "materialIcon": material_icon_wmo(code_eff),
+            "icon": meteo_slug_wmo(icon_code, is_day_i),
+            "materialIcon": material_icon_wmo(icon_code),
+            "wet": rainy,
             "rainChance": rain_i,
             "precip": om_num(hprecip.get(i).unwrap_or(&json!(0))),
             "wind": om_round(om_num(hwind.get(i).unwrap_or(&json!(0)))),
@@ -537,6 +616,34 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
 }
 
 // ---- harita: seçili şehir merkezli OSM taban + RainViewer radar karoları ----
+fn radar_label_from_unix(time: i64) -> String {
+    if time <= 0 {
+        return "--:--".to_string();
+    }
+    match Local.timestamp_opt(time, 0).single() {
+        Some(dt) => format!("{:02}:{:02}", dt.hour(), dt.minute()),
+        None => "--:--".to_string(),
+    }
+}
+
+fn latest_cached_radar_time(dir: &Path) -> i64 {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return 0;
+    };
+    let mut best = 0i64;
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if let Some(rest) = name.strip_prefix("radar_") {
+            if let Some(part) = rest.split('_').next() {
+                if let Ok(t) = part.parse::<i64>() {
+                    best = best.max(t);
+                }
+            }
+        }
+    }
+    best
+}
+
 fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
     let home = std::env::var("HOME").ok()?;
     let dir = PathBuf::from(&home).join(".cache/qs-core/weather-map");
@@ -544,29 +651,49 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(5))
         .build();
-    let z = 6i32;
+    let z = 7i32;
     let n = (1u32 << z) as f64;
     let xf = (lon + 180.0) / 360.0 * n;
     let lat_rad = lat.to_radians();
     let yf = (1.0 - ((lat_rad.tan() + 1.0 / lat_rad.cos()).ln() / std::f64::consts::PI)) / 2.0
         * n;
 
-    let meta_body = agent
+    // Radar metadata (başarısız olursa taban harita yine çizilir)
+    let mut radar_host = String::new();
+    let mut radar_path_meta = String::new();
+    let mut radar_time: i64 = 0;
+    let mut radar_meta_ok = false;
+    if let Ok(body) = agent
         .get("https://api.rainviewer.com/public/weather-maps.json")
         .call()
-        .ok()?
-        .into_string()
-        .ok()?;
-    let meta: Value = serde_json::from_str(&meta_body).ok()?;
-    let host = meta.get("host")?.as_str()?;
-    let past = meta.get("radar")?.get("past")?.as_array()?;
-    let last = past.last()?;
-    let path = last.get("path")?.as_str()?;
-    let time = last.get("time")?.as_i64().unwrap_or(0);
+        .and_then(|r| r.into_string().map_err(|e| e.into()))
+    {
+        if let Ok(meta) = serde_json::from_str::<Value>(&body) {
+            if let (Some(host), Some(past)) = (
+                meta.get("host").and_then(|v| v.as_str()),
+                meta.get("radar")
+                    .and_then(|v| v.get("past"))
+                    .and_then(|v| v.as_array()),
+            ) {
+                if let Some(last) = past.last() {
+                    if let Some(path) = last.get("path").and_then(|v| v.as_str()) {
+                        radar_host = host.to_string();
+                        radar_path_meta = path.to_string();
+                        radar_time = last.get("time").and_then(|v| v.as_i64()).unwrap_or(0);
+                        radar_meta_ok = true;
+                    }
+                }
+            }
+        }
+    }
+    if radar_time <= 0 {
+        radar_time = latest_cached_radar_time(&dir);
+    }
+    let radar_label = radar_label_from_unix(radar_time);
 
-    // Görünüm ~246×284 px; merkez işaretçinin çevresini kapsayan karolar.
-    let half_w = 150.0 / 256.0;
-    let half_h = 170.0 / 256.0;
+    // Görünüm ~294×352 px; merkez işaretçinin çevresini kapsayan karolar.
+    let half_w = 195.0 / 256.0;
+    let half_h = 225.0 / 256.0;
     let tx0 = (xf - half_w).floor() as i32;
     let tx1 = (xf + half_w).floor() as i32;
     let ty0 = (yf - half_h).floor() as i32;
@@ -589,6 +716,7 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
         "© Esri · RainViewer"
     };
     let mut tiles = Vec::new();
+    let mut radar_all_ok = radar_meta_ok;
     for tx in tx0..=tx1 {
         for ty in ty0..=ty1 {
             if tx < 0 || ty < 0 || tx >= (1 << z) || ty >= (1 << z) {
@@ -596,8 +724,8 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
             }
             let (base_name, base_url) = match &carto_key {
                 Some(key) => (
-                    format!("carto_{z}_{tx}_{ty}.png"),
-                    format!("https://basemaps.cartocdn.com/dark_nolabels/{z}/{tx}/{ty}.png?api_key={key}"),
+                    format!("carto2x_{z}_{tx}_{ty}.png"),
+                    format!("https://basemaps.cartocdn.com/dark_nolabels/{z}/{tx}/{ty}@2x.png?key={key}"),
                 ),
                 None => (
                     format!("esri_{z}_{tx}_{ty}.jpg"),
@@ -621,31 +749,36 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
                     continue;
                 }
             }
-            let radar_path = dir.join(format!("radar_{time}_{z}_{tx}_{ty}.png"));
-            if !radar_path.exists() {
-                let url = format!("{host}{path}/256/{z}/{tx}/{ty}/2/1_1.png");
-                let Ok(resp) = agent.get(&url).call() else {
-                    continue;
-                };
-                let mut bytes = Vec::new();
-                if resp.into_reader().read_to_end(&mut bytes).is_err() {
-                    continue;
+            let mut radar_path = String::new();
+            if radar_meta_ok && radar_time > 0 {
+                let rp = dir.join(format!("radar_{radar_time}_{z}_{tx}_{ty}.png"));
+                if !rp.exists() {
+                    let url = format!("{radar_host}{radar_path_meta}/256/{z}/{tx}/{ty}/2/1_1.png");
+                    if let Ok(resp) = agent.get(&url).call() {
+                        let mut bytes = Vec::new();
+                        if resp.into_reader().read_to_end(&mut bytes).is_ok() {
+                            let _ = std::fs::write(&rp, &bytes);
+                        }
+                    }
                 }
-                if std::fs::write(&radar_path, &bytes).is_err() {
-                    continue;
+                if rp.exists() {
+                    radar_path = rp.to_string_lossy().to_string();
+                } else {
+                    radar_all_ok = false;
                 }
             }
             tiles.push(json!({
                 "tx": tx,
                 "ty": ty,
                 "base": base_path.to_string_lossy(),
-                "radar": radar_path.to_string_lossy(),
+                "radar": radar_path,
             }));
         }
     }
     if tiles.is_empty() {
         return None;
     }
+    let stale = !radar_all_ok || radar_time <= 0 || now_unix_secs() - radar_time > 7200;
 
     Some(json!({
         "mapTiles": tiles,
@@ -653,6 +786,9 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
         "mapCenterY": yf,
         "mapTileZ": z,
         "mapAttribution": attribution,
+        "radarTime": radar_time,
+        "radarTimeLabel": radar_label,
+        "radarStale": stale,
     }))
 }
 
