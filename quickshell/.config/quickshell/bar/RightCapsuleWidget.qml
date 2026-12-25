@@ -12,6 +12,10 @@ import qs.components
 Item {
     id: root
     property Item theme: null
+    property string screenName: ""
+
+    readonly property string activeSection: (AppState.activePopup === "controlcenter"
+        && AppState.popupScreen === screenName) ? AppState.controlCenterPage : ""
 
     signal notifyClicked()
     signal wifiClicked()
@@ -53,6 +57,7 @@ Item {
         property int iconSize: 17
         property color iconColor: "#E6E6E6"
         property bool badge: false
+        property bool active: false
         signal clicked()
         signal wheeled(real delta)
 
@@ -63,7 +68,9 @@ Item {
             anchors.fill: parent
             anchors.margins: 2
             radius: 7
-            color: btnHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent"
+            color: btn.active
+                ? "#1FFFFFFF"
+                : (btnHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent")
             Behavior on color { ColorAnimation { duration: 120 } }
         }
 
@@ -125,6 +132,7 @@ Item {
             iconSize: 17
             iconColor: AppState.dndEnabled ? "#6E6E77" : "#E6E6E6"
             badge: AppState.hasNotifs
+            active: root.activeSection === "notifications"
             onClicked: root.notifyClicked()
         }
 
@@ -135,6 +143,7 @@ Item {
             iconSize: 17
             iconColor: NetworkService.wifiEnabled && NetworkService.connectedWifi
                 ? "#68D391" : "#6E6E77"
+            active: root.activeSection === "wifi"
             onClicked: root.wifiClicked()
         }
 
@@ -148,6 +157,7 @@ Item {
             iconColor: !NetworkService.btEnabled
                 ? "#6E6E77"
                 : NetworkService.btConnectedCount > 0 ? "#63B3ED" : "#E6E6E6"
+            active: root.activeSection === "bluetooth"
             onClicked: root.bluetoothClicked()
         }
 
@@ -159,7 +169,9 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 2
                 radius: 7
-                color: batHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent"
+                color: root.activeSection === "battery"
+                    ? "#1FFFFFFF"
+                    : (batHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent")
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -211,6 +223,7 @@ Item {
             }
             iconSize: 17
             iconColor: "#E6E6E6"
+            active: root.activeSection === "brightness"
             onClicked: root.brightnessClicked()
             onWheeled: (delta) => {
                 var v = Math.max(0.01, Math.min(1, BrightnessService.value + (delta > 0 ? 0.05 : -0.05)))
@@ -229,6 +242,7 @@ Item {
                         : "audio-volume-medium-symbolic.svg"))
             iconSize: 18
             iconColor: "#E6E6E6"
+            active: root.activeSection === "volume"
             onClicked: root.volumeClicked()
             onWheeled: (delta) => {
                 var v = Math.max(0, Math.min(AudioService.maxVolume, AudioService.volume + (delta > 0 ? 0.05 : -0.05)))
@@ -249,7 +263,9 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 2
                 radius: 7
-                color: ccHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent"
+                color: root.activeSection === "home"
+                    ? "#1FFFFFFF"
+                    : (ccHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent")
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -287,6 +303,7 @@ Item {
             iconFile: "system-shutdown-symbolic.svg"
             iconSize: 16
             iconColor: "#E6E6E6"
+            active: root.activeSection === "power"
             onClicked: root.powerClicked()
         }
     }

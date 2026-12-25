@@ -440,6 +440,7 @@ ShellRoot {
 
                     RightCapsuleWidget {
                         theme: glassTheme
+                        screenName: modelData.name
                         onNotifyClicked: root.openControlCenter("notifications", modelData.name, true)
                         onWifiClicked: root.openControlCenter("wifi", modelData.name, true)
                         onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name, true)
