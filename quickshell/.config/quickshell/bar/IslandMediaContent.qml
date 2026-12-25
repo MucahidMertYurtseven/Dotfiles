@@ -1,6 +1,6 @@
 // ============================================================
-// DİNAMİK ADA — 560x316 medya kartı
-// Üst sahne 256 px: kapak + sözler; alt bar 44 px: kontroller.
+// DİNAMİK ADA — 640x360 medya kartı
+// Üst sahne 300 px: kapak + sözler; alt bar 46 px: kontroller.
 // ============================================================
 import QtQuick
 import QtQuick.Effects
@@ -36,6 +36,10 @@ Item {
         && LyricsService.lines.length > 0
     readonly property bool hasLyricsView: syncedMode || plainMode
     readonly property real playRate: hasPlayer ? Math.max(0.1, player.rate || 1) : 1
+
+    // Kapak gerçek oranı (yüklenen görselden); sözsüz geniş video algısı için
+    property real sourceAspect: 1.0
+    readonly property bool wideMode: !hasLyricsView && sourceAspect > 1.25
 
     // 60 FPS zaman enterpolasyonu
     property real smoothPosMs: 0
@@ -160,6 +164,24 @@ Item {
             _setAppVolume(0)
         else
             _setAppVolume(_lastAppVolume > 0.001 ? _lastAppVolume : 1)
+    }
+
+    Image {
+        id: aspectProbe
+        width: 100; height: 100
+        source: root.cover
+        sourceSize.width: 160
+        sourceSize.height: 160
+        fillMode: Image.PreserveAspectFit
+        asynchronous: true
+        visible: false
+        smooth: true
+        onStatusChanged: {
+            if (status === Image.Ready && paintedHeight > 0)
+                root.sourceAspect = paintedWidth / paintedHeight
+            else if (status === Image.Error)
+                root.sourceAspect = 1.0
+        }
     }
 
     Component.onCompleted: {
@@ -415,19 +437,25 @@ Item {
         id: coverRoot
         property string source: ""
         property bool _hasLoaded: false
+        property bool wide: false
+        readonly property real coverRadius: wide ? 18 : 16
         width: 172; height: 172
 
+        Rectangle {
+            anchors.fill: parent
+            radius: coverRoot.coverRadius
+            color: "#101014"
+            z: -2
+        }
         Image {
             id: coverImage
             anchors.fill: parent
             source: coverRoot.source
-            sourceSize.width: 360
-            sourceSize.height: 360
-            fillMode: Image.PreserveAspectCrop
+            sourceSize.width: Math.round(coverRoot.width * 2)
+            sourceSize.height: Math.round(coverRoot.height * 2)
+            fillMode: coverRoot.wide ? Image.PreserveAspectFit : Image.PreserveAspectCrop
             asynchronous: true
             cache: false
-            // Şarkı geçişinde eski kapak yeni kapak hazır olana kadar kalsın;
-            // kaynak birkaç kez değişse de müzik notası ikonu görünmesin.
             retainWhileLoading: true
             smooth: true
             visible: false
@@ -441,7 +469,7 @@ Item {
         Rectangle {
             id: coverMask
             anchors.fill: parent
-            radius: 16
+            radius: coverRoot.coverRadius
             color: "#FFFFFF"
             layer.enabled: true
             visible: coverImage.status === Image.Ready || coverRoot._hasLoaded
@@ -469,51 +497,104 @@ Item {
     // burada ikinci bir tutamak çizme.
 
     // ============================================================
-    // ÜST SAHNE — 560x256
+    // ÜST SAHNE — 640x300
     // ============================================================
     Item {
         id: topStage
         x: 0; y: 0
-        width: 560; height: 256
+        width: 640; height: 300
 
-        // ---- sol blok: kapak + şarkı bilgisi ----
+        // ---- sözlü mod: sol blok (kare kapak + parça bilgisi) ----
         Item {
             id: leftBlock
-            x: root.hasLyricsView ? 0 : (topStage.width - width) / 2
-            y: 18
-            width: 280; height: 238
-            Behavior on x { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+            visible: root.hasLyricsView
+            x: 20; y: 12
+            width: 290; height: 276
+            opacity: root.hasLyricsView ? 1 : 0
 
             AlbumCover {
                 x: (parent.width - width) / 2
                 y: 0
+                width: 200; height: 200
                 source: root.cover
             }
-            MarqueeText {
-                x: 12; y: 182; width: parent.width - 24; height: 20
+            Text {
+                x: 12; y: 212; width: parent.width - 24; height: 24
                 text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
                 color: "#FFFFFF"
-                fontFamily: root.theme ? root.theme.fontFamily : "Inter"
-                pixelSize: 15
-                bold: true
+                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                font.pixelSize: 15
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
             }
-            MarqueeText {
-                x: 12; y: 205; width: parent.width - 24; height: 16
+            Text {
+                x: 12; y: 240; width: parent.width - 24; height: 18
                 text: root.hasPlayer
                     ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
                     : "Bir oynatıcı başlat"
                 color: root.text2
-                fontFamily: root.theme ? root.theme.fontFamily : "Inter"
-                pixelSize: 12
-                bold: false
+                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                font.pixelSize: 12
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+        }
+
+        // ---- sözsüz mod: geniş video (16:9) veya kare kapak ortada ----
+        Item {
+            id: soloStage
+            anchors.fill: parent
+            visible: !root.hasLyricsView
+            opacity: root.hasLyricsView ? 0 : 1
+
+            AlbumCover {
+                id: soloCover
+                x: (parent.width - width) / 2
+                y: root.wideMode ? 10 : 14
+                width: root.wideMode ? 364 : 196
+                height: root.wideMode ? 205 : 196
+                wide: root.wideMode
+                source: root.cover
+            }
+            Text {
+                x: 24
+                y: root.wideMode ? 226 : 224
+                width: parent.width - 48
+                height: 26
+                text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
+                color: "#FFFFFF"
+                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                font.pixelSize: 17
+                font.weight: Font.DemiBold
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            Text {
+                x: 24
+                y: root.wideMode ? 254 : 252
+                width: parent.width - 48
+                height: 20
+                text: root.hasPlayer
+                    ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
+                    : "Bir oynatıcı başlat"
+                color: root.text2
+                font.family: root.theme ? root.theme.fontFamily : "Inter"
+                font.pixelSize: 13
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
             }
         }
 
         // ---- sağ blok: kelime karaoke ----
         Item {
             id: lyricsContainer
-            x: 280; y: 14
-            width: 280; height: 244
+            x: 326; y: 12
+            width: 294; height: 276
             opacity: root.hasLyricsView ? 1 : 0
             visible: opacity > 0
             enabled: root.hasLyricsView
@@ -539,8 +620,8 @@ Item {
                 // Kullanıcı elle gezinirken otomatik takip ve zorunlu ortalamayı kapat.
                 property bool browsing: false
                 readonly property bool plainMode: root.plainMode
-                readonly property int centerInset: Math.max(0, Math.round((height - 40) / 2))
-                readonly property int plainInset: 40
+                readonly property int centerInset: Math.max(0, Math.round((height - 42) / 2))
+                readonly property int plainInset: 44
                 highlightFollowsCurrentItem: root.syncedMode && !browsing
                 highlightMoveDuration: 420
                 highlightMoveVelocity: -1
@@ -562,7 +643,7 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: true
 
-                highlight: Item { width: lyricsList.width; height: 40 }
+                highlight: Item { width: lyricsList.width; height: 42 }
                 Behavior on contentY {
                     enabled: !lyricsList.browsing
                     NumberAnimation { duration: 420; easing.type: Easing.InOutCubic }
@@ -895,7 +976,7 @@ Item {
             Rectangle {
                 anchors.top: parent.top
                 width: parent.width
-                height: 40
+                height: 44
                 z: 10
                 enabled: false
                 gradient: Gradient {
@@ -909,7 +990,7 @@ Item {
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
-                height: 40
+                height: 44
                 z: 10
                 enabled: false
                 gradient: Gradient {
@@ -925,21 +1006,21 @@ Item {
     }
 
     // ============================================================
-    // ALT KONTROL ŞERİDİ — 560x44, bottomMargin 8
+    // ALT KONTROL ŞERİDİ — 640x46, bottomMargin 8
     // ============================================================
     Item {
-        x: 0; y: 264
-        width: 560; height: 44
+        x: 0; y: 306
+        width: 640; height: 46
 
         RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 20
-            anchors.rightMargin: 20
-            spacing: 12
+            anchors.leftMargin: 24
+            anchors.rightMargin: 24
+            spacing: 14
 
             Row {
                 Layout.alignment: Qt.AlignVCenter
-                spacing: 8
+                spacing: 10
                 Ctl {
                     iconFile: "shuffle-symbolic.svg"; iconSize: 15
                     active: root.shuffled; available: root.shuffleAvailable
@@ -976,7 +1057,7 @@ Item {
                 Layout.alignment: Qt.AlignVCenter
                 spacing: 8
                 Text {
-                    Layout.preferredWidth: 34
+                    Layout.preferredWidth: 36
                     text: root.formatTime(root.smoothPosMs / 1000)
                     color: root.text3
                     horizontalAlignment: Text.AlignRight
@@ -989,7 +1070,7 @@ Item {
                     onMoved: (v) => root.seekRatio(v)
                 }
                 Text {
-                    Layout.preferredWidth: 38
+                    Layout.preferredWidth: 40
                     text: "-" + root.formatTime(Math.max(0, root.length - root.smoothPosMs / 1000))
                     color: root.text3
                     horizontalAlignment: Text.AlignLeft
@@ -1000,7 +1081,7 @@ Item {
 
             Row {
                 Layout.alignment: Qt.AlignVCenter
-                spacing: 6
+                spacing: 8
                 ColorizedIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     source: root.icons + (root.appVolume <= 0.001
@@ -1014,7 +1095,7 @@ Item {
                     }
                 }
                 MiniSlider {
-                    width: 64
+                    width: 84
                     anchors.verticalCenter: parent.verticalCenter
                     value: root.appVolume
                     onMoved: (v) => root._setAppVolume(v)
