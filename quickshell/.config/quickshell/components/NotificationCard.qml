@@ -1,6 +1,6 @@
 // ============================================================
 // BİLDİRİM KARTI — toast ve Bildirimler sayfası için ortak görsel
-// Opak #141418 / #0A0A0C kart, aciliyet şeridi, hover kapatma.
+// Opak #131315 / #0A0A0C kart, aciliyet şeridi, hover kapatma.
 // ============================================================
 import QtQuick
 import QtQuick.Layouts
@@ -11,7 +11,7 @@ Item {
     property string summary: ""
     property string body: ""
     property int urgency: 0
-    property color cardColor: theme ? theme.empty : "#141418"
+    property color cardColor: theme ? theme.empty : "#131315"
     property int cornerRadius: 16
     property bool hoverHighlight: false
     property int bodyMaxLines: 2
@@ -29,9 +29,9 @@ Item {
         anchors.fill: parent
         radius: card.cornerRadius
         color: card.hoverHighlight && card.hovered
-            ? (card.theme ? card.theme.hover : "#1A1A1F")
+            ? (card.theme ? card.theme.hover : "#1C1C1E")
             : card.cardColor
-        border.color: card.theme ? card.theme.border : "#26262B"
+        border.color: card.theme ? card.theme.border : "#262628"
         border.width: 1
     }
 
@@ -57,10 +57,10 @@ Item {
             Layout.fillHeight: true
             radius: 1.5
             color: card.urgency === 2
-                ? (card.theme ? card.theme.warn : "#E4E4E8")
+                ? (card.theme ? card.theme.warn : "#E6E6E6")
                 : card.urgency === 1
-                    ? (card.theme ? card.theme.text : "#D4D4DA")
-                    : "#9A9AA2"
+                    ? (card.theme ? card.theme.text : "#D4D4D4")
+                    : "#9C9C9E"
         }
 
         ColumnLayout {
@@ -71,7 +71,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: card.summary
-                color: card.theme ? card.theme.textBright : "#F0F0F4"
+                color: card.theme ? card.theme.textBright : "#F2F2F2"
                 font.pixelSize: 12
                 font.bold: true
                 font.family: card.theme ? card.theme.fontFamily : "Inter"
@@ -82,7 +82,7 @@ Item {
                 Layout.fillWidth: true
                 visible: card.body !== ""
                 text: card.body
-                color: "#9A9AA2"
+                color: "#9C9C9E"
                 font.pixelSize: 11
                 font.family: card.theme ? card.theme.fontFamily : "Inter"
                 wrapMode: Text.WordWrap
@@ -102,22 +102,22 @@ Item {
                 anchors.fill: parent
                 radius: 11
                 color: closeMouse.containsMouse
-                    ? (card.theme ? card.theme.hover : "#26262B")
-                    : "#1F1F24"
-                border.color: card.theme ? card.theme.border : "#26262B"
+                    ? (card.theme ? card.theme.hover : "#262628")
+                    : "#1E1E20"
+                border.color: card.theme ? card.theme.border : "#262628"
                 border.width: 1
 
                 Rectangle {
                     width: 8; height: 1.5; radius: 0.75
                     anchors.centerIn: parent
                     rotation: 45
-                    color: "#9A9AA2"
+                    color: "#9C9C9E"
                 }
                 Rectangle {
                     width: 8; height: 1.5; radius: 0.75
                     anchors.centerIn: parent
                     rotation: -45
-                    color: "#9A9AA2"
+                    color: "#9C9C9E"
                 }
             }
 

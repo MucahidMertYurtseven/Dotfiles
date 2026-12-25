@@ -10,7 +10,7 @@ Rectangle {
     implicitHeight: forecastCol.implicitHeight + 32
     radius: 16
     color: theme ? theme.bgPopup : "#0A0A0C"
-    border.color: theme ? theme.border : "#26262B"; border.width: 1
+    border.color: theme ? theme.border : "#262628"; border.width: 1
 
     ColumnLayout {
         id: forecastCol
@@ -59,7 +59,7 @@ Rectangle {
                     Layout.fillWidth: true
                     height: 4
                     radius: 2
-                    color: theme ? theme.empty : "#141418"
+                    color: theme ? theme.empty : "#131315"
                     Rectangle {
                         anchors.centerIn: parent
                         width: parent.width * 0.6

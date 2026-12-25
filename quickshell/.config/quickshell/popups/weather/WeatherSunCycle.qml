@@ -37,7 +37,7 @@ Rectangle {
                 Text {
                     text: WeatherService.isDay ? "gündüz" : "gece"
                     color: WeatherService.isDay
-                        ? (theme ? theme.green : "#E4E4E8")
+                        ? (theme ? theme.green : "#E6E6E6")
                         : (theme ? theme.textMuted : "#9ca3af")
                     font.pixelSize: 8
                 }
@@ -79,7 +79,7 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: "#26262B"
+                    color: "#262628"
                 }
 
                 // Gece Ufuk çizgisi (Zemin) - Arc'ın hemen üstünde
@@ -91,7 +91,7 @@ Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: "#26262B"
+                    color: "#262628"
                 }
 
                 // Kesik yay
@@ -178,7 +178,7 @@ Rectangle {
                     y: celestialArc.y + pos.y - height / 2
 
                     width: 16; height: 16; radius: 12
-                    color: isDay ? "#E4E4E8" : "#ffffff"
+                    color: isDay ? "#E6E6E6" : "#ffffff"
                     
                     Rectangle {
                         anchors.centerIn: parent

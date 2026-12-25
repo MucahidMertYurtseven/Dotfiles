@@ -11,8 +11,8 @@ GridLayout {
     columnSpacing: 12
     rowSpacing: 12
 
-    readonly property color accent: theme ? theme.accentBright : "#E4E4E8"
-    readonly property color accentText: theme ? theme.accentText : "#E4E4E8"
+    readonly property color accent: theme ? theme.accentBright : "#E6E6E6"
+    readonly property color accentText: theme ? theme.accentText : "#E6E6E6"
 
     function getWindAngle(dirStr) {
         if (!dirStr) return 0;
@@ -51,7 +51,7 @@ GridLayout {
         Layout.preferredHeight: 135
         radius: 16
         color: theme ? theme.bgPopup : "#0A0A0C"
-        border.color: theme ? theme.border : "#26262B"; border.width: 1
+        border.color: theme ? theme.border : "#262628"; border.width: 1
 
         ColumnLayout {
             anchors.top: parent.top
@@ -110,7 +110,7 @@ GridLayout {
                 Layout.fillWidth: true
                 Layout.bottomMargin: 2
                 text: subValueText
-                color: theme ? theme.accentBright : "#E4E4E8"
+                color: theme ? theme.accentBright : "#E6E6E6"
                 font.pixelSize: subValueFontSize
                 font.bold: subValueFontBold
                 font.family: "Inter"
@@ -128,8 +128,8 @@ GridLayout {
                     width: 48; height: 48
                     Rectangle {
                         anchors.fill: parent; radius: 24; color: "transparent"
-                        border.color: theme ? theme.border : "#26262B"; border.width: 2
-                        Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 20; color: theme ? theme.empty : "#141418" }
+                        border.color: theme ? theme.border : "#262628"; border.width: 2
+                        Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 20; color: theme ? theme.empty : "#131315" }
                         Text { text: "K"; font.pixelSize: 10; color: "#66ffffff"; anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter }
                         Text { text: "G"; font.pixelSize: 10; color: "#66ffffff"; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter }
                         Text { text: "D"; font.pixelSize: 10; color: "#66ffffff"; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
@@ -169,7 +169,7 @@ GridLayout {
                     Rectangle {
                         anchors.fill: parent
                         radius: 2
-                        color: theme ? theme.empty : "#141418"
+                        color: theme ? theme.empty : "#131315"
                         clip: true
                         Rectangle {
                             height: parent.height

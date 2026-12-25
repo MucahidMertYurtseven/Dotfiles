@@ -1,6 +1,6 @@
 // ============================================================
 // KONTROL MERKEZİ — 336 px Bento Grid + drill-down sayfalar
-// Opak siyah zemin, #141418 kartlar, #26262B çerçeve.
+// Opak siyah zemin, #131315 kartlar, #262628 çerçeve.
 // ============================================================
 import QtQuick
 import QtQuick.Controls
@@ -22,13 +22,13 @@ Item {
     signal toggleDnd()
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
-    readonly property color card: theme ? theme.empty : "#141418"
-    readonly property color hover: theme ? theme.hover : "#1A1A1F"
-    readonly property color border: theme ? theme.border : "#26262B"
-    readonly property color accent: theme ? theme.accentBright : "#E4E4E8"
-    readonly property color textColor: "#E4E4E8"
-    readonly property color brightColor: theme ? theme.textBright : "#F0F0F4"
-    readonly property color mutedColor: "#9A9AA2"
+    readonly property color card: theme ? theme.empty : "#131315"
+    readonly property color hover: theme ? theme.hover : "#1C1C1E"
+    readonly property color border: theme ? theme.border : "#262628"
+    readonly property color accent: theme ? theme.accentBright : "#E6E6E6"
+    readonly property color textColor: "#E6E6E6"
+    readonly property color brightColor: theme ? theme.textBright : "#F2F2F2"
+    readonly property color mutedColor: "#9C9C9E"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
     readonly property int _notifCount: notificationModel ? notificationModel.count : 0
 
@@ -274,7 +274,7 @@ Item {
         property bool checked: false
         signal toggled()
         width: 40; height: 22; radius: 11
-        color: checked ? root.accent : "#1F1F24"
+        color: checked ? root.accent : "#1E1E20"
         border.color: checked ? root.accent : root.border
         border.width: 1
         Rectangle {
@@ -317,7 +317,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: height / 2
-            color: "#1F1F24"
+            color: "#1E1E20"
             border.color: root.border
             border.width: 1
         }
@@ -343,7 +343,7 @@ Item {
                 ? (cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile)
                 : ""
             iconSize: 14
-            iconColor: "#E4E4E8"
+            iconColor: "#E6E6E6"
         }
         Text {
             visible: cs.showValue
@@ -353,7 +353,7 @@ Item {
             anchors.rightMargin: cs.valueRightMargin
             anchors.verticalCenter: parent.verticalCenter
             text: "%" + Math.round(cs.displayValue * 100)
-            color: "#E4E4E8"
+            color: "#E6E6E6"
             font.pixelSize: 10
             font.bold: true
             font.family: root.fontFamily
@@ -445,7 +445,7 @@ Item {
             x: 4
             anchors.verticalCenter: parent.verticalCenter
             width: 26; height: 26; radius: 13
-            color: row.active ? root.accent : "#1F1F24"
+            color: row.active ? root.accent : "#1E1E20"
 
             ColorizedIcon {
                 anchors.centerIn: parent
@@ -601,7 +601,7 @@ Item {
             height: 24
             width: actionLabel.implicitWidth + 20
             radius: 12
-            color: actionMouse.containsMouse ? root.hover : "#1F1F24"
+            color: actionMouse.containsMouse ? root.hover : "#1E1E20"
             border.color: root.border
             border.width: 1
             opacity: dh.actionEnabled ? 1 : 0.45
@@ -643,7 +643,7 @@ Item {
             spacing: 8
             Rectangle {
                 width: 26; height: 26; radius: 13
-                color: pr.armed ? "#0A0A0C" : "#1F1F24"
+                color: pr.armed ? "#0A0A0C" : "#1E1E20"
                 ColorizedIcon {
                     anchors.centerIn: parent
                     source: pr.iconFile.indexOf("/") >= 0 ? pr.iconFile : root._icon + pr.iconFile
@@ -1016,7 +1016,7 @@ Item {
                     implicitWidth: scanWifiText.implicitWidth + 16
                     implicitHeight: 22
                     radius: 11
-                    color: NetworkService.wifiScanning ? root.accent : "#1F1F24"
+                    color: NetworkService.wifiScanning ? root.accent : "#1E1E20"
                     border.color: root.border
                     border.width: 1
                     Text {
@@ -1097,7 +1097,7 @@ Item {
                                 height: 24
                                 radius: 12
                                 width: wifiAction.implicitWidth + 16
-                                color: "#1F1F24"
+                                color: "#1E1E20"
                                 border.color: root.border
                                 border.width: 1
                                 Text {
@@ -1173,7 +1173,7 @@ Item {
                     font.family: root.fontFamily
                     background: Rectangle {
                         radius: 7
-                        color: "#1F1F24"
+                        color: "#1E1E20"
                         border.color: wifiPassword.activeFocus ? root.accent : root.border
                         border.width: 1
                     }
@@ -1198,7 +1198,7 @@ Item {
                 }
                 Rectangle {
                     width: 30; height: 30; radius: 7
-                    color: "#1F1F24"
+                    color: "#1E1E20"
                     border.color: root.border
                     border.width: 1
                     Text {
@@ -1282,7 +1282,7 @@ Item {
                     implicitWidth: scanBtText.implicitWidth + 16
                     implicitHeight: 22
                     radius: 11
-                    color: NetworkService.btDiscovering ? root.accent : "#1F1F24"
+                    color: NetworkService.btDiscovering ? root.accent : "#1E1E20"
                     border.color: root.border
                     border.width: 1
                     Text {
@@ -1367,7 +1367,7 @@ Item {
                                 height: 24
                                 radius: 12
                                 width: btAction.implicitWidth + 16
-                                color: "#1F1F24"
+                                color: "#1E1E20"
                                 border.color: root.border
                                 border.width: 1
                                 Text {
@@ -1571,7 +1571,7 @@ Item {
 
                         Rectangle {
                             width: 28; height: 28; radius: 14
-                            color: AudioService.muted ? root.accent : "#1F1F24"
+                            color: AudioService.muted ? root.accent : "#1E1E20"
                             border.color: AudioService.muted ? root.accent : root.border
                             border.width: 1
                             ColorizedIcon {
@@ -1609,7 +1609,7 @@ Item {
                                         radius: 11
                                         width: chipLabel.implicitWidth + 16
                                         color: AudioService.defaultOutput === modelData
-                                            ? root.accent : "#1F1F24"
+                                            ? root.accent : "#1E1E20"
                                         border.color: root.border
                                         border.width: 1
                                         Text {
@@ -1676,7 +1676,7 @@ Item {
 
                         Rectangle {
                             width: 28; height: 28; radius: 14
-                            color: AudioService.micMuted ? root.accent : "#1F1F24"
+                            color: AudioService.micMuted ? root.accent : "#1E1E20"
                             border.color: AudioService.micMuted ? root.accent : root.border
                             border.width: 1
                             ColorizedIcon {
@@ -1714,7 +1714,7 @@ Item {
                                         radius: 11
                                         width: chipLabel2.implicitWidth + 16
                                         color: AudioService.defaultInput === modelData
-                                            ? root.accent : "#1F1F24"
+                                            ? root.accent : "#1E1E20"
                                         border.color: root.border
                                         border.width: 1
                                         Text {
@@ -1997,7 +1997,7 @@ Item {
                     width: statusLabel.implicitWidth + 16
                     height: 20
                     radius: 10
-                    color: "#1F1F24"
+                    color: "#1E1E20"
                     border.color: root.border
                     border.width: 1
                     Text {
@@ -2212,7 +2212,7 @@ Item {
                                 Layout.fillWidth: true
                                 height: 22
                                 radius: 11
-                                color: PowerService.sleepMinutes === modelData ? root.accent : "#1F1F24"
+                                color: PowerService.sleepMinutes === modelData ? root.accent : "#1E1E20"
                                 border.color: root.border
                                 border.width: 1
                                 Text {

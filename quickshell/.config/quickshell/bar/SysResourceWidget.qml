@@ -19,7 +19,7 @@ Rectangle {
 
     color: theme ? theme.bgBar : "#0A0A0C"
     radius: 14
-    border.color: theme ? theme.border : "#26262B"
+    border.color: theme ? theme.border : "#262628"
     border.width: 1
     Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
@@ -36,12 +36,12 @@ Rectangle {
             ColorizedIcon {
                 source: root._icon + "computer-symbolic.svg"
                 iconSize: 18
-                iconColor: "#E4E4E8"
+                iconColor: "#E6E6E6"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
                 text: Math.round(SystemService.cpuLoad) + "%"
-                color: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.text : "#c2c5c6")
+                color: SystemService.cpuLoad > 80 ? (theme ? theme.warn : "#E6E6E6") : (theme ? theme.text : "#c2c5c6")
                 font.pixelSize: 14; font.bold: true
                 font.family: theme ? theme.fontFamily : "Inter"
             }
@@ -54,12 +54,12 @@ Rectangle {
             ColorizedIcon {
                 source: root._icon + "drive-harddisk-symbolic.svg"
                 iconSize: 18
-                iconColor: "#E4E4E8"
+                iconColor: "#E6E6E6"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
                 text: Math.round(SystemService.ramUsed * 100) + "%"
-                color: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.text : "#c2c5c6")
+                color: SystemService.ramUsed > 0.8 ? (theme ? theme.warn : "#E6E6E6") : (theme ? theme.text : "#c2c5c6")
                 font.pixelSize: 14; font.bold: true
                 font.family: theme ? theme.fontFamily : "Inter"
             }
@@ -73,12 +73,12 @@ Rectangle {
             ColorizedIcon {
                 source: root._icon + "temperature-normal-symbolic.svg"
                 iconSize: 18
-                iconColor: "#E4E4E8"
+                iconColor: "#E6E6E6"
                 anchors.verticalCenter: parent.verticalCenter
             }
             Text {
                 text: SystemService.temp + "\u00B0"
-                color: SystemService.temp > 80 ? (theme ? theme.warn : "#E4E4E8") : (theme ? theme.text : "#c2c5c6")
+                color: SystemService.temp > 80 ? (theme ? theme.warn : "#E6E6E6") : (theme ? theme.text : "#c2c5c6")
                 font.pixelSize: 14; font.bold: true
                 font.family: theme ? theme.fontFamily : "Inter"
             }

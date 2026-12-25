@@ -51,7 +51,7 @@ Item {
         id: btn
         property string iconFile: ""
         property int iconSize: 17
-        property color iconColor: "#E4E4E8"
+        property color iconColor: "#E6E6E6"
         property bool badge: false
         signal clicked()
         signal wheeled(real delta)
@@ -63,7 +63,7 @@ Item {
             anchors.fill: parent
             anchors.margins: 2
             radius: 7
-            color: btnHover.containsMouse ? (root.theme ? root.theme.hover : "#1A1A1F") : "transparent"
+            color: btnHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent"
             Behavior on color { ColorAnimation { duration: 120 } }
         }
 
@@ -108,7 +108,7 @@ Item {
         anchors.fill: parent
         color: theme ? theme.bgBar : "#0A0A0C"
         radius: 14
-        border.color: theme ? theme.border : "#26262B"
+        border.color: theme ? theme.border : "#262628"
         border.width: 1
     }
 
@@ -123,7 +123,7 @@ Item {
                 ? "notifications-disabled-symbolic.svg"
                 : "notifications-symbolic.svg"
             iconSize: 17
-            iconColor: AppState.dndEnabled ? "#6E6E77" : "#E4E4E8"
+            iconColor: AppState.dndEnabled ? "#6E6E77" : "#E6E6E6"
             badge: AppState.hasNotifs
             onClicked: root.notifyClicked()
         }
@@ -147,7 +147,7 @@ Item {
             iconSize: 17
             iconColor: !NetworkService.btEnabled
                 ? "#6E6E77"
-                : NetworkService.btConnectedCount > 0 ? "#63B3ED" : "#E4E4E8"
+                : NetworkService.btConnectedCount > 0 ? "#63B3ED" : "#E6E6E6"
             onClicked: root.bluetoothClicked()
         }
 
@@ -159,7 +159,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 2
                 radius: 7
-                color: batHover.containsMouse ? (root.theme ? root.theme.hover : "#1A1A1F") : "transparent"
+                color: batHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent"
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -180,12 +180,12 @@ Item {
                         return root._icon + "battery-android-frame-2.svg"
                     }
                     iconSize: 18
-                    iconColor: "#E4E4E8"
+                    iconColor: "#E6E6E6"
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root._batPct + "%"
-                    color: root.theme ? root.theme.text : "#D4D4DA"
+                    color: root.theme ? root.theme.text : "#D4D4D4"
                     font.pixelSize: 11
                     font.family: root.theme ? root.theme.fontFamily : "Inter"
                     font.bold: true
@@ -210,7 +210,7 @@ Item {
                     : "brightness-empty-symbolic.svg"
             }
             iconSize: 17
-            iconColor: "#E4E4E8"
+            iconColor: "#E6E6E6"
             onClicked: root.brightnessClicked()
             onWheeled: (delta) => {
                 var v = Math.max(0.01, Math.min(1, BrightnessService.value + (delta > 0 ? 0.05 : -0.05)))
@@ -228,7 +228,7 @@ Item {
                         ? "audio-volume-high-symbolic.svg"
                         : "audio-volume-medium-symbolic.svg"))
             iconSize: 18
-            iconColor: "#E4E4E8"
+            iconColor: "#E6E6E6"
             onClicked: root.volumeClicked()
             onWheeled: (delta) => {
                 var v = Math.max(0, Math.min(AudioService.maxVolume, AudioService.volume + (delta > 0 ? 0.05 : -0.05)))
@@ -240,7 +240,7 @@ Item {
         // Kontrol Merkezi (4 kare) butonu. Adwaita grid ikonu koyu
         // dolgulu (#2e3436) geldiği için ColorizedIcon'un çarpma
         // tabanlı renklendirmesinde sönük kalır. Bu tek ikon için
-        // önce beyaza çekilip tam #E4E4E8'e boyanır.
+        // önce beyaza çekilip tam #E6E6E6'e boyanır.
         Item {
             width: 28
             height: 32
@@ -249,7 +249,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: 2
                 radius: 7
-                color: ccHover.containsMouse ? (root.theme ? root.theme.hover : "#1A1A1F") : "transparent"
+                color: ccHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent"
                 Behavior on color { ColorAnimation { duration: 120 } }
             }
 
@@ -258,13 +258,13 @@ Item {
                 anchors.centerIn: parent
                 source: "/usr/share/icons/Adwaita/symbolic/actions/view-grid-symbolic.svg"
                 iconSize: 16
-                iconColor: "#E4E4E8"
+                iconColor: "#E6E6E6"
             }
 
             ColorOverlay {
                 anchors.fill: ccIcon
                 source: ccIcon
-                color: "#E4E4E8"
+                color: "#E6E6E6"
                 opacity: 1.0
             }
 
@@ -280,13 +280,13 @@ Item {
         Rectangle {
             width: 1; height: 16; radius: 1
             anchors.verticalCenter: parent.verticalCenter
-            color: root.theme ? root.theme.border : "#26262B"
+            color: root.theme ? root.theme.border : "#262628"
         }
 
         CapsuleButton {
             iconFile: "system-shutdown-symbolic.svg"
             iconSize: 16
-            iconColor: "#E4E4E8"
+            iconColor: "#E6E6E6"
             onClicked: root.powerClicked()
         }
     }

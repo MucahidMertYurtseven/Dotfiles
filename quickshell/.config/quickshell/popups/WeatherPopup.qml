@@ -24,7 +24,7 @@ Item {
             : Math.min(650, mainLayout.implicitHeight + 0)
         color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#0A0A0C")
         radius: root.islandMode ? 0 : (theme ? theme.popupRadius : 24)
-        border.color: theme ? theme.border : "#26262B"
+        border.color: theme ? theme.border : "#262628"
         border.width: root.islandMode ? 0 : 1
         clip: true
 

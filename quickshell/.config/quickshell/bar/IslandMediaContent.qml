@@ -80,8 +80,8 @@ Item {
     readonly property bool loopAvailable: hasPlayer ? !!player.loopSupported : false
     readonly property bool looping: loopState !== MprisLoopState.None
 
-    readonly property color text2: "#A8A8AD"
-    readonly property color text3: "#6F6F75"
+    readonly property color text2: "#A8A8A8"
+    readonly property color text3: "#717173"
     readonly property color controlAccent: theme ? theme.accentBright : "#FFFFFF"
     property color activeFillColor: "#FFFFFF"
 
@@ -321,16 +321,16 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: width / 2
-            color: ctlMouse.containsMouse && ctl.available ? "#1F1F24" : "transparent"
+            color: ctlMouse.containsMouse && ctl.available ? "#1E1E20" : "transparent"
             Behavior on color { ColorAnimation { duration: 120 } }
         }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root.icons + ctl.iconFile
             iconSize: ctl.iconSize
-            iconColor: !ctl.available ? "#4A4A50"
+            iconColor: !ctl.available ? "#4C4C4E"
                 : ctl.active ? "#FFFFFF"
-                : (ctlMouse.containsMouse ? "#F0F0F4" : "#B0B0B6")
+                : (ctlMouse.containsMouse ? "#F2F2F2" : "#B2B2B2")
         }
         Rectangle {
             visible: ctl.active && !ctl.badge
@@ -445,7 +445,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: coverRoot.coverRadius
-            color: "#101014"
+            color: "#121214"
             z: -2
         }
         Image {
@@ -488,7 +488,7 @@ Item {
             anchors.centerIn: parent
             source: root.icons + "music-note-symbolic.svg"
             iconSize: 34
-            iconColor: "#55555C"
+            iconColor: "#575759"
             visible: coverImage.status === Image.Error
         }
     }
@@ -1005,8 +1005,8 @@ Item {
                 enabled: root.syncedMode && lyricsList.browsing && lyricsList.count > 0
                 opacity: enabled ? 1 : 0
                 scale: enabled ? 1 : 0.85
-                color: jumpMouse.containsMouse ? "#2A2A30" : "#1F1F24"
-                border.color: "#303036"
+                color: jumpMouse.containsMouse ? "#2C2C2F" : "#1E1E20"
+                border.color: "#303033"
                 border.width: 1
                 Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                 Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -1016,7 +1016,7 @@ Item {
                     anchors.centerIn: parent
                     source: root.icons + "chevron-left-symbolic.svg"
                     iconSize: 16
-                    iconColor: "#E4E4E8"
+                    iconColor: "#E6E6E6"
                     rotation: lyricsList.currentBelow ? -90 : 90
                 }
                 MouseArea {

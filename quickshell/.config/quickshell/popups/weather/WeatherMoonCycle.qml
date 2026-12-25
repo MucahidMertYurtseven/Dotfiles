@@ -18,7 +18,7 @@ ColumnLayout {
         Layout.preferredHeight: 125
         radius: 16
         color: theme ? theme.bgPopup : "#0A0A0C"
-        border.color: theme ? theme.border : "#26262B"; border.width: 1
+        border.color: theme ? theme.border : "#262628"; border.width: 1
         clip: true
 
         RowLayout {
@@ -109,7 +109,7 @@ ColumnLayout {
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: 1
-                    color: theme ? theme.border : "#26262B"
+                    color: theme ? theme.border : "#262628"
                 }
             }
         }
@@ -174,7 +174,7 @@ ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: "#26262B"
+                    color: "#262628"
                 }
 
                 // Gece Ufuk çizgisi (Zemin) - Arc'ın hemen üstünde
@@ -186,7 +186,7 @@ ColumnLayout {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     height: 1
-                    color: "#26262B"
+                    color: "#262628"
                 }
 
                 // Kesik yay

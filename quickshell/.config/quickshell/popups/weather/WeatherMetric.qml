@@ -17,9 +17,9 @@ Rectangle {
     property real barProgress: 0
     readonly property color _ice: "#7DD3FC"
 
-    readonly property color _card: theme ? theme.empty : "#141418"
-    readonly property color _bright: theme ? theme.accentBright : "#E4E4E8"
-    readonly property color _muted: theme ? theme.textMuted : "#9A9AA2"
+    readonly property color _card: theme ? theme.empty : "#131315"
+    readonly property color _bright: theme ? theme.accentBright : "#E6E6E6"
+    readonly property color _muted: theme ? theme.textMuted : "#9C9C9E"
     readonly property string _font: theme ? theme.fontFamily : "Inter"
     readonly property string _icons: Quickshell.shellDir + "/bar/icons/weather/"
 
@@ -85,7 +85,7 @@ Rectangle {
             Layout.topMargin: 6
             Layout.preferredHeight: 3
             radius: 1.5
-            color: "#26262B"
+            color: "#262628"
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(1, root.barProgress))
                 height: parent.height

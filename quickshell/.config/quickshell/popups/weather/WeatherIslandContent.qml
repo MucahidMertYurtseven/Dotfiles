@@ -138,13 +138,13 @@ Item {
     implicitWidth: 640
     implicitHeight: 360
 
-    readonly property color _card: theme ? theme.empty : "#141418"
-    readonly property color _raised: theme ? theme.hover : "#1F1F24"
-    readonly property color _selected: "#2A2A30"
-    readonly property color _track: "#26262B"
-    readonly property color _text: theme ? theme.text : "#D4D4DA"
-    readonly property color _bright: theme ? theme.accentBright : "#E4E4E8"
-    readonly property color _muted: theme ? theme.textMuted : "#9A9AA2"
+    readonly property color _card: theme ? theme.empty : "#131315"
+    readonly property color _raised: theme ? theme.hover : "#1E1E20"
+    readonly property color _selected: "#2C2C2F"
+    readonly property color _track: "#262628"
+    readonly property color _text: theme ? theme.text : "#D4D4D4"
+    readonly property color _bright: theme ? theme.accentBright : "#E6E6E6"
+    readonly property color _muted: theme ? theme.textMuted : "#9C9C9E"
     readonly property color _ice: "#7DD3FC"
     readonly property color _blue: "#7DD3FC"
     readonly property color _cyan: "#7DD3FC"
@@ -653,7 +653,7 @@ Item {
                                         if (s.length < 2) return
                                         var cw = root.slotW
                                         // dikey kesikli saat ayraçları
-                                        ctx.strokeStyle = "#2A2A30"
+                                        ctx.strokeStyle = "#2C2C2F"
                                         ctx.lineWidth = 1
                                         ctx.setLineDash([2, 4])
                                         for (var i = 1; i < s.length; i++) {
@@ -1970,8 +1970,8 @@ Item {
         visible: root.page > 0
         opacity: active ? 1 : 0
         scale: active ? 1 : 0.85
-        color: leftMouse.containsMouse ? "#2A2A30" : "#1F1F24"
-        border.color: "#303036"
+        color: leftMouse.containsMouse ? "#2C2C2F" : "#1E1E20"
+        border.color: "#303033"
         border.width: 1
         Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -1981,7 +1981,7 @@ Item {
             anchors.centerIn: parent
             source: root._icons + "ui-chevron-left.svg"
             iconSize: 16
-            iconColor: "#E4E4E8"
+            iconColor: "#E6E6E6"
         }
         MouseArea {
             id: leftMouse
@@ -2001,8 +2001,8 @@ Item {
         visible: root.page < 2
         opacity: active ? 1 : 0
         scale: active ? 1 : 0.85
-        color: rightMouse.containsMouse ? "#2A2A30" : "#1F1F24"
-        border.color: "#303036"
+        color: rightMouse.containsMouse ? "#2C2C2F" : "#1E1E20"
+        border.color: "#303033"
         border.width: 1
         Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -2012,7 +2012,7 @@ Item {
             anchors.centerIn: parent
             source: root._icons + "ui-chevron-right.svg"
             iconSize: 16
-            iconColor: "#E4E4E8"
+            iconColor: "#E6E6E6"
         }
         MouseArea {
             id: rightMouse

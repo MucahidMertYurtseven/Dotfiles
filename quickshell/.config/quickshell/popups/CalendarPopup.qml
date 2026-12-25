@@ -19,21 +19,21 @@ Item {
 
     // Monokrom Bento paleti
     readonly property color surface: "#0A0A0C"
-    readonly property color raised: "#141418"
-    readonly property color raised2: "#1F1F24"
-    readonly property color chipBg: "#0F0F12"
-    readonly property color border: "#26262B"
-    readonly property color borderSoft: "#1A1A1F"
-    readonly property color gridColor: "#141418"
-    readonly property color textMain: "#F0F0F4"
-    readonly property color text2: "#9A9AA2"
-    readonly property color text3: "#6B6B75"
+    readonly property color raised: "#131315"
+    readonly property color raised2: "#1E1E20"
+    readonly property color chipBg: "#121214"
+    readonly property color border: "#262628"
+    readonly property color borderSoft: "#1C1C1E"
+    readonly property color gridColor: "#131315"
+    readonly property color textMain: "#F2F2F2"
+    readonly property color text2: "#9C9C9E"
+    readonly property color text3: "#6E6E70"
     readonly property color timeText: "#A6A6AE"
 
     readonly property color monthAccent: "#FF453A"
-    readonly property color accent: theme ? theme.accentBright : "#E4E4E8"
-    readonly property color accentText: theme ? theme.accentText : "#DCDCE2"
-    readonly property color accentFill: theme ? theme.active : "#E4E4E8"
+    readonly property color accent: theme ? theme.accentBright : "#E6E6E6"
+    readonly property color accentText: theme ? theme.accentText : "#DEDEDE"
+    readonly property color accentFill: theme ? theme.active : "#E6E6E6"
     readonly property color onAccent: theme ? theme.activeText : "#0A0A0C"
 
     readonly property var monthsShort: ["OCA", "ŞUB", "MAR", "NİS", "MAY", "HAZ", "TEM", "AĞU", "EYL", "EKİ", "KAS", "ARA"]
@@ -61,13 +61,13 @@ Item {
     property string draftRepeat: "none"
     property int draftReminder: 15          // -1 = hatırlatıcı yok
     property bool draftNotifyEnd: true      // etkinlik bitince bildirim
-    property string draftColor: "#E4E4E8"
+    property string draftColor: "#E6E6E6"
 
     readonly property var repeatChoices: ["none", "daily", "weekly", "monthly"]
     readonly property var repeatLabels: ["Yok", "Her gün", "Her hafta", "Her ay"]
     readonly property var alarmChoices: [-1, 0, 15, 60]
     readonly property var alarmLabels: ["Yok", "Zamanında", "15 dk", "1 saat"]
-    readonly property var eventColors: ["#E4E4E8", "#63B3ED", "#68D391", "#F6AD55", "#F87171"]
+    readonly property var eventColors: ["#E6E6E6", "#63B3ED", "#68D391", "#F6AD55", "#F87171"]
 
     anchors.fill: parent
     clip: true
@@ -656,7 +656,7 @@ Item {
 
         Rectangle {
             x: 296; y: 12; width: 26; height: 26; radius: 13
-            color: prevMonthMouse.containsMouse ? "#2A2A30" : root.raised2
+            color: prevMonthMouse.containsMouse ? "#2C2C2F" : root.raised2
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
                 anchors.centerIn: parent
@@ -674,7 +674,7 @@ Item {
         }
         Rectangle {
             x: 328; y: 12; width: 26; height: 26; radius: 13
-            color: nextMonthMouse.containsMouse ? "#2A2A30" : root.raised2
+            color: nextMonthMouse.containsMouse ? "#2C2C2F" : root.raised2
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
                 anchors.centerIn: parent
@@ -729,7 +729,7 @@ Item {
                         width: root.monthCircle; height: root.monthCircle
                         radius: width / 2
                         color: parent.selected ? root.accentFill
-                            : (parent.today ? "#2A2A30" : "transparent")
+                            : (parent.today ? "#2C2C2F" : "transparent")
                     }
                     Text {
                         anchors.centerIn: parent
@@ -817,7 +817,7 @@ Item {
 
         Rectangle {
             x: 0; y: 14; width: 28; height: 28; radius: 14
-            color: prevDayMouse.containsMouse ? "#2A2A30" : root.raised
+            color: prevDayMouse.containsMouse ? "#2C2C2F" : root.raised
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
                 anchors.centerIn: parent
@@ -835,7 +835,7 @@ Item {
         }
         Rectangle {
             x: 580; y: 14; width: 28; height: 28; radius: 14
-            color: nextDayMouse.containsMouse ? "#2A2A30" : root.raised
+            color: nextDayMouse.containsMouse ? "#2C2C2F" : root.raised
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
                 anchors.centerIn: parent
@@ -952,7 +952,7 @@ Item {
                             width: pageLabel.implicitWidth + 20
                             height: 18; radius: 9
                             color: dayPage.todayPage ? root.accentFill
-                                : (dayPage.activePage ? "#2A2A30" : root.raised)
+                                : (dayPage.activePage ? "#2C2C2F" : root.raised)
                             Text {
                                 id: pageLabel
                                 anchors.centerIn: parent
@@ -1582,7 +1582,7 @@ Item {
                 }
                 Rectangle {
                     x: 300; y: 103; width: 38; height: 20; radius: 10
-                    color: root.draftAllDay ? root.accentFill : "#26262B"
+                    color: root.draftAllDay ? root.accentFill : "#262628"
                     Behavior on color { ColorAnimation { duration: 140 } }
                     Rectangle {
                         x: root.draftAllDay ? 18 : 2
@@ -1640,7 +1640,7 @@ Item {
             Rectangle {
                 x: 274; y: 234; width: 78; height: 28; radius: 14
                 visible: root.editMode
-                color: root.deleteArmed ? "#2A2A30" : (delMouse.containsMouse ? root.raised2 : root.raised)
+                color: root.deleteArmed ? "#2C2C2F" : (delMouse.containsMouse ? root.raised2 : root.raised)
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
                     anchors.fill: parent
@@ -1696,7 +1696,7 @@ Item {
                     x: (index % 2) * 112
                     y: 18 + Math.floor(index / 2) * 34
                     width: 104; height: 30; radius: 15
-                    color: picked ? "#2A2A30" : (chipMouse.containsMouse ? root.raised2 : root.raised)
+                    color: picked ? "#2C2C2F" : (chipMouse.containsMouse ? root.raised2 : root.raised)
                     Behavior on color { ColorAnimation { duration: 120 } }
                     Text {
                         anchors.fill: parent
@@ -1732,7 +1732,7 @@ Item {
                     x: (index % 2) * 112
                     y: 110 + Math.floor(index / 2) * 34
                     width: 104; height: 30; radius: 15
-                    color: picked ? "#2A2A30" : (alarmMouse.containsMouse ? root.raised2 : root.raised)
+                    color: picked ? "#2C2C2F" : (alarmMouse.containsMouse ? root.raised2 : root.raised)
                     Behavior on color { ColorAnimation { duration: 120 } }
                     Text {
                         anchors.fill: parent
@@ -1765,7 +1765,7 @@ Item {
             }
             Rectangle {
                 x: 176; y: 190; width: 40; height: 22; radius: 11
-                color: root.draftNotifyEnd ? root.accentFill : "#26262B"
+                color: root.draftNotifyEnd ? root.accentFill : "#262628"
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Rectangle {
                     x: root.draftNotifyEnd ? 20 : 2

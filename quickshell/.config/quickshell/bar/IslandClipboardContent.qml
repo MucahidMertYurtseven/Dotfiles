@@ -140,7 +140,7 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 40
             radius: 10
-            color: theme ? theme.empty : "#141418"
+            color: theme ? theme.empty : "#131315"
             border.width: 1
             border.color: searchField.activeFocus
                 ? (theme ? theme.border : "#4A4A54") : "transparent"
@@ -237,7 +237,7 @@ Item {
                     width: 22
                     height: 22
                     radius: 6
-                    color: closeHover.containsMouse ? (theme ? theme.hover : "#1A1A1F") : "transparent"
+                    color: closeHover.containsMouse ? (theme ? theme.hover : "#1C1C1E") : "transparent"
 
                     Text {
                         anchors.centerIn: parent
@@ -285,7 +285,7 @@ Item {
                         radius: 8
                         color: root.selectedIndex === index
                             ? (theme ? theme.hover : "#2A2A32")
-                            : (rowHover.containsMouse ? (theme ? theme.hover : "#1A1A1F") : "transparent")
+                            : (rowHover.containsMouse ? (theme ? theme.hover : "#1C1C1E") : "transparent")
                         Behavior on color { ColorAnimation { duration: 90 } }
 
                         RowLayout {
@@ -401,8 +401,8 @@ Item {
                 Layout.preferredWidth: 196
                 Layout.fillHeight: true
                 radius: 10
-                color: theme ? theme.empty : "#141418"
-                border.color: theme ? theme.border : "#26262B"
+                color: theme ? theme.empty : "#131315"
+                border.color: theme ? theme.border : "#262628"
                 border.width: 1
                 clip: true
 
@@ -431,7 +431,7 @@ Item {
                         height: 90
                         radius: 10
                         color: root.current ? root.current.color : "transparent"
-                        border.color: theme ? theme.textMuted : "#8E8E96"
+                        border.color: theme ? theme.textMuted : "#909092"
                         border.width: 1
                     }
 
@@ -518,7 +518,7 @@ Item {
                 text: root.status !== ""
                     ? root.status
                     : (ClipboardService.loading ? "Yükleniyor…" : "")
-                color: root.status !== "" ? (theme ? theme.warn : "#E4E4E8") : root.mutedColor
+                color: root.status !== "" ? (theme ? theme.warn : "#E6E6E6") : root.mutedColor
                 font.pixelSize: 9
                 font.family: root.fontFamily
             }
