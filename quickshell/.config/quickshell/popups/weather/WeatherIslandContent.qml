@@ -20,7 +20,7 @@ Item {
     readonly property real cardSize: 144
     readonly property real slotW: 78
     readonly property real sideMargin: 14
-    readonly property real contentH: 328
+    readonly property real contentBottomY: 328
 
     implicitWidth: 640
     implicitHeight: 360
@@ -243,8 +243,8 @@ Item {
     // ---- içerik alanı (tam genişlik) ---------------------------
     Item {
         id: content
-        x: 0; y: 12
-        width: 640; height: root.contentH
+        x: 0; y: 0
+        width: 640; height: root.contentBottomY
         clip: true
 
         // ================= SAYFA 0: BUGÜN + SAATLİK =================
@@ -258,57 +258,73 @@ Item {
             Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
-            // Hero — arka plansız, ortada; sıcaklık ana odak
+            // Hero — tutamaç altından saatlik kartın üstüne (y=16..180), sıkı dikey ortalanmış
             Item {
-                x: root.sideMargin; y: 0; width: 612; height: 172
+                x: root.sideMargin; y: 16; width: 612; height: 164
 
-                ColumnLayout {
+                Column {
                     anchors.centerIn: parent
-                    spacing: 1
+                    width: parent.width
+                    spacing: 0
 
                     Text {
-                        Layout.alignment: Qt.AlignHCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: 17
+                        verticalAlignment: Text.AlignVCenter
                         text: WeatherService.city
                         color: root._bright
                         font.pixelSize: 16
                         font.bold: true
                         font.family: root._font
                     }
+                    Item { width: 1; height: 2 }
                     Text {
-                        Layout.alignment: Qt.AlignHCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: 50
+                        verticalAlignment: Text.AlignVCenter
                         text: WeatherService.temp + "\u00B0"
                         color: root._bright
                         font.pixelSize: 60
                         font.bold: true
                         font.family: root._font
                     }
-                    RowLayout {
-                        Layout.alignment: Qt.AlignHCenter
-                        spacing: 6
-                        Image {
-                            source: root._meteoFill + WeatherService.icon + ".svg"
-                            sourceSize.width: 60
-                            sourceSize.height: 60
-                            width: 22; height: 22
-                            fillMode: Image.PreserveAspectFit
-                            Layout.alignment: Qt.AlignVCenter
-                        }
-                        Text {
-                            text: WeatherService.desc
-                            color: root._text
-                            font.pixelSize: 12
-                            font.bold: true
-                            font.family: root._font
-                        }
-                        Text {
-                            text: "· Hissedilen " + WeatherService.feelsLikeFormatted
-                            color: root._muted
-                            font.pixelSize: 9
-                            font.family: root._font
+                    Item { width: 1; height: 8 }
+                    Item {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        width: conditionRow.implicitWidth
+                        height: 22
+                        RowLayout {
+                            id: conditionRow
+                            anchors.centerIn: parent
+                            spacing: 8
+                            Image {
+                                source: root._meteoFill + WeatherService.icon + ".svg"
+                                sourceSize.width: 60
+                                sourceSize.height: 60
+                                width: 22; height: 22
+                                fillMode: Image.PreserveAspectFit
+                                Layout.alignment: Qt.AlignVCenter
+                            }
+                            Text {
+                                text: WeatherService.desc
+                                color: root._text
+                                font.pixelSize: 12
+                                font.bold: true
+                                font.family: root._font
+                            }
+                            Text {
+                                text: "· Hissedilen " + WeatherService.feelsLikeFormatted
+                                color: root._muted
+                                font.pixelSize: 9
+                                font.family: root._font
+                            }
                         }
                     }
+                    Item { width: 1; height: 6 }
                     Text {
-                        Layout.alignment: Qt.AlignHCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        height: 12
+                        verticalAlignment: Text.AlignVCenter
                         text: WeatherService.forecastMinMax
                         color: root._muted
                         font.pixelSize: 9
@@ -317,9 +333,9 @@ Item {
                 }
             }
 
-            // Saatlik tahmin — kompakt kart, yatay kaydırılabilir
+            // Saatlik tahmin — kompakt kart, yatay kaydırılabilir (y=180..328)
             Rectangle {
-                x: root.sideMargin; y: 178; width: 612; height: 150
+                x: root.sideMargin; y: 180; width: 612; height: 148
                 radius: 16
                 color: root._card
 
@@ -826,7 +842,7 @@ Item {
 
             // 7 günlük tahmin
             Rectangle {
-                x: root.sideMargin; y: 0; width: 322; height: root.contentH
+                x: root.sideMargin; y: 28; width: 322; height: 300
                 radius: 16
                 color: root._card
 
@@ -973,7 +989,7 @@ Item {
 
             // Yağış haritası — karanlık etiketsiz taban + yalnızca radar katmanına blur
             Rectangle {
-                x: 344; y: 0; width: 282; height: root.contentH
+                x: 344; y: 28; width: 282; height: 300
                 radius: 16
                 color: root._card
 
@@ -1059,8 +1075,8 @@ Item {
                             readonly property real px: Math.max(5, Math.min(mapClip.width - 5, pt.x))
                             readonly property real py: Math.max(22, Math.min(mapClip.height - 5, pt.y))
                             visible: (WeatherService.mapTiles || []).length > 0
-                                && pt.x >= 4 && pt.x <= mapClip.width + 4
-                                && pt.y >= 20 && pt.y <= mapClip.height + 4
+                                && pt.x >= 4 && pt.x <= mapClip.width + 8
+                                && pt.y >= 20 && pt.y <= mapClip.height + 20
                                 && modelData.name !== WeatherService.city
                             x: px
                             y: py
@@ -1071,7 +1087,7 @@ Item {
                             }
                             Text {
                                 x: px > mapClip.width - 72 ? -implicitWidth - 5 : 5
-                                y: py > mapClip.height - 30 ? -implicitHeight - 7 : -6
+                                y: py > mapClip.height - 36 ? -implicitHeight - 14 : -6
                                 text: modelData.name
                                 color: "#CCE4E4E8"
                                 font.pixelSize: 9
@@ -1211,7 +1227,7 @@ Item {
 
             Grid {
                 x: root.sideMargin
-                y: 14
+                y: 28
                 columns: 4
                 columnSpacing: 12
                 rowSpacing: 12
@@ -1701,11 +1717,11 @@ Item {
 
     // ---- kenar şeritleri + hover okları ------------------------
     Item {
-        x: 0; y: 12; width: 45; height: root.contentH
+        x: 0; y: 12; width: 45; height: root.contentBottomY - 12
         HoverHandler { id: leftEdgeHover }
     }
     Item {
-        x: 595; y: 12; width: 45; height: root.contentH
+        x: 595; y: 12; width: 45; height: root.contentBottomY - 12
         HoverHandler { id: rightEdgeHover }
     }
 
@@ -1770,7 +1786,8 @@ Item {
 
     Row {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: 343
+        height: 4
+        y: root.contentBottomY + (root.height - root.contentBottomY - height) / 2
         spacing: 5
         Repeater {
             model: 3
