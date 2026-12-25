@@ -17,6 +17,7 @@ Item {
     property Item theme: null
     property int page: 0
     property int hourlyMode: 0   // 0 Durum, 1 Yağış, 2 Rüzgar
+    readonly property real cardSize: 127
 
     implicitWidth: 560
     implicitHeight: 316
@@ -277,12 +278,13 @@ Item {
                     anchors.margins: 14
                     spacing: 6
 
-                    RowLayout {
+                    Item {
                         Layout.fillWidth: true
-                        spacing: 8
+                        Layout.preferredHeight: 28
 
                         ColumnLayout {
-                            Layout.fillWidth: true
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
                             spacing: 0
                             Text {
                                 text: root.hourlyTitle
@@ -301,8 +303,10 @@ Item {
                             }
                         }
 
-                        // Durum / Yağış / Rüzgar kapsülü (solid ikonlar)
+                        // Durum / Yağış / Rüzgar kapsülü — kartın sağ üst köşesinde
                         Rectangle {
+                            anchors.right: parent.right
+                            anchors.top: parent.top
                             width: 104; height: 28; radius: 14
                             color: root._raised
 
@@ -318,7 +322,7 @@ Item {
                                         anchors.centerIn: parent
                                         source: root._icons + modelData + ".svg"
                                         iconSize: 15
-                                        iconColor: root.hourlyMode === index ? "#FFFFFF" : root._muted
+                                        iconColor: root.hourlyMode === index ? "#FFFFFF" : "#8E929B"
                                     }
                                     MouseArea {
                                         anchors.fill: parent
@@ -523,10 +527,11 @@ Item {
                                                 }
                                                 Text {
                                                     Layout.fillWidth: true
-                                                    text: modelData.kind === "sunset" ? "Batış" : "%" + modelData.rain
+                                                    text: modelData.kind === "sunset" ? "Batış"
+                                                        : (modelData.rain > 0 ? "%" + modelData.rain : " ")
                                                     color: modelData.kind === "sunset" ? root._muted : root._blue
                                                     font.pixelSize: 9
-                                                    font.bold: modelData.kind !== "sunset"
+                                                    font.bold: modelData.kind !== "sunset" && modelData.rain > 0
                                                     font.family: root._font
                                                     horizontalAlignment: Text.AlignHCenter
                                                 }
@@ -560,19 +565,19 @@ Item {
                                                     visible: modelData.kind !== "sunset"
                                                     anchors.horizontalCenter: parent.horizontalCenter
                                                     y: 24
-                                                    width: 14; height: 44
+                                                    width: 18; height: 44
                                                     Rectangle {
                                                         anchors.fill: parent
-                                                        radius: 7
+                                                        radius: 9
                                                         color: root._track
                                                     }
                                                     Rectangle {
                                                         anchors.bottom: parent.bottom
                                                         anchors.horizontalCenter: parent.horizontalCenter
-                                                        width: 14
+                                                        width: 18
                                                         height: modelData.rain > 0
-                                                            ? Math.max(5, parent.height * Math.min(1, modelData.rain / 100)) : 0
-                                                        radius: 7
+                                                            ? Math.max(6, parent.height * Math.min(1, modelData.rain / 100)) : 0
+                                                        radius: 9
                                                         gradient: Gradient {
                                                             GradientStop { position: 0.0; color: "#64D2FF" }
                                                             GradientStop { position: 1.0; color: "#0A84FF" }
@@ -580,15 +585,15 @@ Item {
                                                     }
                                                 }
                                                 Row {
-                                                    visible: modelData.kind !== "sunset"
+                                                    visible: modelData.kind !== "sunset" && modelData.rain > 0
                                                     anchors.horizontalCenter: parent.horizontalCenter
                                                     y: 72
                                                     spacing: 2
                                                     ColorizedIcon {
                                                         anchors.verticalCenter: parent.verticalCenter
                                                         source: root._icons + "ui-rain-solid.svg"
-                                                        iconSize: 8
-                                                        iconColor: root._blue
+                                                        iconSize: 9
+                                                        iconColor: root._cyan
                                                     }
                                                     Text {
                                                         text: "%" + modelData.rain
@@ -808,7 +813,8 @@ Item {
                                         Text {
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             y: 21
-                                            text: "%" + (Number(modelData.rainChance) || 0)
+                                            text: (Number(modelData.rainChance) || 0) > 0
+                                                ? "%" + modelData.rainChance : ""
                                             color: root._blue
                                             font.pixelSize: 8
                                             font.bold: true
@@ -931,12 +937,17 @@ Item {
                         blurEnabled: true
                         blur: 0.7
                         blurMax: 22
-                        saturation: 0.35
-                        colorization: 0.35
+                        saturation: 0.2
+                        colorization: 0.7
                         colorizationColor: "#5AC8FA"
                         opacity: 0.6
                     }
 
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: (WeatherService.mapTiles || []).length > 0
+                        color: "#225AC8FA"
+                    }
                     Rectangle {
                         anchors.fill: parent
                         color: "#220A0A0C"
@@ -1085,17 +1096,17 @@ Item {
             Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
             Grid {
-                x: 1
-                y: 31
-                columns: 5
-                columnSpacing: 2
-                rowSpacing: 2
+                x: 14
+                y: 11
+                columns: 4
+                columnSpacing: 8
+                rowSpacing: 8
 
                 // 1) HİSSEDİLEN
                 Rectangle {
-                    width: 110; height: 110; radius: 16; color: root._card
+                    width: root.cardSize; height: root.cardSize; radius: 16; color: root._card
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 10; spacing: 0
+                        anchors.fill: parent; anchors.margins: 12; spacing: 0
                         RowLayout {
                             Layout.preferredHeight: 12
                             spacing: 4
@@ -1183,9 +1194,9 @@ Item {
 
                 // 2) UV
                 Rectangle {
-                    width: 110; height: 110; radius: 16; color: root._card
+                    width: root.cardSize; height: root.cardSize; radius: 16; color: root._card
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 10; spacing: 0
+                        anchors.fill: parent; anchors.margins: 12; spacing: 0
                         RowLayout {
                             Layout.preferredHeight: 12
                             spacing: 4
@@ -1249,9 +1260,9 @@ Item {
 
                 // 3) RÜZGAR — dış halkada kesilmiş ok + ferah K/D/G/B
                 Rectangle {
-                    width: 110; height: 110; radius: 16; color: root._card
+                    width: root.cardSize; height: root.cardSize; radius: 16; color: root._card
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 10; spacing: 0
+                        anchors.fill: parent; anchors.margins: 12; spacing: 0
                         RowLayout {
                             Layout.preferredHeight: 12
                             spacing: 4
@@ -1271,7 +1282,7 @@ Item {
                             Canvas {
                                 id: windDial
                                 anchors.centerIn: parent
-                                width: 62; height: 62
+                                width: 76; height: 76
                                 property real deg: (Number(WeatherService.windDegree) || 0) + 180
                                 property color tickColor: "#3A3A42"
                                 property color textColor: root._muted
@@ -1289,23 +1300,23 @@ Item {
                                     ctx.lineWidth = 1
                                     for (var i = 0; i < 36; i++) {
                                         var a = i * Math.PI / 18
-                                        var r1 = 26, r2 = (i % 3 === 0) ? 30 : 28
+                                        var r1 = 32, r2 = (i % 3 === 0) ? 37 : 35
                                         ctx.beginPath()
                                         ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1)
                                         ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2)
                                         ctx.stroke()
                                     }
                                     ctx.fillStyle = textColor
-                                    ctx.font = "bold 8px " + fontName
+                                    ctx.font = "bold 9px " + fontName
                                     ctx.textAlign = "center"
                                     ctx.textBaseline = "middle"
-                                    ctx.fillText("K", cx, cy - 19)
-                                    ctx.fillText("D", cx + 19, cy)
-                                    ctx.fillText("G", cx, cy + 19)
-                                    ctx.fillText("B", cx - 19, cy)
+                                    ctx.fillText("K", cx, cy - 23)
+                                    ctx.fillText("D", cx + 23, cy)
+                                    ctx.fillText("G", cx, cy + 23)
+                                    ctx.fillText("B", cx - 23, cy)
                                     // Ok yalnız dış halkada (metin çevresinde kesik)
                                     var rad = (deg - 90) * Math.PI / 180
-                                    var rTail = 22, rTip = 28.5
+                                    var rTail = 27, rTip = 35
                                     var x0 = cx + Math.cos(rad) * rTail, y0 = cy + Math.sin(rad) * rTail
                                     var x1 = cx + Math.cos(rad) * rTip, y1 = cy + Math.sin(rad) * rTip
                                     ctx.strokeStyle = arrowColor
@@ -1331,12 +1342,12 @@ Item {
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: WeatherService.windSpeed
-                                    color: root._bright; font.pixelSize: 13; font.bold: true; font.family: root._font
+                                    color: root._bright; font.pixelSize: 16; font.bold: true; font.family: root._font
                                 }
                                 Text {
                                     Layout.alignment: Qt.AlignHCenter
                                     text: "km/sa"
-                                    color: root._muted; font.pixelSize: 7; font.family: root._font
+                                    color: root._muted; font.pixelSize: 8; font.family: root._font
                                 }
                             }
                         }
@@ -1352,9 +1363,9 @@ Item {
 
                 // 4) AY EVRESİ — dairesel maskeli, kenarı karta yumuşak geçen ay
                 Rectangle {
-                    width: 110; height: 110; radius: 16; color: root._card
+                    width: root.cardSize; height: root.cardSize; radius: 16; color: root._card
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 10; spacing: 0
+                        anchors.fill: parent; anchors.margins: 12; spacing: 0
                         RowLayout {
                             Layout.preferredHeight: 12
                             spacing: 4
@@ -1373,13 +1384,13 @@ Item {
                             Layout.fillHeight: true
                             Item {
                                 anchors.centerIn: parent
-                                width: 42; height: 42
+                                width: 54; height: 54
                                 Image {
                                     id: moonImg
                                     anchors.fill: parent
                                     source: Quickshell.shellDir + "/bar/images/moon/" + WeatherService.moonPhaseImage
-                                    sourceSize.width: 120
-                                    sourceSize.height: 120
+                                    sourceSize.width: 160
+                                    sourceSize.height: 160
                                     fillMode: Image.PreserveAspectCrop
                                     visible: false
                                     layer.enabled: true
@@ -1388,7 +1399,7 @@ Item {
                                 Rectangle {
                                     id: moonMask
                                     anchors.fill: parent
-                                    radius: 21
+                                    radius: 27
                                     color: "black"
                                     visible: false
                                     layer.enabled: true
@@ -1406,7 +1417,7 @@ Item {
                                 RadialGradient {
                                     anchors.fill: parent
                                     gradient: Gradient {
-                                        GradientStop { position: 0.68; color: "transparent" }
+                                        GradientStop { position: 0.6; color: "transparent" }
                                         GradientStop { position: 1.0; color: root._card }
                                     }
                                 }
@@ -1431,9 +1442,9 @@ Item {
 
                 // 5) GÜN BATIMI — üstü parlak / altı soluk sinüs + ufuk; doğuş en altta
                 Rectangle {
-                    width: 110; height: 110; radius: 16; color: root._card
+                    width: root.cardSize; height: root.cardSize; radius: 16; color: root._card
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 10; spacing: 0
+                        anchors.fill: parent; anchors.margins: 12; spacing: 0
                         RowLayout {
                             Layout.preferredHeight: 12
                             spacing: 4
@@ -1448,9 +1459,9 @@ Item {
                             }
                         }
                         Text {
-                            Layout.topMargin: 3
+                            Layout.topMargin: 4
                             text: WeatherService.sunset24h
-                            color: root._bright; font.pixelSize: 18; font.bold: true; font.family: root._font
+                            color: root._bright; font.pixelSize: 20; font.bold: true; font.family: root._font
                         }
                         Canvas {
                             Layout.fillWidth: true
@@ -1502,77 +1513,16 @@ Item {
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             text: "Doğuş " + WeatherService.sunrise24h
-                            color: root._muted; font.pixelSize: 8; font.family: root._font
-                        }
-                    }
-                }
-
-                // 6) ORTALAMA — dereceler sağa yaslı
-                Rectangle {
-                    width: 110; height: 110; radius: 16; color: root._card
-                    ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 10; spacing: 0
-                        RowLayout {
-                            Layout.preferredHeight: 12
-                            spacing: 4
-                            ColorizedIcon {
-                                source: root._icons + "ui-average.svg"
-                                iconSize: 12; iconColor: root._muted
-                            }
-                            Text {
-                                Layout.fillWidth: true; text: "ORTALAMA"
-                                color: root._muted; font.pixelSize: 8; font.bold: true
-                                font.letterSpacing: 0.3; font.family: root._font; elide: Text.ElideRight
-                            }
-                        }
-                        Text {
-                            Layout.topMargin: 4
-                            text: (root.todayDiff > 0 ? "+" : "") + root.todayDiff + "\u00B0"
-                            color: root._bright; font.pixelSize: 18; font.bold: true; font.family: root._font
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            Layout.topMargin: 1
-                            text: root.todayDiff > 0 ? "Günlük ort. üstü"
-                                : (root.todayDiff < 0 ? "Günlük ort. altı" : "Günlük ortalamada")
-                            color: root._muted; font.pixelSize: 8; font.family: root._font
-                            elide: Text.ElideRight
-                        }
-                        Item { Layout.fillHeight: true }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                text: "Bugün Y:"
-                                color: root._muted; font.pixelSize: 8; font.family: root._font
-                            }
-                            Item { Layout.fillWidth: true }
-                            Text {
-                                text: (root.weekDays.length > 0 ? root.weekDays[0].max : "-") + "\u00B0"
-                                color: root._text; font.pixelSize: 8; font.bold: true; font.family: root._font
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                text: "Ort. Y:"
-                                color: root._muted; font.pixelSize: 8; font.family: root._font
-                            }
-                            Item { Layout.fillWidth: true }
-                            Text {
-                                text: WeatherService.avgHigh + "\u00B0"
-                                color: root._text; font.pixelSize: 8; font.bold: true; font.family: root._font
-                            }
+                            color: root._muted; font.pixelSize: 9; font.family: root._font
                         }
                     }
                 }
 
                 // 7) YAĞIŞ
                 Rectangle {
-                    width: 110; height: 110; radius: 16; color: root._card
+                    width: root.cardSize; height: root.cardSize; radius: 16; color: root._card
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 10; spacing: 0
+                        anchors.fill: parent; anchors.margins: 12; spacing: 0
                         RowLayout {
                             Layout.preferredHeight: 12
                             spacing: 4
@@ -1610,6 +1560,7 @@ Item {
                 // 8) GÖRÜŞ
                 WeatherMetric {
                     theme: root.theme
+                    cardSize: root.cardSize
                     icon: "ui-eye"
                     label: "GÖRÜŞ"
                     value: WeatherService.visibility
@@ -1620,115 +1571,14 @@ Item {
                 // 9) NEM
                 WeatherMetric {
                     theme: root.theme
+                    cardSize: root.cardSize
                     icon: "ui-humidity"
                     label: "NEM"
                     value: "%" + WeatherService.humidity
                     sub: "Çiy noktası şu an " + WeatherService.dewPoint + "\u00B0"
                 }
 
-                // 10) BASINÇ — büyük yay kadranı, ortada ok + 1.014 hPa, altta Düşük/Yüksek
-                Rectangle {
-                    width: 110; height: 110; radius: 16; color: root._card
-                    ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 10; spacing: 0
-                        RowLayout {
-                            Layout.preferredHeight: 12
-                            spacing: 4
-                            ColorizedIcon {
-                                source: root._icons + "ui-pressure.svg"
-                                iconSize: 12; iconColor: root._muted
-                            }
-                            Text {
-                                Layout.fillWidth: true; text: "BASINÇ"
-                                color: root._muted; font.pixelSize: 8; font.bold: true
-                                font.letterSpacing: 0.3; font.family: root._font; elide: Text.ElideRight
-                            }
-                        }
-                        Item {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            Canvas {
-                                id: pressureGauge
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.top: parent.top
-                                width: 86; height: 60
-                                property real value: Number(WeatherService.pressure) || 1013
-                                property color trackColor: "#3A3A42"
-                                property color activeColor: root._bright
-                                onValueChanged: requestPaint()
-                                onWidthChanged: requestPaint()
-                                onHeightChanged: requestPaint()
-                                onPaint: {
-                                    var ctx = getContext("2d")
-                                    ctx.clearRect(0, 0, width, height)
-                                    var cx = width / 2, cy = 32
-                                    var r = 24
-                                    var start = Math.PI * 0.75
-                                    var sweep = Math.PI * 1.5
-                                    var frac = Math.max(0, Math.min(1, (value - 980) / 60))
-                                    var n = 36
-                                    for (var i = 0; i <= n; i++) {
-                                        var t = i / n
-                                        var a = start + sweep * t
-                                        var active = t <= frac
-                                        ctx.strokeStyle = active ? activeColor : trackColor
-                                        ctx.lineWidth = active ? 2 : 1.2
-                                        var r1 = r + 4
-                                        var r2 = r - (active ? 1 : 0)
-                                        ctx.beginPath()
-                                        ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1)
-                                        ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2)
-                                        ctx.stroke()
-                                    }
-                                }
-                            }
-                            ColumnLayout {
-                                anchors.centerIn: parent
-                                spacing: 0
-                                Text {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: WeatherService.pressureTrend === "down" ? "↓" : "↑"
-                                    color: root._bright
-                                    font.pixelSize: 9
-                                    font.bold: true
-                                    font.family: root._font
-                                }
-                                RowLayout {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    spacing: 1
-                                    Text {
-                                        text: root.formatPressure(WeatherService.pressure)
-                                        color: root._bright
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                        font.family: root._font
-                                    }
-                                    Text {
-                                        text: "hPa"
-                                        color: root._muted
-                                        font.pixelSize: 7
-                                        font.family: root._font
-                                        Layout.alignment: Qt.AlignBottom
-                                        Layout.bottomMargin: 1
-                                    }
-                                }
-                            }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 0
-                            Text {
-                                text: "Düşük"
-                                color: root._muted; font.pixelSize: 8; font.family: root._font
-                            }
-                            Item { Layout.fillWidth: true }
-                            Text {
-                                text: "Yüksek"
-                                color: root._muted; font.pixelSize: 8; font.family: root._font
-                            }
-                        }
-                    }
-                }
+
             }
         }
     }
