@@ -330,7 +330,7 @@ Item {
             iconSize: ctl.iconSize
             iconColor: !ctl.available ? "#4C4C4E"
                 : ctl.active ? "#FFFFFF"
-                : (ctlMouse.containsMouse ? "#F2F2F2" : "#B2B2B2")
+                : (ctlMouse.containsMouse ? "#F2F2F2" : "#C6C6C6")
         }
         Rectangle {
             visible: ctl.active && !ctl.badge
