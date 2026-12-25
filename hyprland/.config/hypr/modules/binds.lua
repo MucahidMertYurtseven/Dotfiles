@@ -87,6 +87,17 @@ hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO
 hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("$HOME/.local/bin/qs-core ctl audio_mute_toggle"), { locked = true })
 hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true, repeating = true })
 
+-- Medya tuşları (Bluetooth AVRCP / klavye)
+-- media-ctl: çalan oynatıcıyı seçer; arka plandaki duraklatılmış YouTube
+-- sekmesi yerine o an çalan uygulamayı (öncelikle ytm_rs) hedefler.
+hl.bind("XF86AudioPlay",        hl.dsp.exec_cmd("$HOME/.local/bin/media-ctl play-pause"), { locked = true })
+hl.bind("XF86AudioPause",       hl.dsp.exec_cmd("$HOME/.local/bin/media-ctl play-pause"), { locked = true })
+hl.bind("XF86AudioNext",        hl.dsp.exec_cmd("$HOME/.local/bin/media-ctl next"),       { locked = true })
+hl.bind("XF86AudioPrev",        hl.dsp.exec_cmd("$HOME/.local/bin/media-ctl previous"),   { locked = true })
+hl.bind("XF86AudioStop",        hl.dsp.exec_cmd("$HOME/.local/bin/media-ctl stop"),       { locked = true })
+hl.bind("XF86AudioForward",     hl.dsp.exec_cmd("$HOME/.local/bin/media-ctl position 5+"), { locked = true, repeating = true })
+hl.bind("XF86AudioRewind",      hl.dsp.exec_cmd("$HOME/.local/bin/media-ctl position 5-"), { locked = true, repeating = true })
+
 --Parlaklık Kontrolü
 hl.bind("XF86MonBrightnessUp",   hl.dsp.exec_cmd("$HOME/.local/bin/qs-core ctl brightness_step 5"),  { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("$HOME/.local/bin/qs-core ctl brightness_step -5"), { locked = true, repeating = true })

@@ -1,4 +1,5 @@
 [Desktop Entry]
+X-GNOME-Autostart-enabled=false
 Actions=new-window;new-private-window;profilemanager;
 Categories=Network;WebBrowser;
 Comment=Experience tranquillity while browsing the web without people tracking you!
