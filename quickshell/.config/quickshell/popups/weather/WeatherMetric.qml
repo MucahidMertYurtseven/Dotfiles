@@ -7,7 +7,7 @@ import qs.components
 Rectangle {
     id: root
     property Item theme: null
-    property real cardSize: 153
+    property real cardSize: 144
     property string icon: ""
     property string label: ""
     property string value: ""
@@ -27,17 +27,17 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 14
+        anchors.margins: 12
         spacing: 0
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 14
-            spacing: 5
+            Layout.preferredHeight: 13
+            spacing: 4
             ColorizedIcon {
                 visible: root.icon !== ""
                 source: root.icon !== "" ? root._icons + root.icon + ".svg" : ""
-                iconSize: 14
+                iconSize: 13
                 iconColor: root._muted
             }
             Text {
@@ -54,12 +54,12 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 5
+            Layout.topMargin: 4
             spacing: 2
             Text {
                 text: root.value
                 color: root._bright
-                font.pixelSize: 23
+                font.pixelSize: 22
                 font.bold: true
                 font.family: root._font
             }
@@ -78,7 +78,7 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
-            Layout.topMargin: 3
+            Layout.topMargin: 2
             visible: root.sub !== ""
             text: root.sub
             color: root._muted

@@ -457,9 +457,15 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
         let rain_i = om_round(om_num(hrain.get(i).unwrap_or(&json!(0))));
         let is_day_i = om_round(om_num(hday.get(i).unwrap_or(&json!(1)))) == 1;
         let wet_code = is_wet_wmo(code);
-        let rainy = wet_code || rain_i >= 25;
-        // Yağış kodu yoksa ama ihtimal >= 25 ise sağanak ikonu göster.
-        let icon_code = if rainy && !wet_code { 61 } else { code };
+        // Yağış kodu olsa bile yağış ihtimali 0 ise ikonu bulutluya düşür (ikon/% çelişkisi yok).
+        let rainy = (wet_code && rain_i > 0) || rain_i >= 25;
+        let icon_code = if wet_code && rain_i <= 0 {
+            3
+        } else if rain_i >= 25 && !wet_code {
+            61
+        } else {
+            code
+        };
         hours.push(json!({
             "time": hm_from_iso(htime.get(i).and_then(|v| v.as_str()).unwrap_or("")),
             "temp": om_round(om_num(htemp.get(i).unwrap_or(&json!(0)))),
