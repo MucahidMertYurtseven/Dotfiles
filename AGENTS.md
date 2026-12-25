@@ -42,6 +42,38 @@ git diff -- \
 
 ---
 
+## 1C. KİLİTLİ POPUP DAVRANIŞI — ANİMASYONLAR + DIŞ TIKLAMAYLA KAPATMA
+
+Kullanıcının beğendiği mevcut popup animasyonları ve ekranın herhangi bir yerine (popup'ın sağına/soluna, bar dışına) tıklayınca popup'ın kapanması **kilitlidir** (**git etiketi `popup-kilit`**). Kullanıcının açık onayı olmadan değiştirilmez; onaylı işte yalnızca hedeflenen kapsamda kal ve commit öncesi doğrula:
+
+```bash
+cd ~/dotfiles
+python3 docs/check_popup_lock.py
+git diff -- \
+  quickshell/.config/quickshell/shell.qml \
+  quickshell/.config/quickshell/bar/DynamicIsland.qml \
+  quickshell/.config/quickshell/popups/ControlCenterPopup.qml \
+  quickshell/.config/quickshell/services/AppState.qml \
+  qs-core/src/modules/geometry.rs \
+  qs-core/src/modules/input.rs
+```
+
+Kilitli dosyalar/bölümler: `shell.qml` (ada/popup pencereleri, `popupOpenAnim`/`popupCloseAnim`, `popupItem`, `_publishIslandRect`/`_publishRect`, `closeIfPopup`/`closeActivePopup`/`openPopup`, `mask`, `keyboardFocus`, Escape `Shortcut`'ları), `DynamicIsland.qml` (`Behavior` morph blokları, `contentDelay`, `expandedHost`, `Keys.onEscapePressed`, `closeHandle`), `ControlCenterPopup.qml` (`capsule`/`pageClip`, `capsuleOpenAnim`/`contentOpenAnim`/`capsuleCloseAnim`, `_animateOpen`/`_animateClose`, `closePanel`), `AppState.qml` (`activePopup`/`popupScreen`/`lastClosedPopup`/`lastClosedAt`/`popupOpenedAt`), `qs-core/src/modules/geometry.rs` (tam dosya) ve `qs-core/src/modules/input.rs` (dış tıklama/ESC/dokunma olayları + `maybe_close`/`close`).
+
+**Popup animasyonları (değerleri değiştirme):**
+- **Ada içi tüm yüzler** (takvim, adaya gömülü medya, launcher, hava durumu, duvar kağıdı, pano) tek morph: `DynamicIsland` `Behavior on width/height/cornerRadius/anchorShift` → **400 ms `Easing.OutBack`, `overshoot: 0.92`**. İçerik `contentDelay` **200 ms** sonra belirir, `expandedHost` opacity **200 ms**; kapanışta aynı `Behavior` ile 32 px'e döner. Yüze özel animasyon ekleme (takvimdeki `TimeWheel`/`addPanel` mikro animasyonları hariç, bkz. §2.12).
+- **Kontrol Merkezi** (ayrı `quickshell:popup` penceresi): `capsule` başlangıç `scale: 0.82, y: -8`; `capsuleOpenAnim` scale `0.82→1` ve y `-8→0` **400 ms `Easing.OutBack`, `overshoot: 1.4`**; `contentOpenAnim` **60 ms** bekleme + `pageClip` opacity `0→1` **180 ms `Easing.OutCubic`**; `capsuleCloseAnim` scale `1→0.88` + opacity `1→0` **160 ms `Easing.InCubic`**; `capsule` `Behavior on height` **400 ms OutBack 1.4** (sayfa yüksekliği `AppState.controlCenterPageHeight()`). `_animateOpen()/_animateClose()` `onVisibleChanged`'den tetiklenir; `shell.qml` genel `popupOpenAnim`/`popupCloseAnim`'i controlcenter için bilinçli olarak devre dışıdır.
+- **Genel popup penceresi** (`_inIsland` olmayan popup'lar): `popupItem` açılış `scale 0.92→1` **280 ms OutBack `overshoot: 1.15`** + opacity `0→1` **170 ms OutCubic**; kapanış `scale 1→0.96` **140 ms InCubic** + opacity `1→0` **120 ms**. `popupItem` varsayılanı `scale: 0.88`, `transformOrigin: Item.Top`.
+
+**Dış tıklamayla kapatma (tek kaynak: `qs-core` evdev, `HyprlandFocusGrab` yasak):**
+- `geometry.rs` `outside(rects, x, y, margin)`: `rects` boşsa `false`; **`y < 60.0` üst bar bandı asla kapatmaz** (bar kontrolleri popup'ı kapatmaz); her rect için `[x-margin, x+w+margin] × [y-margin, y+h+margin]` içi `false`, dışı `true`. `close_event` → `{"action":"close","type":popup_type,"screen":screen}`; `update`/`clear` `"popup"`/`"island"` kind'larını yönetir; `snapshot` `popup_type`/`screen`/`opened_at` taşır.
+- `input.rs`: fare sol/sağ/orta tuşu (`value==1`) → `cursor_pos` + `maybe_close(x, y, 0.0)`; dokunmatik tek parmak tap (`TAP_MAX_MS=1200`, `TAP_MAX_PX=30.0`) ve doğrudan dokunma (`TOUCH_MARGIN=6.0`) → `maybe_close(x, y, 6.0)`; `Esc` → rect varsa snapshot'taki tür/ekranı kapatır. `maybe_close` yalnız `rects` dolu ve `outside` ise `hub.publish("popup", close_event(typ, screen))` yapar. Bu eşikleri/olay zincirini değiştirme, `HyprlandFocusGrab` ekleme.
+- `shell.qml` `CoreClient`: `topic === "popup" && data.action === "close"` → `closeIfPopup(type, screen)`; yalnız `AppState.activePopup === name` ve `(!screen || AppState.popupScreen === screen)` ise `closeActivePopup()` çağrılır. `closeActivePopup()` `lastClosedPopup`/`lastClosedAt = Date.now()` yazar, `activePopup = ""` yapar. `openPopup(name, screen)` aynı isim+ekranda toggle eder; `lastClosedPopup === name && Date.now() - lastClosedAt < 300` ise aynı tıklamanın popup'ı yeniden açmasını engeller (korumayı silme); `popupOpenedAt = Date.now()`.
+- **Rect yayını:** ada `_publishIslandRect()` popup ekranı değilse veya ada genişlememişse `rect_clear {kind:"island"}`; değilse `rect_update {kind:"island", type: activePopup, screen, x/y/w/h, opened_at: popupOpenedAt}` (`x = modelData.x + margins.left + island.x`, `y = modelData.y + 46 + margins.top + island.y`), width/height değişiminde **60 ms** `rectTimer` debounce, `expanded`/`activePopup` değişiminde tetik. Popup penceresi `_publishRect()` `kind:"popup"` gönderir (controlcenter için `ox=4, ow=304, oh=AppState.controlCenterHeight`); görünürlük kapanınca `rect_clear {kind:"popup"}`, `activePopup`/`controlCenterHeight` değişiminde yeniden yayınlar.
+- **Pencere/maske/fokus:** island 1400×640 üst sınır, `margins.top: -44`, `exclusiveZone: 0`, `ExclusionMode.Ignore`, `WlrLayer.Overlay`, `WlrLayershell.namespace: "quickshell:island"`, `mask: Region { item: island }`; popup penceresi `exclusiveZone: 0`, `quickshell:popup`, Overlay. Ada `keyboardFocus`: kapalıyken `None`; `launcher`/`calendar`/`wallpaper`/`clipboard` → `Exclusive`; diğer açık yüzler → `OnDemand`. Escape zinciri: ada `Shortcut` (`enabled: island.expanded && !(island.calendarAddOpen)`), `DynamicIsland.Keys.onEscapePressed`, popupWindow `Shortcut`, `popupItem.Keys.onEscapePressed` + `Keys.onPressed`, `ControlCenterPopup.closePanel()`.
+
+---
+
 ## 2. DEĞİŞMEZ TASARIM VE TEKNİK KURALLAR
 
 ### 2.1 Bento renk paleti (opak monokrom)
@@ -189,6 +221,9 @@ cd ~/dotfiles && git diff -- \
 
 # 5) Kendi bıraktığın değişiklikler dışında çalışma dizini kirli olmasın
 git status --short   # kullanıcının mevcut değişikliklerini revert etme
+
+# 6) Popup kilidi (animasyonlar + dış tıklamayla kapatma): OK çıktısı vermeli
+python3 ~/dotfiles/docs/check_popup_lock.py
 ```
 
 Ek kontroller:
