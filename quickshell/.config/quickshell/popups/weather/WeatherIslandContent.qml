@@ -21,6 +21,8 @@ Item {
     readonly property real slotW: 78
     readonly property real sideMargin: 14
     readonly property real contentBottomY: 328
+    readonly property int motionDuration: 400
+    readonly property real motionOvershoot: 0.92
 
     implicitWidth: 640
     implicitHeight: 360
@@ -156,6 +158,31 @@ Item {
         return String(Math.round(Number(v) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
     }
 
+    // Yatay saatlik şerit: dikey tekerlek ve yatay trackpad hareketi; güvenli clamp.
+    function applyHourlyWheel(event) {
+        var dx = 0
+        var horizontal = false
+        if (event.pixelDelta && event.pixelDelta.x !== 0) {
+            dx = event.pixelDelta.x
+            horizontal = true
+        } else if (event.angleDelta && event.angleDelta.x !== 0) {
+            dx = event.angleDelta.x * 0.9
+            horizontal = true
+        }
+        if (!horizontal) {
+            if (event.pixelDelta && event.pixelDelta.y !== 0) {
+                dx = -event.pixelDelta.y
+            } else if (event.angleDelta) {
+                dx = -event.angleDelta.y * 0.9
+            }
+        }
+        if (dx !== 0 && hourlyFlick) {
+            var maxX = Math.max(0, hourlyFlick.contentWidth - hourlyFlick.width)
+            hourlyFlick.contentX = Math.max(0, Math.min(maxX, hourlyFlick.contentX + dx))
+        }
+        if (event) event.accepted = true
+    }
+
     // Saatlik dilimler: Şimdi + 24 saat; gün batımı ve ertesi sabah gün doğumu sırayla eklenir
     function buildSlots(mode) {
         var out = []
@@ -260,8 +287,20 @@ Item {
             enabled: root.page === 0
             opacity: root.page === 0 ? 1 : 0
             x: root.page === 0 ? 0 : (root.page < 0 ? 14 : -14)
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-            Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: root.motionDuration
+                    easing.type: Easing.OutBack
+                    easing.overshoot: root.motionOvershoot
+                }
+            }
+            Behavior on x {
+                NumberAnimation {
+                    duration: root.motionDuration
+                    easing.type: Easing.OutBack
+                    easing.overshoot: root.motionOvershoot
+                }
+            }
 
             // Hero — tutamaç altından saatlik kartın üstüne (y=16..180), sıkı dikey ortalanmış
             Item {
@@ -452,7 +491,9 @@ Item {
                                 // Yağış sekmesi: tüm sütunlar boyunca tek ince kesikli taban çizgisi
                                 Canvas {
                                     id: precipBaseline
-                                    visible: root.hourlyMode === 1
+                                    opacity: root.hourlyMode === 1 ? 1 : 0
+                                    visible: opacity > 0
+                                    Behavior on opacity { NumberAnimation { duration: root.motionDuration; easing.type: Easing.OutBack; easing.overshoot: root.motionOvershoot } }
                                     width: hourlyContent.width
                                     height: hourlyContent.height
                                     onWidthChanged: requestPaint()
@@ -474,7 +515,9 @@ Item {
                                 // Rüzgar hız eğrisi + noktalar + saat ayraçları
                                 Canvas {
                                     id: windCurve
-                                    visible: root.hourlyMode === 2
+                                    opacity: root.hourlyMode === 2 ? 1 : 0
+                                    visible: opacity > 0
+                                    Behavior on opacity { NumberAnimation { duration: root.motionDuration; easing.type: Easing.OutBack; easing.overshoot: root.motionOvershoot } }
                                     width: hourlyContent.width
                                     height: hourlyContent.height
                                     property var speeds: root.windSpeeds
@@ -567,7 +610,24 @@ Item {
 
                                             // ---- DURUM ----
                                             ColumnLayout {
-                                                visible: root.hourlyMode === 0
+                                                opacity: root.hourlyMode === 0 ? 1 : 0
+                                                visible: opacity > 0
+                                                scale: root.hourlyMode === 0 ? 1 : 0.96
+                                                transformOrigin: Item.Center
+                                                Behavior on opacity {
+                                                    NumberAnimation {
+                                                        duration: root.motionDuration
+                                                        easing.type: Easing.OutBack
+                                                        easing.overshoot: root.motionOvershoot
+                                                    }
+                                                }
+                                                Behavior on scale {
+                                                    NumberAnimation {
+                                                        duration: root.motionDuration
+                                                        easing.type: Easing.OutBack
+                                                        easing.overshoot: root.motionOvershoot
+                                                    }
+                                                }
                                                 anchors.centerIn: parent
                                                 width: parent.width - 4
                                                 spacing: 2
@@ -634,7 +694,24 @@ Item {
 
                                             // ---- YAĞIŞ — geniş blok barlar ----
                                             Item {
-                                                visible: root.hourlyMode === 1
+                                                opacity: root.hourlyMode === 1 ? 1 : 0
+                                                visible: opacity > 0
+                                                scale: root.hourlyMode === 1 ? 1 : 0.96
+                                                transformOrigin: Item.Center
+                                                Behavior on opacity {
+                                                    NumberAnimation {
+                                                        duration: root.motionDuration
+                                                        easing.type: Easing.OutBack
+                                                        easing.overshoot: root.motionOvershoot
+                                                    }
+                                                }
+                                                Behavior on scale {
+                                                    NumberAnimation {
+                                                        duration: root.motionDuration
+                                                        easing.type: Easing.OutBack
+                                                        easing.overshoot: root.motionOvershoot
+                                                    }
+                                                }
                                                 anchors.fill: parent
 
                                                 Text {
@@ -753,7 +830,24 @@ Item {
 
                                             // ---- RÜZGAR ----
                                             Item {
-                                                visible: root.hourlyMode === 2
+                                                opacity: root.hourlyMode === 2 ? 1 : 0
+                                                visible: opacity > 0
+                                                scale: root.hourlyMode === 2 ? 1 : 0.96
+                                                transformOrigin: Item.Center
+                                                Behavior on opacity {
+                                                    NumberAnimation {
+                                                        duration: root.motionDuration
+                                                        easing.type: Easing.OutBack
+                                                        easing.overshoot: root.motionOvershoot
+                                                    }
+                                                }
+                                                Behavior on scale {
+                                                    NumberAnimation {
+                                                        duration: root.motionDuration
+                                                        easing.type: Easing.OutBack
+                                                        easing.overshoot: root.motionOvershoot
+                                                    }
+                                                }
                                                 anchors.fill: parent
 
                                                 Text {
@@ -822,13 +916,10 @@ Item {
                             }
 
                             WheelHandler {
-                                onWheel: (event) => {
-                                    var d = event.pixelDelta.y !== 0
-                                        ? event.pixelDelta.y : event.angleDelta.y
-                                    var maxX = Math.max(0, hourlyFlick.contentWidth - hourlyFlick.width)
-                                    hourlyFlick.contentX = Math.max(0, Math.min(maxX, hourlyFlick.contentX - d))
-                                    event.accepted = true
-                                }
+                                id: hourlyWheel
+                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                blocking: true
+                                onWheel: (event) => root.applyHourlyWheel(event)
                             }
                         }
 
@@ -872,8 +963,20 @@ Item {
             enabled: root.page === 1
             opacity: root.page === 1 ? 1 : 0
             x: root.page === 1 ? 0 : (root.page < 1 ? 14 : -14)
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-            Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: root.motionDuration
+                    easing.type: Easing.OutBack
+                    easing.overshoot: root.motionOvershoot
+                }
+            }
+            Behavior on x {
+                NumberAnimation {
+                    duration: root.motionDuration
+                    easing.type: Easing.OutBack
+                    easing.overshoot: root.motionOvershoot
+                }
+            }
 
             // 7 günlük tahmin
             Rectangle {
@@ -1255,8 +1358,20 @@ Item {
             enabled: root.page === 2
             opacity: root.page === 2 ? 1 : 0
             x: root.page === 2 ? 0 : (root.page < 2 ? 14 : -14)
-            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
-            Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: root.motionDuration
+                    easing.type: Easing.OutBack
+                    easing.overshoot: root.motionOvershoot
+                }
+            }
+            Behavior on x {
+                NumberAnimation {
+                    duration: root.motionDuration
+                    easing.type: Easing.OutBack
+                    easing.overshoot: root.motionOvershoot
+                }
+            }
 
             Grid {
                 x: root.sideMargin
