@@ -24,6 +24,7 @@ Item {
     signal mediaClicked()
     signal weatherClicked()
     signal closeRequested()
+    signal faceSelected(int face)
 
     readonly property string activeName: isPopupScreen ? AppState.activePopup : ""
     readonly property bool expanded: activeName === "calendar"
@@ -80,6 +81,56 @@ Item {
             root.closeRequested()
             event.accepted = true
         }
+    }
+    Keys.onPressed: (event) => {
+        if (!root.expanded)
+            return
+        var name = root.activeName
+        if (name === "launcher" || name === "wallpaper" || name === "clipboard")
+            return
+        if (name === "calendar" && root.calendarAddOpen)
+            return
+        var key = event.key
+        if (key === Qt.Key_H || key === Qt.Key_Left) {
+            root._navigateIslandPage(-1)
+            event.accepted = true
+        } else if (key === Qt.Key_L || key === Qt.Key_Right) {
+            root._navigateIslandPage(1)
+            event.accepted = true
+        } else if (key === Qt.Key_J || key === Qt.Key_Down) {
+            if (root._navigateIslandSubpage(1))
+                event.accepted = true
+        } else if (key === Qt.Key_K || key === Qt.Key_Up) {
+            if (root._navigateIslandSubpage(-1))
+                event.accepted = true
+        }
+    }
+    function _islandOrderIndex(name) {
+        if (name === "island-weather") return 0
+        if (name === "island-media") return 1
+        if (name === "calendar") return 2
+        return -1
+    }
+    function _navigateIslandPage(delta) {
+        var idx = root._islandOrderIndex(root.activeName)
+        if (idx < 0) return
+        var next = (idx + delta + 3) % 3
+        if (next === 0) root.weatherClicked()
+        else if (next === 1) root.mediaClicked()
+        else root.clockClicked()
+    }
+    function _navigateIslandSubpage(delta) {
+        if (root.activeName === "island-weather" && weatherIslandLoader.item) {
+            var item = weatherIslandLoader.item
+            if (item.islandPage !== undefined)
+                item.islandPage = (item.islandPage + (delta > 0 ? 1 : -1) + 3) % 3
+            return true
+        }
+        if (root.activeName === "calendar" && calendarLoader.item && !root.calendarAddOpen) {
+            calendarLoader.item.viewMode = calendarLoader.item.viewMode === 1 ? 0 : 1
+            return true
+        }
+        return false
     }
 
     // Tek morph animasyonu: tüm yüzler aynı ince Apple yayını kullanır.
@@ -508,9 +559,23 @@ Item {
     }
 
     // Açıkken medya tıklamasında yüz medya kalsın
+    onFaceChanged: {
+        if (!root.expanded)
+            root.faceSelected(root.face)
+    }
     onActiveNameChanged: {
         if (activeName === "island-media") face = 1
         else if (activeName === "calendar") face = 0
         else if (activeName === "island-weather") face = 2
+        if (root.expanded) {
+            root.faceSelected(root.face)
+            if (activeName === "island-weather" || activeName === "island-media"
+                    || activeName === "calendar") {
+                Qt.callLater(function() {
+                    if (root.expanded && !root.calendarAddOpen)
+                        root.forceActiveFocus()
+                })
+            }
+        }
     }
 }

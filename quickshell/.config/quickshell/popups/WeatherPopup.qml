@@ -12,6 +12,7 @@ Item {
     property Item theme: null
     property bool open: false
     property bool islandMode: false
+    property alias islandPage: weatherIslandContent.page
 
     implicitWidth: popupItem.width
     implicitHeight: popupItem.implicitHeight
@@ -105,6 +106,7 @@ Item {
         }
 
         WeatherIslandContent {
+            id: weatherIslandContent
             anchors.fill: parent
             visible: root.islandMode
             theme: root.theme

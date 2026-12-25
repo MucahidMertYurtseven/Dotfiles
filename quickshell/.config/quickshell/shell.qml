@@ -149,6 +149,56 @@ ShellRoot {
         root.openPopup("controlcenter", target)
     }
 
+    // Ada kapalıyken hangi ana sayfanın açılacağını ekran başına hatırla.
+    property var _islandFaces: ({})
+    readonly property var _islandPopups: ["calendar", "island-media", "island-weather", "launcher", "wallpaper", "clipboard"]
+    function _isIslandPopup(name) {
+        for (var i = 0; i < root._islandPopups.length; i++)
+            if (root._islandPopups[i] === name) return true
+        return false
+    }
+    function _setIslandFace(screenName, face) {
+        var next = {}
+        for (var k in root._islandFaces) next[k] = root._islandFaces[k]
+        next[screenName] = face
+        root._islandFaces = next
+    }
+    function _islandFaceFor(screenName) {
+        var f = root._islandFaces[screenName]
+        return f === undefined ? 0 : f
+    }
+    function _islandPopupForFace(face) {
+        if (face === 2) return "island-weather"
+        if (face === 1) return "island-media"
+        return "calendar"
+    }
+    function toggleIsland() {
+        var target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        if (!target && Quickshell.screens.length > 0)
+            target = Quickshell.screens[0].name
+        var active = AppState.activePopup
+        if (root._isIslandPopup(active)) {
+            root.closeActivePopup()
+            return
+        }
+        if (active !== "")
+            root.closeActivePopup()
+        var page = root._islandPopupForFace(root._islandFaceFor(target))
+        root.openPopup(page, target)
+    }
+    function toggleControlCenter() {
+        var target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        if (!target && Quickshell.screens.length > 0)
+            target = Quickshell.screens[0].name
+        if (AppState.activePopup === "controlcenter") {
+            root.closeActivePopup()
+            return
+        }
+        if (AppState.activePopup !== "")
+            root.closeActivePopup()
+        root.openControlCenter("home", target, false)
+    }
+
     // Bir ekran adının hâlâ bağlı olup olmadığını döndürür.
     function _screenExists(name) {
         if (!name) return false
@@ -202,6 +252,8 @@ ShellRoot {
         function controlCenter(section: string): void { root.openControlCenter(section, "") }
         function controlCenterOn(section: string, screen: string): void { root.openControlCenter(section, screen) }
         function controlCenterTab(section: string): void { root.openControlCenter(section, "") }
+        function toggleIsland(): void { root.toggleIsland() }
+        function toggleControlCenter(): void { root.toggleControlCenter() }
     }
 
     // Klavye düzeni OSD'si: sadece bizim tetiklediğimiz değişimlerde göster.
@@ -488,12 +540,10 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: {
                 if (!island.expanded) return WlrKeyboardFocus.None
-                // Yazı gereken yüzler klavyeyi alır; diğer açık yüzler
-                // Esc gibi tuşları alabilmek için OnDemand kullanır.
-                if (island.activeName === "launcher" || island.activeName === "calendar"
-                        || island.activeName === "wallpaper" || island.activeName === "clipboard")
-                    return WlrKeyboardFocus.Exclusive
-                return WlrKeyboardFocus.OnDemand
+                // Açık ada görünümleri klavye gezinmesini (H/L/J/K, Esc) doğrudan
+                // alabilmek için; Launcher/Wallpaper/Clipboard/Calendar zaten
+                // Exclusive idi, Hava/Medya da aynı davranışa alındı.
+                return WlrKeyboardFocus.Exclusive
             }
 
             // Giriş yalnızca görünür ada dikdörtgeninde; 1400x640
@@ -525,6 +575,7 @@ ShellRoot {
                 onMediaClicked: root.openPopup("island-media", modelData.name)
                 onWeatherClicked: root.openPopup("island-weather", modelData.name)
                 onCloseRequested: root.closeActivePopup()
+                onFaceSelected: function(face) { root._setIslandFace(modelData.name, face) }
             }
 
             Shortcut {
@@ -563,7 +614,18 @@ ShellRoot {
 
             Connections {
                 target: AppState
-                function onActivePopupChanged() { rectTimer.restart() }
+                function onActivePopupChanged() {
+                    rectTimer.restart()
+                    if (island.expanded && AppState.popupScreen === modelData.name
+                            && (island.activeName === "island-weather"
+                                || island.activeName === "island-media"
+                                || island.activeName === "calendar")) {
+                        Qt.callLater(function() {
+                            if (island.expanded && !island.calendarAddOpen)
+                                island.forceActiveFocus()
+                        })
+                    }
+                }
             }
 
             Timer {
@@ -665,12 +727,8 @@ ShellRoot {
             WlrLayershell.layer: WlrLayer.Overlay
             // Sadece yazı gereken popup'lar klavye alır. Pasif popup'lar
             // arkadaki pencereye yazmayı engellemez (HCI).
-                WlrLayershell.keyboardFocus: {
-                if (!visible) return WlrKeyboardFocus.None
-                if (_type === "controlcenter" && AppState.controlCenterKeyboard)
-                    return WlrKeyboardFocus.Exclusive
-                return WlrKeyboardFocus.OnDemand
-            }
+                WlrLayershell.keyboardFocus: visible
+                    ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
             Shortcut {
                 sequence: "Escape"
@@ -764,6 +822,7 @@ ShellRoot {
                 // Popup içerikleri — Loader ile sync yüklenir, animasyon başlamadan hazır olur
                 // (takvim / ada medyası / uygulama arama artık dinamik adanın içinde)
                 Loader {
+                    id: controlCenterLoader
                     anchors.fill: parent
                     active: true
                     sourceComponent: ControlCenterPopup {
@@ -779,12 +838,25 @@ ShellRoot {
                     }
                 }
 
-                // ESC tuşu ile popup kapat
+                // Popup içi klavye gezinmesi: Escape + Kontrol Merkezi H/L
                 Keys.onPressed: (event) => {
                     if (event.key === Qt.Key_Escape) {
                         root.closeActivePopup()
                         event.accepted = true
+                        return
                     }
+                    if (!popupWindow.visible || popupWindow._type !== "controlcenter")
+                        return
+                    var cc = controlCenterLoader.item
+                    if (!cc || cc.textInputFocused)
+                        return
+                    var dir = 0
+                    if (event.key === Qt.Key_H || event.key === Qt.Key_Left)
+                        dir = -1
+                    else if (event.key === Qt.Key_L || event.key === Qt.Key_Right)
+                        dir = 1
+                    if (dir !== 0 && cc.navigateBar(dir))
+                        event.accepted = true
                 }
                 Keys.priority: Keys.BeforeItem
             }

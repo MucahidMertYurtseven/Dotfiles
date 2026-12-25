@@ -41,6 +41,8 @@ Item {
     property bool _pageAnimating: false
     property bool _opening: false
     property bool _frameTransition: false
+    property bool wifiPasswordFocused: false
+    readonly property bool textInputFocused: wifiPasswordFocused
     property bool wifiPasswordMode: false
     property var pendingWifi: null
     property string wifiError: ""
@@ -195,6 +197,20 @@ Item {
             _frameTransition = false
             page = next
         }
+    }
+
+    function navigateBar(delta) {
+        if (!root.visible || delta === 0) return false
+        var order = ["notifications", "wifi", "bluetooth", "battery",
+            "brightness", "volume", "home", "power"]
+        order.sort(function(a, b) { return root._barOrder(a) - root._barOrder(b) })
+        var idx = order.indexOf(root.page)
+        if (idx < 0) return false
+        var nextIdx = (idx + delta + order.length) % order.length
+        var next = order[nextIdx]
+        if (next === root.page) return false
+        root._gotoPage(next, true)
+        return true
     }
 
     function closePanel() {
@@ -1414,6 +1430,7 @@ Item {
                     leftPadding: 8; rightPadding: 8
                     placeholderText: "Wi-Fi şifresi"
                     echoMode: TextInput.Password
+                    onActiveFocusChanged: root.wifiPasswordFocused = activeFocus
                     color: root.brightColor
                     placeholderTextColor: root.mutedColor
                     font.pixelSize: 10

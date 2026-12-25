@@ -251,14 +251,12 @@ def main() -> int:
     expect("shell", "popup namespace", 'WlrLayershell.namespace: "quickshell:popup"', raw=sh)
     expect(
         "shell",
-        "ada keyboardFocus: Exclusive yüzler + OnDemand + kapalıyken None",
+        "ada keyboardFocus: açıkken Exclusive, kapalıyken None",
         """if (!island.expanded) return WlrKeyboardFocus.None
-           // Yazı gereken yüzler klavyeyi alır; diğer açık yüzler
-           // Esc gibi tuşları alabilmek için OnDemand kullanır.
-           if (island.activeName === "launcher" || island.activeName === "calendar"
-                   || island.activeName === "wallpaper" || island.activeName === "clipboard")
-               return WlrKeyboardFocus.Exclusive
-           return WlrKeyboardFocus.OnDemand""",
+           // Açık ada görünümleri klavye gezinmesini (H/L/J/K, Esc) doğrudan
+           // alabilmek için; Launcher/Wallpaper/Clipboard/Calendar zaten
+           // Exclusive idi, Hava/Medya da aynı davranışa alındı.
+           return WlrKeyboardFocus.Exclusive""",
         raw=sh,
     )
     expect(
