@@ -4,6 +4,7 @@
 // ============================================================
 import QtQuick
 import QtQuick.Effects
+import Qt5Compat.GraphicalEffects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Services.Mpris
@@ -438,7 +439,7 @@ Item {
         property string source: ""
         property bool _hasLoaded: false
         property bool wide: false
-        readonly property real coverRadius: wide ? 18 : 16
+        readonly property real coverRadius: wide ? 14 : 16
         width: 172; height: 172
 
         Rectangle {
@@ -451,13 +452,14 @@ Item {
             id: coverImage
             anchors.fill: parent
             source: coverRoot.source
-            sourceSize.width: Math.round(coverRoot.width * 2)
-            sourceSize.height: Math.round(coverRoot.height * 2)
+            sourceSize.width: Math.max(720, Math.round(coverRoot.width * 2))
+            sourceSize.height: Math.max(720, Math.round(coverRoot.height * 2))
             fillMode: coverRoot.wide ? Image.PreserveAspectFit : Image.PreserveAspectCrop
             asynchronous: true
             cache: false
             retainWhileLoading: true
             smooth: true
+            mipmap: true
             visible: false
             onStatusChanged: {
                 if (status === Image.Ready)
@@ -504,42 +506,48 @@ Item {
         x: 0; y: 0
         width: 640; height: 300
 
-        // ---- sözlü mod: sol blok (kare kapak + parça bilgisi) ----
+        // ---- sözlü mod: sol blok (50/50, kare kapak + parça bilgisi) ----
         Item {
             id: leftBlock
             visible: root.hasLyricsView
-            x: 20; y: 12
-            width: 290; height: 276
+            x: 16; y: 20
+            width: 296; height: 278
             opacity: root.hasLyricsView ? 1 : 0
 
-            AlbumCover {
-                x: (parent.width - width) / 2
-                y: 0
-                width: 200; height: 200
-                source: root.cover
-            }
-            Text {
-                x: 12; y: 212; width: parent.width - 24; height: 24
-                text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
-                color: "#FFFFFF"
-                font.family: root.theme ? root.theme.fontFamily : "Inter"
-                font.pixelSize: 15
-                font.weight: Font.DemiBold
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-            Text {
-                x: 12; y: 240; width: parent.width - 24; height: 18
-                text: root.hasPlayer
-                    ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
-                    : "Bir oynatıcı başlat"
-                color: root.text2
-                font.family: root.theme ? root.theme.fontFamily : "Inter"
-                font.pixelSize: 12
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+            Item {
+                anchors.centerIn: parent
+                width: parent.width
+                height: 212 + 12 + 24 + 2 + 18
+
+                AlbumCover {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: 0
+                    width: 212; height: 212
+                    source: root.cover
+                }
+                Text {
+                    x: 12; y: 224; width: parent.width - 24; height: 24
+                    text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
+                    color: "#FFFFFF"
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                    font.pixelSize: 16
+                    font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
+                Text {
+                    x: 12; y: 250; width: parent.width - 24; height: 18
+                    text: root.hasPlayer
+                        ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
+                        : "Bir oynatıcı başlat"
+                    color: root.text2
+                    font.family: root.theme ? root.theme.fontFamily : "Inter"
+                    font.pixelSize: 13
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                }
             }
         }
 
@@ -553,15 +561,15 @@ Item {
             AlbumCover {
                 id: soloCover
                 x: (parent.width - width) / 2
-                y: root.wideMode ? 10 : 14
-                width: root.wideMode ? 364 : 196
-                height: root.wideMode ? 205 : 196
+                y: root.wideMode ? 20 : 14
+                width: root.wideMode ? 406 : 196
+                height: root.wideMode ? 228 : 196
                 wide: root.wideMode
                 source: root.cover
             }
             Text {
                 x: 24
-                y: root.wideMode ? 226 : 224
+                y: root.wideMode ? 258 : 224
                 width: parent.width - 48
                 height: 26
                 text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
@@ -575,7 +583,7 @@ Item {
             }
             Text {
                 x: 24
-                y: root.wideMode ? 254 : 252
+                y: root.wideMode ? 280 : 252
                 width: parent.width - 48
                 height: 20
                 text: root.hasPlayer
@@ -593,14 +601,20 @@ Item {
         // ---- sağ blok: kelime karaoke ----
         Item {
             id: lyricsContainer
-            x: 326; y: 12
-            width: 294; height: 276
+            x: 328; y: 20
+            width: 296; height: 278
             opacity: root.hasLyricsView ? 1 : 0
             visible: opacity > 0
             enabled: root.hasLyricsView
             Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
 
-            // Saf native metin; sönüm viewport gradyanlarıyla
+            // Saf native metin; yumuşak alpha OpacityMask ile üst/alt 68 px fade
+            Item {
+                id: lyricsViewport
+                anchors.fill: parent
+                layer.enabled: true
+                layer.effect: OpacityMask { maskSource: lyricsFadeMask }
+
             ListView {
                 id: lyricsList
                 anchors.fill: parent
@@ -936,6 +950,49 @@ Item {
                 }
             }
 
+            }
+
+            // 68 px üst/alt eased alpha maske (0.0 → 0.08 → 0.25 → 0.55 → 0.85 → 1.0)
+            Item {
+                id: lyricsFadeMask
+                anchors.fill: parent
+                visible: false
+                Rectangle {
+                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: 68
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop { position: 0.0; color: "#00FFFFFF" }
+                        GradientStop { position: 0.08; color: "#14FFFFFF" }
+                        GradientStop { position: 0.25; color: "#40FFFFFF" }
+                        GradientStop { position: 0.55; color: "#8CFFFFFF" }
+                        GradientStop { position: 0.85; color: "#D9FFFFFF" }
+                        GradientStop { position: 1.0; color: "#FFFFFFFF" }
+                    }
+                }
+                Rectangle {
+                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.top: parent.top; anchors.bottom: parent.bottom
+                    anchors.topMargin: 68; anchors.bottomMargin: 68
+                    color: "#FFFFFFFF"
+                }
+                Rectangle {
+                    anchors.left: parent.left; anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    height: 68
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop { position: 0.0; color: "#FFFFFFFF" }
+                        GradientStop { position: 0.15; color: "#D9FFFFFF" }
+                        GradientStop { position: 0.45; color: "#8CFFFFFF" }
+                        GradientStop { position: 0.75; color: "#40FFFFFF" }
+                        GradientStop { position: 0.92; color: "#14FFFFFF" }
+                        GradientStop { position: 1.0; color: "#00FFFFFF" }
+                    }
+                }
+            }
+
             // Elle gezinirken mevcut söze dönüş oku
             Rectangle {
                 id: jumpToCurrent
@@ -971,36 +1028,6 @@ Item {
                 }
             }
 
-            // Sabit viewport gradyanları: söz alanının üst/alt kenarında kalır,
-            // kaydırma sırasında da yerinde durur.
-            Rectangle {
-                anchors.top: parent.top
-                width: parent.width
-                height: 44
-                z: 10
-                enabled: false
-                gradient: Gradient {
-                    orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: "#FF0A0A0C" }
-                    GradientStop { position: 0.33; color: "#B80A0A0C" }
-                    GradientStop { position: 0.66; color: "#400A0A0C" }
-                    GradientStop { position: 1.0; color: "#000A0A0C" }
-                }
-            }
-            Rectangle {
-                anchors.bottom: parent.bottom
-                width: parent.width
-                height: 44
-                z: 10
-                enabled: false
-                gradient: Gradient {
-                    orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: "#000A0A0C" }
-                    GradientStop { position: 0.33; color: "#400A0A0C" }
-                    GradientStop { position: 0.66; color: "#B80A0A0C" }
-                    GradientStop { position: 1.0; color: "#FF0A0A0C" }
-                }
-            }
 
         }
     }
