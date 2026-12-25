@@ -483,6 +483,164 @@ Item {
         }
     }
 
+    component ToggleSwitch: Rectangle {
+        id: toggle
+        property bool checked: false
+        signal toggled()
+        width: 40; height: 22; radius: 11
+        color: checked ? "#F2F2F2" : "#262628"
+        border.width: 0
+        Rectangle {
+            x: toggle.checked ? parent.width - width - 2 : 2
+            y: 2; width: 18; height: 18; radius: 9
+            color: toggle.checked ? "#0A0A0C" : "#8E8E93"
+            Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+            Behavior on color { ColorAnimation { duration: 150 } }
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: toggle.toggled()
+        }
+    }
+
+    component SlimSlider: Item {
+        id: sl
+        property real value: 0
+        property real maxValue: 1
+        property bool showValue: true
+        property real valueWidth: 40
+        property real valueGap: 8
+        property string valueText: ""
+        property bool holdWhileDragging: false
+        property real localValue: 0
+        property bool dragging: false
+        readonly property real clampedMax: Math.max(0.001, maxValue)
+        readonly property real ratio: Math.max(0, Math.min(1, displayValue / clampedMax))
+        readonly property real displayValue: (holdWhileDragging && (dragging || holdTimer.running))
+            ? localValue : value
+        readonly property bool activeHover: railMouse.containsMouse || railMouse.pressed
+        signal moved(real v)
+        signal released(real v)
+        implicitWidth: 120
+        implicitHeight: 24
+
+        Timer {
+            id: holdTimer
+            interval: 400
+            repeat: false
+        }
+
+        Item {
+            id: railArea
+            anchors.left: parent.left
+            anchors.right: sl.showValue ? valueLabel.left : parent.right
+            anchors.rightMargin: sl.showValue ? sl.valueGap : 0
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            opacity: sl.enabled ? 1 : 0.45
+
+            Rectangle {
+                id: rail
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                height: 6
+                radius: 3
+                color: "#262628"
+
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: parent.width * sl.ratio
+                    radius: 3
+                    color: "#F2F2F2"
+                }
+
+                Rectangle {
+                    width: 14; height: 14; radius: 7
+                    color: "#F2F2F2"
+                    border.color: "#151517"
+                    border.width: 1
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: Math.max(0, Math.min(Math.max(0, rail.width - width),
+                        sl.ratio * rail.width - width / 2))
+                    scale: sl.activeHover ? 1.15 : 1.0
+                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                }
+            }
+
+            MouseArea {
+                id: railMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: sl.enabled
+                cursorShape: Qt.PointingHandCursor
+                function _valueAt(mx) {
+                    var w = Math.max(1, rail.width)
+                    return Math.max(0, Math.min(1, mx / w)) * sl.clampedMax
+                }
+                onPressed: (mouse) => {
+                    var v = _valueAt(mouse.x)
+                    sl.localValue = v
+                    sl.dragging = true
+                    sl.moved(v)
+                }
+                onPositionChanged: (mouse) => {
+                    if (!pressed) return
+                    var v = _valueAt(mouse.x)
+                    sl.localValue = v
+                    sl.moved(v)
+                }
+                onReleased: (mouse) => {
+                    var v = _valueAt(mouse.x)
+                    sl.localValue = v
+                    sl.dragging = false
+                    sl.released(v)
+                    holdTimer.restart()
+                }
+                onCanceled: {
+                    sl.dragging = false
+                    sl.released(sl.localValue)
+                    holdTimer.restart()
+                }
+                onWheel: (wheel) => {
+                    if (!sl.enabled) {
+                        wheel.accepted = true
+                        return
+                    }
+                    var ay = wheel.angleDelta ? wheel.angleDelta.y : 0
+                    if (ay === 0) ay = wheel.pixelDelta ? wheel.pixelDelta.y : 0
+                    if (ay !== 0) {
+                        var step = sl.clampedMax * 0.03
+                        var cur = sl.ratio * sl.clampedMax
+                        var nv = Math.max(0, Math.min(sl.clampedMax, cur + (ay > 0 ? step : -step)))
+                        sl.localValue = nv
+                        sl.moved(nv)
+                        sl.released(nv)
+                        holdTimer.restart()
+                    }
+                    wheel.accepted = true
+                }
+            }
+        }
+
+        Text {
+            id: valueLabel
+            visible: sl.showValue
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: sl.valueWidth
+            horizontalAlignment: Text.AlignRight
+            text: sl.valueText !== "" ? sl.valueText : "%" + Math.round(sl.ratio * 100)
+            color: sl.enabled ? "#E6E6E6" : "#7A7A7E"
+            font.pixelSize: 10
+            font.bold: true
+            font.family: root.fontFamily
+        }
+    }
+
     component BentoRow: Rectangle {
         id: row
         property string iconFile: ""
