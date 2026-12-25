@@ -32,8 +32,9 @@ Item {
     readonly property color _text: theme ? theme.text : "#D4D4DA"
     readonly property color _bright: theme ? theme.accentBright : "#E4E4E8"
     readonly property color _muted: theme ? theme.textMuted : "#9A9AA2"
-    readonly property color _blue: "#63B3ED"
-    readonly property color _cyan: "#5AC8FA"
+    readonly property color _ice: "#7DD3FC"
+    readonly property color _blue: "#7DD3FC"
+    readonly property color _cyan: "#7DD3FC"
     readonly property color _teal: "#4FD1C5"
     readonly property color _green: "#68D391"
     readonly property color _yellow: "#F6D365"
@@ -128,10 +129,9 @@ Item {
         var span = Math.max(1, root.weekMax - root.weekMin)
         var f = Math.max(0, Math.min(1, (t - root.weekMin) / span))
         var stops = [
-            [0.0, 99, 179, 237],
-            [0.65, 90, 200, 250],
-            [0.92, 104, 211, 145],
-            [1.0, 246, 211, 101]
+            [0.0, 125, 211, 252],   // #7DD3FC buz mavisi
+            [0.5, 214, 218, 224],   // soluk nötr / kırık beyaz
+            [1.0, 251, 191, 36]     // #FBBF24 sıcak amber
         ]
         var a = stops[0]
         var b = stops[1]
@@ -164,11 +164,10 @@ Item {
 
         var nowRain = Number(WeatherService.rainChance) || 0
         var nowIcon = WeatherService.icon
-        var nowWet = root.isWetIcon(nowIcon) || nowRain >= 25
-        if (root.isWetIcon(nowIcon) && nowRain <= 0) {
-            nowIcon = WeatherService.isDay ? "cloudy" : "overcast-night"
-            nowWet = false
-        } else if (nowWet && !root.isWetIcon(nowIcon)) {
+        var nowWet = nowRain >= 15
+        if (!nowWet) {
+            if (root.isWetIcon(nowIcon)) nowIcon = WeatherService.isDay ? "cloudy" : "overcast-night"
+        } else if (!root.isWetIcon(nowIcon)) {
             nowIcon = "rain"
         }
         out.push({
@@ -193,8 +192,7 @@ Item {
                     temp: Number(h[i].temp) || 0,
                     icon: h[i].icon || "cloudy",
                     rain: r,
-                    wet: h[i].wet !== undefined ? !!h[i].wet
-                        : (root.isWetIcon(h[i].icon) || r >= 25),
+                    wet: r >= 15,
                     wind: Number(h[i].wind) || 0,
                     gust: Number(h[i].gust) || 0
                 }
@@ -619,28 +617,26 @@ Item {
                                                     Rectangle {
                                                         anchors.fill: parent
                                                         radius: 6
-                                                        color: "#0DFFFFFF"
+                                                        color: "#08FFFFFF"
                                                     }
                                                     Rectangle {
                                                         anchors.bottom: parent.bottom
                                                         anchors.horizontalCenter: parent.horizontalCenter
                                                         width: 44
                                                         readonly property real fillH: modelData.rain > 0
-                                                            ? Math.max(3, 52 * Math.min(1, modelData.rain / 100)) : 0
+                                                            ? Math.max(1.5, 52 * Math.min(1, modelData.rain / 100)) : 0
                                                         height: fillH
                                                         radius: Math.min(6, height / 2)
-                                                        gradient: Gradient {
-                                                            GradientStop { position: 0.0; color: "#38BDF8" }
-                                                            GradientStop { position: 1.0; color: "#0EA5E9" }
-                                                        }
+                                                        color: root._ice
+                                                        opacity: 0.85
                                                     }
                                                     Canvas {
                                                         anchors.fill: parent
                                                         onPaint: {
                                                             var ctx = getContext("2d")
                                                             ctx.clearRect(0, 0, width, height)
-                                                            ctx.strokeStyle = "#2EFFFFFF"
-                                                            ctx.lineWidth = 1
+                                                            ctx.strokeStyle = "#12FFFFFF"
+                                                            ctx.lineWidth = 0.8
                                                             ctx.setLineDash([2, 3])
                                                             var ys = [height / 3, height * 2 / 3]
                                                             for (var k = 0; k < ys.length; k++) {
@@ -1075,7 +1071,7 @@ Item {
                             }
                             Text {
                                 x: px > mapClip.width - 72 ? -implicitWidth - 5 : 5
-                                y: py > mapClip.height - 24 ? -implicitHeight - 4 : -6
+                                y: py > mapClip.height - 30 ? -implicitHeight - 7 : -6
                                 text: modelData.name
                                 color: "#CCE4E4E8"
                                 font.pixelSize: 9
@@ -1195,6 +1191,7 @@ Item {
                     visible: WeatherService.mapAttribution !== ""
                     text: WeatherService.mapAttribution
                     color: "#B3E4E4E8"
+                    opacity: 0.45
                     font.pixelSize: 7
                     font.family: root._font
                 }
