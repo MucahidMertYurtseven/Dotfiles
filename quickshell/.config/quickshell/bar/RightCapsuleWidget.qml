@@ -66,7 +66,7 @@ Item {
     }
 
     height: 32
-    width: capsuleRow.width + 16
+    width: capsuleRow.width + 28
 
     component CapsuleButton: Item {
         id: btn
@@ -84,7 +84,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             anchors.margins: 2
-            radius: 7
+            radius: Math.min(width, height) / 2
             color: btn.active
                 ? "#1FFFFFFF"
                 : (btnHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent")
@@ -130,9 +130,9 @@ Item {
     Rectangle {
         id: capsule
         anchors.fill: parent
-        color: theme ? theme.bgBar : "#0A0A0C"
-        radius: 14
-        border.color: theme ? theme.border : "#262628"
+        color: "#0A0A0C"
+        radius: height / 2
+        border.color: "#2a2a2e"
         border.width: 1
     }
 
@@ -185,7 +185,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 2
-                radius: 7
+                radius: Math.min(width, height) / 2
                 color: root.activeSection === "battery"
                     ? "#1FFFFFFF"
                     : (batHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent")
@@ -260,7 +260,7 @@ Item {
             Rectangle {
                 anchors.fill: parent
                 anchors.margins: 2
-                radius: 7
+                radius: Math.min(width, height) / 2
                 color: root.activeSection === "home"
                     ? "#1FFFFFFF"
                     : (ccHover.containsMouse ? (root.theme ? root.theme.hover : "#1C1C1E") : "transparent")

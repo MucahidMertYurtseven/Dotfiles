@@ -14,12 +14,12 @@ Rectangle {
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
 
     height: 32
-    implicitWidth: row.implicitWidth + 16
+    implicitWidth: row.implicitWidth + 28
     visible: SystemService.ramUsed > 0
 
-    color: theme ? theme.bgBar : "#0A0A0C"
-    radius: 14
-    border.color: theme ? theme.border : "#262628"
+    color: "#0A0A0C"
+    radius: height / 2
+    border.color: "#2a2a2e"
     border.width: 1
     Behavior on color { ColorAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
