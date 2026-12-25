@@ -21,9 +21,9 @@ Item {
     readonly property real slotW: 78
     readonly property real sideMargin: 14
     readonly property real contentBottomY: 328
-    readonly property int motionDuration: 400
+    readonly property int motionDuration: 440
     readonly property real motionOvershoot: 0.92
-    readonly property real hourlyWheelPixels: 144
+    readonly property real hourlyWheelPixels: 78
 
     property int pageFrom: 0
     property int pageDir: 0
@@ -31,9 +31,9 @@ Item {
     property real pageProgress: 1
     property bool pageAnimating: false
     property int hourlyFrom: 0
-    property int hourlyDir: 0
     property int hourlyCurrent: 0
-    property real hourlyProgress: 1
+    property real hourlyInProgress: 1
+    property real hourlyOutProgress: 1
     property bool hourlyAnimating: false
     property real hourlyTargetX: -1
 
@@ -49,11 +49,12 @@ Item {
     onHourlyModeChanged: {
         if (hourlyMode === hourlyCurrent) return
         hourlyFrom = hourlyCurrent
-        hourlyDir = hourlyMode > hourlyCurrent ? 1 : -1
         hourlyCurrent = hourlyMode
-        hourlyProgress = 0
+        hourlyInProgress = 0
+        hourlyOutProgress = 0
         hourlyAnimating = true
-        hourlyAnim.restart()
+        hourlyInAnim.restart()
+        hourlyOutAnim.restart()
     }
     NumberAnimation {
         id: pageAnim
@@ -61,25 +62,32 @@ Item {
         property: "pageProgress"
         from: 0; to: 1
         duration: root.motionDuration
-        easing.type: Easing.OutBack
-        easing.overshoot: root.motionOvershoot
+        easing.type: Easing.OutQuint
         onFinished: {
             root.pageFrom = root.page
             root.pageAnimating = false
         }
     }
     NumberAnimation {
-        id: hourlyAnim
+        id: hourlyInAnim
         target: root
-        property: "hourlyProgress"
+        property: "hourlyInProgress"
         from: 0; to: 1
-        duration: root.motionDuration
+        duration: 300
         easing.type: Easing.OutBack
-        easing.overshoot: root.motionOvershoot
+        easing.overshoot: 0.6
         onFinished: {
             root.hourlyFrom = root.hourlyMode
             root.hourlyAnimating = false
         }
+    }
+    NumberAnimation {
+        id: hourlyOutAnim
+        target: root
+        property: "hourlyOutProgress"
+        from: 0; to: 1
+        duration: 130
+        easing.type: Easing.OutCubic
     }
     Component.onCompleted: {
         root.pageFrom = root.page
@@ -89,9 +97,11 @@ Item {
         pageAnim.stop()
         root.hourlyFrom = root.hourlyMode
         root.hourlyCurrent = root.hourlyMode
-        root.hourlyProgress = 1
+        root.hourlyInProgress = 1
+        root.hourlyOutProgress = 1
         root.hourlyAnimating = false
-        hourlyAnim.stop()
+        hourlyInAnim.stop()
+        hourlyOutAnim.stop()
         Qt.callLater(function() {
             if (hourlyFlick) {
                 hourlyFlick.contentX = 0
@@ -120,22 +130,18 @@ Item {
     function pageVisible(i) {
         return root.pageAnimating ? (i === root.page || i === root.pageFrom) : i === root.page
     }
-    function tabOffset(mode) {
-        if (!root.hourlyAnimating) return 0
-        var p = root.hourlyProgress
-        if (mode === root.hourlyMode) {
-            if (root.hourlyFrom === mode) return 0
-            return root.hourlyDir * root.slotW * (1 - p)
-        }
-        if (mode === root.hourlyFrom) return -root.hourlyDir * root.slotW * p
-        return 0
-    }
     function tabOpacity(mode) {
         if (!root.hourlyAnimating) return mode === root.hourlyMode ? 1 : 0
-        var p = Math.max(0, Math.min(1, root.hourlyProgress))
-        if (mode === root.hourlyMode) return root.hourlyFrom === mode ? 1 : 0.55 + 0.45 * p
-        if (mode === root.hourlyFrom) return 1 - 0.45 * p
+        if (mode === root.hourlyMode)
+            return root.hourlyFrom === mode ? 1 : Math.max(0, Math.min(1, root.hourlyInProgress))
+        if (mode === root.hourlyFrom)
+            return Math.max(0, 1 - Math.min(1, root.hourlyOutProgress))
         return 0
+    }
+    function tabScale(mode) {
+        if (!root.hourlyAnimating) return 1
+        if (mode === root.hourlyMode) return 0.96 + 0.04 * root.hourlyInProgress
+        return 1
     }
     function tabVisible(mode) {
         return root.hourlyAnimating ? (mode === root.hourlyMode || mode === root.hourlyFrom) : mode === root.hourlyMode
@@ -313,7 +319,7 @@ Item {
         id: hourlyWheelAnim
         target: hourlyFlick
         property: "contentX"
-        duration: 140
+        duration: 220
         easing.type: Easing.OutCubic
     }
 
@@ -326,7 +332,7 @@ Item {
         var baseMin = h.length > 0 ? root.parseHM(h[0].time) : -1
         if (baseMin < 0) baseMin = Math.floor(nowMin / 60) * 60
         var nowOffset = nowMin - baseMin
-        if (nowOffset < 0 || nowOffset >= 60) nowOffset = nowMin % 60
+        if (nowOffset < 0) nowOffset += 1440
 
         var nowRain = Number(WeatherService.rainChance) || 0
         var nowIcon = WeatherService.icon
@@ -677,7 +683,7 @@ Item {
                                         var lo = mn - 2
                                         var hi = mx + 2
                                         if (hi - lo < 4) hi = lo + 4
-                                        var topY = height - 46
+                                        var topY = height - 40
                                         var botY = height - 8
                                         var pts = []
                                         for (var j = 0; j < s.length; j++) {
@@ -739,9 +745,11 @@ Item {
 
                                             // ---- DURUM ----
                                             ColumnLayout {
-                                                x: (parent.width - width) / 2 + root.tabOffset(0)
+                                                x: (parent.width - width) / 2
                                                 opacity: root.tabOpacity(0)
                                                 visible: root.tabVisible(0)
+                                                scale: root.tabScale(0)
+                                                transformOrigin: Item.Center
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 width: parent.width - 4
                                                 spacing: 2
@@ -808,9 +816,10 @@ Item {
 
                                             // ---- YAĞIŞ — geniş blok barlar ----
                                             Item {
-                                                x: root.tabOffset(1)
                                                 opacity: root.tabOpacity(1)
                                                 visible: root.tabVisible(1)
+                                                scale: root.tabScale(1)
+                                                transformOrigin: Item.Center
                                                 width: parent.width; height: parent.height; y: 0
 
                                                 Text {
@@ -929,9 +938,10 @@ Item {
 
                                             // ---- RÜZGAR ----
                                             Item {
-                                                x: root.tabOffset(2)
                                                 opacity: root.tabOpacity(2)
                                                 visible: root.tabVisible(2)
+                                                scale: root.tabScale(2)
+                                                transformOrigin: Item.Center
                                                 width: parent.width; height: parent.height; y: 0
 
                                                 Text {
@@ -967,30 +977,30 @@ Item {
                                                 Image {
                                                     visible: modelData.kind === "sunset"
                                                     anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 16
+                                                    y: 5
                                                     source: root._meteoFill + "sunset.svg"
-                                                    sourceSize.width: 56
-                                                    sourceSize.height: 56
-                                                    width: 28; height: 28
+                                                    sourceSize.width: 48
+                                                    sourceSize.height: 48
+                                                    width: 24; height: 24
                                                     fillMode: Image.PreserveAspectFit
                                                 }
                                                 Image {
                                                     visible: modelData.kind === "sunrise"
                                                     anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 16
+                                                    y: 5
                                                     source: root._meteoFill + "sunrise.svg"
-                                                    sourceSize.width: 56
-                                                    sourceSize.height: 56
-                                                    width: 28; height: 28
+                                                    sourceSize.width: 48
+                                                    sourceSize.height: 48
+                                                    width: 24; height: 24
                                                     fillMode: Image.PreserveAspectFit
                                                 }
                                                 Text {
                                                     visible: modelData.kind === "sunset" || modelData.kind === "sunrise"
                                                     anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 48
+                                                    y: 30
                                                     text: modelData.kind === "sunrise" ? "Doğuş" : "Batış"
                                                     color: root._muted
-                                                    font.pixelSize: 9
+                                                    font.pixelSize: 8
                                                     font.family: root._font
                                                 }
                                             }
@@ -1764,7 +1774,7 @@ Item {
                     }
                 }
 
-                // 5) GÜN BATIMI — üstü parlak / altı soluk sinüs + ufuk; doğuş en altta
+                // 5) GÜN DOĞUMU / GÜN BATIMI — 00:00→24:00 çan (kosinüs) eğrisi
                 Rectangle {
                     width: root.cardSize; height: root.cardSize; radius: 16; color: root._card
                     ColumnLayout {
@@ -1789,59 +1799,94 @@ Item {
                             color: root._bright; font.pixelSize: 21; font.bold: true; font.family: root._font
                         }
                         Canvas {
+                            id: sunCurve
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            property real phase: WeatherService.isDay
-                                ? Math.max(0, Math.min(1, WeatherService.sunProgress)) * 0.5
-                                : 0.5 + Math.max(0, Math.min(1, WeatherService.nightProgress)) * 0.5
-                            property bool day: WeatherService.isDay
-                            onPhaseChanged: requestPaint()
-                            onDayChanged: requestPaint()
+                            property string sunriseStr: WeatherService.sunrise24h
+                            property string sunsetStr: WeatherService.sunset24h
+                            onSunriseStrChanged: requestPaint()
+                            onSunsetStrChanged: requestPaint()
                             onWidthChanged: requestPaint()
                             onHeightChanged: requestPaint()
                             onPaint: {
                                 var ctx = getContext("2d")
                                 ctx.clearRect(0, 0, width, height)
-                                var cy = height / 2
-                                var amp = height / 2 - 3
+                                var sr = root.parseHM(WeatherService.sunrise24h)
+                                var ss = root.parseHM(WeatherService.sunset24h)
+                                if (sr < 0) sr = 360
+                                if (ss <= sr) ss = Math.min(1439, sr + 1)
+                                var cy = height * 0.60
+                                var ampUp = Math.max(6, cy - 3)
+                                var ampDown = Math.max(5, height - cy - 3)
+                                var dayLen = Math.max(1, ss - sr)
+                                var nightLen = Math.max(1, 1440 - dayLen)
+                                function elevAt(min) {
+                                    if (min >= sr && min <= ss)
+                                        return Math.sin(Math.PI * (min - sr) / dayLen)
+                                    var nt = min > ss ? min - ss : min + 1440 - ss
+                                    nt = Math.max(0, Math.min(nightLen, nt))
+                                    return -0.55 * Math.sin(Math.PI * nt / nightLen)
+                                }
+                                function yAt(min) {
+                                    var e = elevAt(min)
+                                    return cy - e * (e >= 0 ? ampUp : ampDown)
+                                }
+                                // ufuk çizgisi eğrinin iki ucundan biraz taşar
                                 ctx.strokeStyle = "#2E2E36"
                                 ctx.lineWidth = 1
                                 ctx.beginPath()
-                                ctx.moveTo(1, cy)
-                                ctx.lineTo(width - 1, cy)
+                                ctx.moveTo(0, cy)
+                                ctx.lineTo(width, cy)
                                 ctx.stroke()
-                                var n = 48
-                                for (var i = 0; i < n; i++) {
-                                    var t0 = i / n, t1 = (i + 1) / n
-                                    var x0 = 2 + t0 * (width - 4), x1 = 2 + t1 * (width - 4)
-                                    var y0 = cy - amp * Math.sin(t0 * 2 * Math.PI)
-                                    var y1 = cy - amp * Math.sin(t1 * 2 * Math.PI)
-                                    var above = ((y0 + y1) / 2) < cy
+                                var n = 64
+                                var prevY = yAt(0)
+                                ctx.lineCap = "round"
+                                ctx.lineJoin = "round"
+                                for (var i = 1; i <= n; i++) {
+                                    var min = 1440 * i / n
+                                    var x0 = 2 + (width - 4) * (i - 1) / n
+                                    var x1 = 2 + (width - 4) * i / n
+                                    var y1 = yAt(min)
+                                    var above = ((prevY + y1) / 2) < cy
                                     ctx.strokeStyle = above ? "#FFFFFF" : "#4A4A52"
-                                    ctx.lineWidth = above ? 2.6 : 1.6
-                                    ctx.lineCap = "round"
+                                    ctx.lineWidth = above ? 2.0 : 1.5
                                     ctx.beginPath()
-                                    ctx.moveTo(x0, y0)
+                                    ctx.moveTo(x0, prevY)
                                     ctx.lineTo(x1, y1)
                                     ctx.stroke()
+                                    prevY = y1
                                 }
-                                var px = 2 + phase * (width - 4)
-                                var py = cy - amp * Math.sin(phase * 2 * Math.PI)
+                                var now = new Date()
+                                var nowMin = now.getHours() * 60 + now.getMinutes()
+                                var px = 2 + (width - 4) * (nowMin / 1440)
+                                var py = yAt(nowMin)
                                 var aboveDot = py < cy
-                                ctx.fillStyle = aboveDot ? "#FFFFFF" : "#66E4E4E8"
+                                if (aboveDot) {
+                                    ctx.fillStyle = "rgba(255,255,255,0.18)"
+                                    ctx.beginPath()
+                                    ctx.arc(px, py, 6.5, 0, Math.PI * 2)
+                                    ctx.fill()
+                                }
+                                ctx.fillStyle = aboveDot ? "#FFFFFF" : "#7A7A7E"
                                 ctx.beginPath()
-                                ctx.arc(px, py, 3.5, 0, 2 * Math.PI)
+                                ctx.arc(px, py, 3.0, 0, Math.PI * 2)
                                 ctx.fill()
                             }
                         }
                         Text {
                             Layout.fillWidth: true
-                            horizontalAlignment: Text.AlignHCenter
+                            horizontalAlignment: Text.AlignLeft
                             text: WeatherService.isDay
-                                ? "Doğuş " + WeatherService.sunrise24h
-                                : "Batış " + WeatherService.sunset24h
+                                ? "Doğuş: " + WeatherService.sunrise24h
+                                : "Batış: " + WeatherService.sunset24h
                             color: root._muted; font.pixelSize: 9; font.family: root._font
                         }
+                    }
+                    Timer {
+                        interval: 30000
+                        running: true
+                        repeat: true
+                        onTriggered: sunCurve.requestPaint()
                     }
                 }
 
