@@ -74,8 +74,10 @@ Rectangle {
                     cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
                     onClicked: {
-                        if (wsItem.ws)
-                            wsItem.ws.activate()
+                        if (!wsItem.ws) return
+                        // Hyprland 0.57 Lua dispatcher klasik "workspace N"
+                        // metnini kabul etmiyor; Lua focus dispatcher'ını kullan.
+                        Hyprland.dispatch("hl.dsp.focus({workspace=" + wsItem.ws.id + "})")
                     }
                 }
             }
