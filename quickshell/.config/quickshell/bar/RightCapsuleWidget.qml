@@ -28,6 +28,23 @@ Item {
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
 
+    function _brightnessIconName(value) {
+        var pct = Math.max(0, Math.min(1, value ?? 1))
+        if (pct >= 0.80) return "brightness-full-symbolic.svg"
+        if (pct >= 0.51) return "brightness-high-symbolic.svg"
+        if (pct >= 0.21) return "brightness-medium-symbolic.svg"
+        return "brightness-low-symbolic.svg"
+    }
+    function _volumeIconName(volume, maxVolume, muted) {
+        var v = Number(volume) || 0
+        var m = Number(maxVolume) || 1
+        var pct = Math.max(0, Math.min(1, v / Math.max(0.001, m)))
+        if (muted || v <= 0) return "audio-volume-muted-symbolic.svg"
+        if (pct <= 0.33) return "audio-volume-low-symbolic.svg"
+        if (pct <= 0.66) return "audio-volume-medium-symbolic.svg"
+        return "audio-volume-high-symbolic.svg"
+    }
+
     property int _batPct: 80
     property bool _charging: false
 
@@ -207,13 +224,7 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: {
-                var pct = Math.round((BrightnessService.value ?? 1) * 100)
-                return pct > 60 ? "brightness-high-symbolic.svg"
-                    : pct > 20 ? "brightness-medium-symbolic.svg"
-                    : pct > 0 ? "brightness-low-symbolic.svg"
-                    : "brightness-empty-symbolic.svg"
-            }
+            iconFile: root._brightnessIconName(BrightnessService.value ?? 1)
             iconSize: 17
             iconColor: "#E6E6E6"
             active: root.activeSection === "brightness"
@@ -226,15 +237,9 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: AudioService.muted
-                ? "audio-volume-muted-symbolic.svg"
-                : (AudioService.volume === 0
-                    ? "audio-volume-off-symbolic.svg"
-                    : (AudioService.volume >= 0.50
-                        ? "audio-volume-high-symbolic.svg"
-                        : "audio-volume-medium-symbolic.svg"))
+            iconFile: root._volumeIconName(AudioService.volume, AudioService.maxVolume, AudioService.muted)
             iconSize: 18
-            iconColor: "#E6E6E6"
+            iconColor: (AudioService.muted || AudioService.volume <= 0) ? "#7A7A80" : "#E6E6E6"
             active: root.activeSection === "volume"
             onClicked: root.volumeClicked()
             onWheeled: (delta) => {

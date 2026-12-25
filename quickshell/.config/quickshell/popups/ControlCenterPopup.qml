@@ -64,6 +64,22 @@ Item {
             default: return 6
         }
     }
+    function _brightnessIconName(value) {
+        var pct = Math.max(0, Math.min(1, value ?? 1))
+        if (pct >= 0.80) return "brightness-full-symbolic.svg"
+        if (pct >= 0.51) return "brightness-high-symbolic.svg"
+        if (pct >= 0.21) return "brightness-medium-symbolic.svg"
+        return "brightness-low-symbolic.svg"
+    }
+    function _volumeIconName(volume, maxVolume, muted) {
+        var v = Number(volume) || 0
+        var m = Number(maxVolume) || 1
+        var pct = Math.max(0, Math.min(1, v / Math.max(0.001, m)))
+        if (muted || v <= 0) return "audio-volume-muted-symbolic.svg"
+        if (pct <= 0.33) return "audio-volume-low-symbolic.svg"
+        if (pct <= 0.66) return "audio-volume-medium-symbolic.svg"
+        return "audio-volume-high-symbolic.svg"
+    }
     function _btDeviceIcon(dev) {
         if (!dev)
             return root._icon + "network-bluetooth-activated-symbolic.svg"
@@ -1081,8 +1097,8 @@ Item {
                 spacing: 8
 
                 ColorizedIcon {
-                    source: root._icon + "brightness-high-symbolic.svg"
-                    iconSize: 14
+                    source: root._icon + root._brightnessIconName(BrightnessService.value)
+                    iconSize: 16
                     iconColor: root.accent
                 }
                 SlimSlider {
@@ -1131,11 +1147,11 @@ Item {
                 spacing: 8
 
                 ColorizedIcon {
-                    source: root._icon + (AudioService.muted
-                        ? "audio-volume-muted-symbolic.svg"
-                        : "audio-volume-high-symbolic.svg")
-                    iconSize: 14
-                    iconColor: AudioService.muted ? "#FF453A" : root.accent
+                    source: root._icon + root._volumeIconName(
+                        AudioService.volume, AudioService.maxVolume, AudioService.muted)
+                    iconSize: 16
+                    iconColor: (AudioService.muted || AudioService.volume <= 0)
+                        ? "#8E8E93" : root.accent
                 }
                 SlimSlider {
                     Layout.fillWidth: true
@@ -1949,9 +1965,8 @@ Item {
                             border.width: 1
                             ColorizedIcon {
                                 anchors.centerIn: parent
-                                source: root._icon + (AudioService.muted
-                                    ? "audio-volume-muted-symbolic.svg"
-                                    : "audio-volume-high-symbolic.svg")
+                                source: root._icon + root._volumeIconName(
+                                    AudioService.volume, AudioService.maxVolume, AudioService.muted)
                                 iconSize: 13
                                 iconColor: AudioService.muted ? "#FF453A" : "#C6C6CC"
                             }
@@ -2210,9 +2225,8 @@ Item {
                             border.width: 1
                             ColorizedIcon {
                                 anchors.centerIn: parent
-                                source: root._icon + (appRow.appMuted
-                                    ? "audio-volume-muted-symbolic.svg"
-                                    : "audio-volume-high-symbolic.svg")
+                                source: root._icon + root._volumeIconName(
+                                    appRow.appVol, 1, appRow.appMuted)
                                 iconSize: 13
                                 iconColor: appRow.appMuted ? "#FF453A" : "#C6C6CC"
                             }
