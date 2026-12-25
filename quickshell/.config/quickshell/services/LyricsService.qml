@@ -108,12 +108,13 @@ Item {
 
     function lineIndexAt(ms) {
         if (!lines || lines.length === 0) return -1
+        // Şarkı/ilk satır başlamadan hiçbir satır aktif değildir.
         for (var i = 0; i < lines.length; i++) {
             var l = lines[i]
-            if (ms < l.startMs) return Math.max(0, i - 1)
+            if (ms < l.startMs) return -1
             if (ms <= l.endMs) return i
         }
-        return lines.length - 1
+        return -1
     }
 
     CoreClient {

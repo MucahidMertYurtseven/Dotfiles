@@ -41,6 +41,27 @@ Item {
     property real smoothPosMs: 0
     property real anchorPosMs: 0
     property double anchorTimeMs: 0
+    // Aeri tarzı satır-senkron kaskad: kelimeler satıra girildiği anda
+    // soldan sağa 50 ms arayla, 330 ms'de sönümlenerek açılır.
+    readonly property int lineWordStaggerMs: 50
+    readonly property int lineWordFadeMs: 330
+
+    // cubic-bezier(0.25, 0.1, 0.25, 1.0) — Aeri'nin EASE eğrisi.
+    function aeriEase(t) {
+        if (t <= 0) return 0
+        if (t >= 1) return 1
+        var x1 = 0.25, y1 = 0.1, x2 = 0.25, y2 = 1.0
+        var u = t
+        for (var i = 0; i < 4; i++) {
+            var inv = 1 - u
+            var x = 3 * inv * inv * u * x1 + 3 * inv * u * u * x2 + u * u * u
+            var dx = 3 * inv * inv * x1 + 6 * inv * u * (x2 - x1) + 3 * u * u * (1 - x2)
+            if (Math.abs(dx) < 0.00001) break
+            u = Math.max(0, Math.min(1, u - (x - t) / dx))
+        }
+        var k = 1 - u
+        return 3 * k * k * u * y1 + 3 * k * u * u * y2 + u * u * u
+    }
 
     readonly property real progress: length > 0
         ? Math.max(0, Math.min(1, smoothPosMs / 1000 / length)) : 0
@@ -506,7 +527,7 @@ Item {
                 reuseItems: false
                 model: LyricsService.lines
                 currentIndex: root.syncedMode
-                    ? Math.max(0, LyricsService.lineIndexAt(root.smoothPosMs)) : -1
+                    ? LyricsService.lineIndexAt(root.smoothPosMs) : -1
                 // Kullanıcı elle gezinirken otomatik takip ve zorunlu ortalamayı kapat.
                 property bool browsing: false
                 readonly property bool plainMode: root.plainMode
@@ -627,10 +648,20 @@ Item {
                             // blurSource gizli olduğu için çocukların `visible` değeri
                             // efektif olarak false döner; yükseklik hesabında açık bayrak kullan.
                             readonly property bool hasWords: (lineItem.line.words || []).length > 0
+                            // Satır-senkron sözler: kelimeler kelime zamanı olmadan
+                            // soldan sağa kaskadla açılır (plainMode hariç).
+                            readonly property bool lineCascade: !hasWords && !lyricsList.plainMode
+                            readonly property var lineTokens: {
+                                if (!lineCascade) return []
+                                var text = String(lineItem.line.text || "").trim()
+                                return text === "" ? [] : text.split(/\s+/)
+                            }
                             readonly property bool hasTranslation: String(lineItem.line.translation || "").trim().length > 0
-                            readonly property real mainHeight: Math.max(30,
-                                wordsFlow.implicitHeight + 12,
-                                hasWords ? 0 : plainText.implicitHeight)
+                            readonly property real mainHeight: {
+                                if (hasWords) return Math.max(30, wordsFlow.implicitHeight + 12)
+                                if (lineCascade) return Math.max(30, lineWordsFlow.implicitHeight + 12)
+                                return Math.max(30, plainText.implicitHeight)
+                            }
                             implicitHeight: mainHeight + (hasTranslation
                                 ? translationText.implicitHeight + 2 : 0)
                             height: implicitHeight
@@ -641,6 +672,7 @@ Item {
                                 y: 6
                                 width: rowContent.width
                                 spacing: 4
+                                visible: rowContent.hasWords
                                 Repeater {
                                     model: lineItem.line.words || []
                                     delegate: Item {
@@ -695,9 +727,70 @@ Item {
                                 }
                             }
 
+                            // Satır-senkron (kelime zamanı olmayan) sözler: Aeri
+                            // tarzı soldan sağa kaskad. Her kelime satır başından
+                            // itibaren 50 ms arayla 330 ms'de sönümlenerek beyaza döner.
+                            Flow {
+                                id: lineWordsFlow
+                                x: 0
+                                y: 6
+                                width: rowContent.width
+                                spacing: 4
+                                visible: rowContent.lineCascade
+                                Repeater {
+                                    model: rowContent.lineTokens
+                                    delegate: Item {
+                                        id: lineWordItem
+                                        property string cleanWord: String(modelData || "")
+                                        property int wordIndex: index
+                                        property bool activeLine: lineItem.isCurrentLine
+                                        property real lit: {
+                                            if (!activeLine || cleanWord === "") return 0
+                                            var at = root.smoothPosMs
+                                            var lineStart = Number(lineItem.line.startMs || 0)
+                                            if (at < lineStart) return 0
+                                            var startAt = lineStart + wordIndex * root.lineWordStaggerMs
+                                            if (at <= startAt) return 0
+                                            var t = Math.min(1, (at - startAt) / root.lineWordFadeMs)
+                                            return root.aeriEase(t)
+                                        }
+                                        readonly property real availWidth: rowContent.width
+                                        readonly property bool wraps: cleanWord !== ""
+                                            && lineWordText.implicitWidth > availWidth
+                                        width: cleanWord === "" ? 0
+                                            : Math.min(lineWordText.implicitWidth, availWidth)
+                                        height: lineWordText.height
+                                        visible: cleanWord !== ""
+
+                                        Text {
+                                            id: lineWordText
+                                            width: lineWordItem.width
+                                            text: lineWordItem.cleanWord
+                                            color: "#4DFFFFFF"
+                                            font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                            font.pixelSize: 17
+                                            font.weight: Font.Bold
+                                            textFormat: Text.PlainText
+                                            wrapMode: lineWordItem.wraps ? Text.Wrap : Text.NoWrap
+                                        }
+                                        Text {
+                                            width: lineWordText.width
+                                            text: lineWordText.text
+                                            color: root.activeFillColor
+                                            opacity: lineWordItem.lit
+                                            font.family: root.theme ? root.theme.fontFamily : "Inter"
+                                            font.pixelSize: 17
+                                            font.weight: Font.Bold
+                                            textFormat: Text.PlainText
+                                            wrapMode: lineWordText.wrapMode
+                                        }
+                                    }
+                                }
+                            }
+
                             Text {
                                 id: plainText
-                                visible: !rowContent.hasWords
+                                visible: lyricsList.plainMode
                                 x: 0
                                 width: rowContent.width
                                 topPadding: 6
