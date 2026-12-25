@@ -28,13 +28,6 @@ Item {
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
 
-    function _brightnessIconName(value) {
-        var pct = Math.max(0, Math.min(1, value ?? 1))
-        if (pct >= 0.80) return "brightness-full-symbolic.svg"
-        if (pct >= 0.51) return "brightness-high-symbolic.svg"
-        if (pct >= 0.21) return "brightness-medium-symbolic.svg"
-        return "brightness-low-symbolic.svg"
-    }
     function _volumeIconName(volume, maxVolume, muted) {
         var v = Number(volume) || 0
         var m = Number(maxVolume) || 1
@@ -224,7 +217,13 @@ Item {
         }
 
         CapsuleButton {
-            iconFile: root._brightnessIconName(BrightnessService.value ?? 1)
+            iconFile: {
+                var pct = Math.round((BrightnessService.value ?? 1) * 100)
+                return pct > 60 ? "brightness-high-symbolic.svg"
+                    : pct > 20 ? "brightness-medium-symbolic.svg"
+                    : pct > 0 ? "brightness-low-symbolic.svg"
+                    : "brightness-empty-symbolic.svg"
+            }
             iconSize: 17
             iconColor: "#E6E6E6"
             active: root.activeSection === "brightness"

@@ -64,13 +64,6 @@ Item {
             default: return 6
         }
     }
-    function _brightnessIconName(value) {
-        var pct = Math.max(0, Math.min(1, value ?? 1))
-        if (pct >= 0.80) return "brightness-full-symbolic.svg"
-        if (pct >= 0.51) return "brightness-high-symbolic.svg"
-        if (pct >= 0.21) return "brightness-medium-symbolic.svg"
-        return "brightness-low-symbolic.svg"
-    }
     function _volumeIconName(volume, maxVolume, muted) {
         var v = Number(volume) || 0
         var m = Number(maxVolume) || 1
@@ -1098,8 +1091,8 @@ Item {
                 spacing: 8
 
                 ColorizedIcon {
-                    source: root._icon + root._brightnessIconName(BrightnessService.value)
-                    iconSize: 16
+                    source: root._icon + "brightness-high-symbolic.svg"
+                    iconSize: 14
                     iconColor: root.accent
                 }
                 SlimSlider {
