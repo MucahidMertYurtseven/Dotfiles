@@ -23,6 +23,117 @@ Item {
     readonly property real contentBottomY: 328
     readonly property int motionDuration: 400
     readonly property real motionOvershoot: 0.92
+    readonly property real hourlyWheelStep: 1.2
+
+    property int pageFrom: 0
+    property int pageDir: 0
+    property int pageCurrent: 0
+    property real pageProgress: 1
+    property bool pageAnimating: false
+    property int hourlyFrom: 0
+    property int hourlyDir: 0
+    property int hourlyCurrent: 0
+    property real hourlyProgress: 1
+    property bool hourlyAnimating: false
+    property real hourlyTargetX: -1
+
+    onPageChanged: {
+        if (page === pageCurrent) return
+        pageFrom = pageCurrent
+        pageDir = page > pageCurrent ? 1 : -1
+        pageCurrent = page
+        pageProgress = 0
+        pageAnimating = true
+        pageAnim.restart()
+    }
+    onHourlyModeChanged: {
+        if (hourlyMode === hourlyCurrent) return
+        hourlyFrom = hourlyCurrent
+        hourlyDir = hourlyMode > hourlyCurrent ? 1 : -1
+        hourlyCurrent = hourlyMode
+        hourlyProgress = 0
+        hourlyAnimating = true
+        hourlyAnim.restart()
+    }
+    NumberAnimation {
+        id: pageAnim
+        target: root
+        property: "pageProgress"
+        from: 0; to: 1
+        duration: root.motionDuration
+        easing.type: Easing.OutBack
+        easing.overshoot: root.motionOvershoot
+        onFinished: {
+            root.pageFrom = root.page
+            root.pageAnimating = false
+        }
+    }
+    NumberAnimation {
+        id: hourlyAnim
+        target: root
+        property: "hourlyProgress"
+        from: 0; to: 1
+        duration: root.motionDuration
+        easing.type: Easing.OutBack
+        easing.overshoot: root.motionOvershoot
+        onFinished: {
+            root.hourlyFrom = root.hourlyMode
+            root.hourlyAnimating = false
+        }
+    }
+    Component.onCompleted: {
+        root.pageFrom = root.page
+        root.pageCurrent = root.page
+        root.pageProgress = 1
+        root.pageAnimating = false
+        pageAnim.stop()
+        root.hourlyFrom = root.hourlyMode
+        root.hourlyCurrent = root.hourlyMode
+        root.hourlyProgress = 1
+        root.hourlyAnimating = false
+        hourlyAnim.stop()
+    }
+
+    function pageX(i) {
+        if (root.pageAnimating) {
+            if (i === root.page) return root.pageDir * root.width * (1 - root.pageProgress)
+            if (i === root.pageFrom) return -root.pageDir * root.width * root.pageProgress
+            return root.pageDir * root.width
+        }
+        return i === root.page ? 0 : (i < root.page ? -root.width : root.width)
+    }
+    function pageOpacity(i) {
+        if (root.pageAnimating) {
+            var p = Math.max(0, Math.min(1, root.pageProgress))
+            if (i === root.page) return 0.55 + 0.45 * p
+            if (i === root.pageFrom) return 1.0 - 0.45 * p
+            return 0
+        }
+        return i === root.page ? 1 : 0
+    }
+    function pageVisible(i) {
+        return root.pageAnimating ? (i === root.page || i === root.pageFrom) : i === root.page
+    }
+    function tabOffset(mode) {
+        if (!root.hourlyAnimating) return 0
+        var p = root.hourlyProgress
+        if (mode === root.hourlyMode) {
+            if (root.hourlyFrom === mode) return 0
+            return root.hourlyDir * root.slotW * (1 - p)
+        }
+        if (mode === root.hourlyFrom) return -root.hourlyDir * root.slotW * p
+        return 0
+    }
+    function tabOpacity(mode) {
+        if (!root.hourlyAnimating) return mode === root.hourlyMode ? 1 : 0
+        var p = Math.max(0, Math.min(1, root.hourlyProgress))
+        if (mode === root.hourlyMode) return root.hourlyFrom === mode ? 1 : 0.55 + 0.45 * p
+        if (mode === root.hourlyFrom) return 1 - 0.45 * p
+        return 0
+    }
+    function tabVisible(mode) {
+        return root.hourlyAnimating ? (mode === root.hourlyMode || mode === root.hourlyFrom) : mode === root.hourlyMode
+    }
 
     implicitWidth: 640
     implicitHeight: 360
@@ -158,7 +269,7 @@ Item {
         return String(Math.round(Number(v) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
     }
 
-    // Yatay saatlik şerit: dikey tekerlek ve yatay trackpad hareketi; güvenli clamp.
+    // Yatay saatlik şerit: dikey tekerlek ve yatay trackpad hareketi; güvenli clamp + kısa animasyon.
     function applyHourlyWheel(event) {
         var dx = 0
         var horizontal = false
@@ -166,21 +277,36 @@ Item {
             dx = event.pixelDelta.x
             horizontal = true
         } else if (event.angleDelta && event.angleDelta.x !== 0) {
-            dx = event.angleDelta.x * 0.9
+            dx = event.angleDelta.x * root.hourlyWheelStep
             horizontal = true
         }
         if (!horizontal) {
             if (event.pixelDelta && event.pixelDelta.y !== 0) {
                 dx = -event.pixelDelta.y
             } else if (event.angleDelta) {
-                dx = -event.angleDelta.y * 0.9
+                dx = -event.angleDelta.y * root.hourlyWheelStep
             }
         }
         if (dx !== 0 && hourlyFlick) {
             var maxX = Math.max(0, hourlyFlick.contentWidth - hourlyFlick.width)
-            hourlyFlick.contentX = Math.max(0, Math.min(maxX, hourlyFlick.contentX + dx))
+            var base = hourlyWheelAnim.running ? root.hourlyTargetX : hourlyFlick.contentX
+            if (base < 0 || base > maxX) base = hourlyFlick.contentX
+            var target = Math.max(0, Math.min(maxX, base + dx))
+            root.hourlyTargetX = target
+            hourlyWheelAnim.stop()
+            hourlyWheelAnim.from = hourlyFlick.contentX
+            hourlyWheelAnim.to = target
+            hourlyWheelAnim.start()
         }
         if (event) event.accepted = true
+    }
+
+    NumberAnimation {
+        id: hourlyWheelAnim
+        target: hourlyFlick
+        property: "contentX"
+        duration: 140
+        easing.type: Easing.OutCubic
     }
 
     // Saatlik dilimler: Şimdi + 24 saat; gün batımı ve ertesi sabah gün doğumu sırayla eklenir
@@ -282,25 +408,12 @@ Item {
         // ================= SAYFA 0: BUGÜN + SAATLİK =================
         Item {
             id: pageToday
-            anchors.fill: parent
-            visible: opacity > 0
+            width: parent.width; height: parent.height; y: 0
+            visible: root.pageVisible(0)
             enabled: root.page === 0
-            opacity: root.page === 0 ? 1 : 0
-            x: root.page === 0 ? 0 : (root.page < 0 ? 14 : -14)
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: root.motionDuration
-                    easing.type: Easing.OutBack
-                    easing.overshoot: root.motionOvershoot
-                }
-            }
-            Behavior on x {
-                NumberAnimation {
-                    duration: root.motionDuration
-                    easing.type: Easing.OutBack
-                    easing.overshoot: root.motionOvershoot
-                }
-            }
+            opacity: root.pageOpacity(0)
+            x: root.pageX(0)
+            z: (root.pageAnimating && root.page === 0) ? 1 : 0
 
             // Hero — tutamaç altından saatlik kartın üstüne (y=16..180), sıkı dikey ortalanmış
             Item {
@@ -474,6 +587,14 @@ Item {
                             flickableDirection: Flickable.HorizontalFlick
                             boundsBehavior: Flickable.StopAtBounds
                             interactive: true
+                            onMovementStarted: {
+                                root.hourlyTargetX = hourlyFlick.contentX
+                                hourlyWheelAnim.stop()
+                            }
+                            onFlickStarted: {
+                                root.hourlyTargetX = hourlyFlick.contentX
+                                hourlyWheelAnim.stop()
+                            }
 
                             Item {
                                 id: hourlyContent
@@ -491,9 +612,8 @@ Item {
                                 // Yağış sekmesi: tüm sütunlar boyunca tek ince kesikli taban çizgisi
                                 Canvas {
                                     id: precipBaseline
-                                    opacity: root.hourlyMode === 1 ? 1 : 0
-                                    visible: opacity > 0
-                                    Behavior on opacity { NumberAnimation { duration: root.motionDuration; easing.type: Easing.OutBack; easing.overshoot: root.motionOvershoot } }
+                                    opacity: root.tabOpacity(1)
+                                    visible: root.tabVisible(1)
                                     width: hourlyContent.width
                                     height: hourlyContent.height
                                     onWidthChanged: requestPaint()
@@ -515,9 +635,8 @@ Item {
                                 // Rüzgar hız eğrisi + noktalar + saat ayraçları
                                 Canvas {
                                     id: windCurve
-                                    opacity: root.hourlyMode === 2 ? 1 : 0
-                                    visible: opacity > 0
-                                    Behavior on opacity { NumberAnimation { duration: root.motionDuration; easing.type: Easing.OutBack; easing.overshoot: root.motionOvershoot } }
+                                    opacity: root.tabOpacity(2)
+                                    visible: root.tabVisible(2)
                                     width: hourlyContent.width
                                     height: hourlyContent.height
                                     property var speeds: root.windSpeeds
@@ -607,28 +726,14 @@ Item {
                                         Item {
                                             width: root.slotW
                                             height: hourlyRow.height
+                                            clip: true
 
                                             // ---- DURUM ----
                                             ColumnLayout {
-                                                opacity: root.hourlyMode === 0 ? 1 : 0
-                                                visible: opacity > 0
-                                                scale: root.hourlyMode === 0 ? 1 : 0.96
-                                                transformOrigin: Item.Center
-                                                Behavior on opacity {
-                                                    NumberAnimation {
-                                                        duration: root.motionDuration
-                                                        easing.type: Easing.OutBack
-                                                        easing.overshoot: root.motionOvershoot
-                                                    }
-                                                }
-                                                Behavior on scale {
-                                                    NumberAnimation {
-                                                        duration: root.motionDuration
-                                                        easing.type: Easing.OutBack
-                                                        easing.overshoot: root.motionOvershoot
-                                                    }
-                                                }
-                                                anchors.centerIn: parent
+                                                x: (parent.width - width) / 2 + root.tabOffset(0)
+                                                opacity: root.tabOpacity(0)
+                                                visible: root.tabVisible(0)
+                                                anchors.verticalCenter: parent.verticalCenter
                                                 width: parent.width - 4
                                                 spacing: 2
 
@@ -694,25 +799,10 @@ Item {
 
                                             // ---- YAĞIŞ — geniş blok barlar ----
                                             Item {
-                                                opacity: root.hourlyMode === 1 ? 1 : 0
-                                                visible: opacity > 0
-                                                scale: root.hourlyMode === 1 ? 1 : 0.96
-                                                transformOrigin: Item.Center
-                                                Behavior on opacity {
-                                                    NumberAnimation {
-                                                        duration: root.motionDuration
-                                                        easing.type: Easing.OutBack
-                                                        easing.overshoot: root.motionOvershoot
-                                                    }
-                                                }
-                                                Behavior on scale {
-                                                    NumberAnimation {
-                                                        duration: root.motionDuration
-                                                        easing.type: Easing.OutBack
-                                                        easing.overshoot: root.motionOvershoot
-                                                    }
-                                                }
-                                                anchors.fill: parent
+                                                x: root.tabOffset(1)
+                                                opacity: root.tabOpacity(1)
+                                                visible: root.tabVisible(1)
+                                                width: parent.width; height: parent.height; y: 0
 
                                                 Text {
                                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -830,25 +920,10 @@ Item {
 
                                             // ---- RÜZGAR ----
                                             Item {
-                                                opacity: root.hourlyMode === 2 ? 1 : 0
-                                                visible: opacity > 0
-                                                scale: root.hourlyMode === 2 ? 1 : 0.96
-                                                transformOrigin: Item.Center
-                                                Behavior on opacity {
-                                                    NumberAnimation {
-                                                        duration: root.motionDuration
-                                                        easing.type: Easing.OutBack
-                                                        easing.overshoot: root.motionOvershoot
-                                                    }
-                                                }
-                                                Behavior on scale {
-                                                    NumberAnimation {
-                                                        duration: root.motionDuration
-                                                        easing.type: Easing.OutBack
-                                                        easing.overshoot: root.motionOvershoot
-                                                    }
-                                                }
-                                                anchors.fill: parent
+                                                x: root.tabOffset(2)
+                                                opacity: root.tabOpacity(2)
+                                                visible: root.tabVisible(2)
+                                                width: parent.width; height: parent.height; y: 0
 
                                                 Text {
                                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -958,25 +1033,12 @@ Item {
         // ================= SAYFA 1: 7 GÜN + HARİTA =================
         Item {
             id: pageWeek
-            anchors.fill: parent
-            visible: opacity > 0
+            width: parent.width; height: parent.height; y: 0
+            visible: root.pageVisible(1)
             enabled: root.page === 1
-            opacity: root.page === 1 ? 1 : 0
-            x: root.page === 1 ? 0 : (root.page < 1 ? 14 : -14)
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: root.motionDuration
-                    easing.type: Easing.OutBack
-                    easing.overshoot: root.motionOvershoot
-                }
-            }
-            Behavior on x {
-                NumberAnimation {
-                    duration: root.motionDuration
-                    easing.type: Easing.OutBack
-                    easing.overshoot: root.motionOvershoot
-                }
-            }
+            opacity: root.pageOpacity(1)
+            x: root.pageX(1)
+            z: (root.pageAnimating && root.page === 1) ? 1 : 0
 
             // 7 günlük tahmin
             Rectangle {
@@ -1193,18 +1255,6 @@ Item {
                         color: "#220A0A0C"
                     }
 
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        height: 86
-                        visible: (WeatherService.mapTiles || []).length > 0
-                        gradient: Gradient {
-                            GradientStop { position: 0.0; color: "#000A0A0C" }
-                            GradientStop { position: 1.0; color: "#E60A0A0C" }
-                        }
-                    }
-
                     // Temiz Türkçe şehir etiketleri
                     Repeater {
                         model: root.trCities
@@ -1353,25 +1403,12 @@ Item {
         // ================= SAYFA 2: 4×2 KARE DETAY KARTLARI =================
         Item {
             id: pageDetails
-            anchors.fill: parent
-            visible: opacity > 0
+            width: parent.width; height: parent.height; y: 0
+            visible: root.pageVisible(2)
             enabled: root.page === 2
-            opacity: root.page === 2 ? 1 : 0
-            x: root.page === 2 ? 0 : (root.page < 2 ? 14 : -14)
-            Behavior on opacity {
-                NumberAnimation {
-                    duration: root.motionDuration
-                    easing.type: Easing.OutBack
-                    easing.overshoot: root.motionOvershoot
-                }
-            }
-            Behavior on x {
-                NumberAnimation {
-                    duration: root.motionDuration
-                    easing.type: Easing.OutBack
-                    easing.overshoot: root.motionOvershoot
-                }
-            }
+            opacity: root.pageOpacity(2)
+            x: root.pageX(2)
+            z: (root.pageAnimating && root.page === 2) ? 1 : 0
 
             Grid {
                 x: root.sideMargin
@@ -1926,27 +1963,29 @@ Item {
     Rectangle {
         id: leftArrow
         property bool active: root.page > 0 && (leftEdgeHover.hovered || leftMouse.containsMouse)
-        x: active ? 8 : 2
-        y: 164; width: 24; height: 24; radius: 12
+        x: active ? 10 : 4
+        y: root.page === 0 ? 156 : 161
+        width: 34; height: 34; radius: 17
         enabled: root.page > 0
         visible: root.page > 0
         opacity: active ? 1 : 0
-        scale: active ? 1 : 0.86
-        color: leftMouse.containsMouse ? root._selected : root._card
-        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        scale: active ? 1 : 0.85
+        color: leftMouse.containsMouse ? "#2A2A30" : "#1F1F24"
+        border.color: "#303036"
+        border.width: 1
+        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 120 } }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root._icons + "ui-chevron-left.svg"
-            iconSize: 12
-            iconColor: root._bright
+            iconSize: 16
+            iconColor: "#E4E4E8"
         }
         MouseArea {
             id: leftMouse
             anchors.fill: parent
-            anchors.margins: -6
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: if (root.page > 0) root.page--
@@ -1955,27 +1994,29 @@ Item {
     Rectangle {
         id: rightArrow
         property bool active: root.page < 2 && (rightEdgeHover.hovered || rightMouse.containsMouse)
-        x: active ? 608 : 614
-        y: 164; width: 24; height: 24; radius: 12
+        x: active ? 596 : 602
+        y: root.page === 0 ? 156 : 161
+        width: 34; height: 34; radius: 17
         enabled: root.page < 2
         visible: root.page < 2
         opacity: active ? 1 : 0
-        scale: active ? 1 : 0.86
-        color: rightMouse.containsMouse ? root._selected : root._card
-        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+        scale: active ? 1 : 0.85
+        color: rightMouse.containsMouse ? "#2A2A30" : "#1F1F24"
+        border.color: "#303036"
+        border.width: 1
+        Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
         Behavior on color { ColorAnimation { duration: 120 } }
         ColorizedIcon {
             anchors.centerIn: parent
             source: root._icons + "ui-chevron-right.svg"
-            iconSize: 12
-            iconColor: root._bright
+            iconSize: 16
+            iconColor: "#E4E4E8"
         }
         MouseArea {
             id: rightMouse
             anchors.fill: parent
-            anchors.margins: -6
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: if (root.page < 2) root.page++
