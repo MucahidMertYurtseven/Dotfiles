@@ -11,13 +11,12 @@ Item {
     property bool charging: false
     property bool plugged: false
     property color tint: "#E6E6E6"
+    property color frameColor: "#D8D8DE"
     property color lowColor: "#FF453A"
-    property color chargeColor: "#2FB356"
-    property color boltColor: "#F2F2F2"
+    property color boltColor: "#FFFFFF"
 
     readonly property real pct: Math.max(0, Math.min(1, percent))
-    readonly property color levelColor: pct <= 0.2
-        ? lowColor : ((charging || plugged) ? chargeColor : tint)
+    readonly property color levelColor: pct <= 0.2 ? lowColor : tint
     readonly property real bodyGap: Math.max(0.8, height * 0.05)
     readonly property real nubW: Math.max(2, height * 0.16)
     readonly property real bodyW: width - nubW - bodyGap
@@ -34,7 +33,7 @@ Item {
         height: root.height
         radius: Math.min(3.5, root.height * 0.24)
         color: "transparent"
-        border.color: root.tint
+        border.color: root.frameColor
         border.width: root.borderW
     }
 
@@ -44,7 +43,7 @@ Item {
         width: root.nubW
         height: Math.max(4, root.height * 0.42)
         radius: Math.min(1.2, height * 0.35)
-        color: root.tint
+        color: root.frameColor
     }
 
     ClippingRectangle {
