@@ -199,6 +199,20 @@ ShellRoot {
         root.openControlCenter("home", target, false)
     }
 
+    function toggleNotifications() {
+        var target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        if (!target && Quickshell.screens.length > 0)
+            target = Quickshell.screens[0].name
+        if (AppState.activePopup === "controlcenter"
+                && AppState.controlCenterPage === "notifications") {
+            root.closeActivePopup()
+            return
+        }
+        if (AppState.activePopup !== "" && AppState.activePopup !== "controlcenter")
+            root.closeActivePopup()
+        root.openControlCenter("notifications", target, true)
+    }
+
     // Bir ekran adının hâlâ bağlı olup olmadığını döndürür.
     function _screenExists(name) {
         if (!name) return false
@@ -254,6 +268,7 @@ ShellRoot {
         function controlCenterTab(section: string): void { root.openControlCenter(section, "") }
         function toggleIsland(): void { root.toggleIsland() }
         function toggleControlCenter(): void { root.toggleControlCenter() }
+        function toggleNotifications(): void { root.toggleNotifications() }
     }
 
     // Klavye düzeni OSD'si: sadece bizim tetiklediğimiz değişimlerde göster.

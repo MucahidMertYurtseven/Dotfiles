@@ -27,6 +27,7 @@ hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc call shell toggleWallpaper"))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs ipc call shell toggleClipboard"))
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs ipc call shell toggleIsland"))
 hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("qs ipc call shell toggleControlCenter"))
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call shell toggleNotifications"))
 hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd("/home/mert/.config/quickshell/lockscreen/lock.sh"))
 -- ==========================================
 -- EKRAN GÖRÜNTÜSÜ (grim + slurp + satty)
