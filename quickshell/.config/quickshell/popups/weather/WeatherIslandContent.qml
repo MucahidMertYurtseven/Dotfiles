@@ -1816,62 +1816,80 @@ Item {
                                 var ss = root.parseHM(WeatherService.sunset24h)
                                 if (sr < 0) sr = 360
                                 if (ss <= sr) ss = Math.min(1439, sr + 1)
-                                var cy = height * 0.60
-                                var ampUp = Math.max(6, cy - 3)
-                                var ampDown = Math.max(5, height - cy - 3)
-                                var dayLen = Math.max(1, ss - sr)
-                                var nightLen = Math.max(1, 1440 - dayLen)
-                                function elevAt(min) {
-                                    if (min >= sr && min <= ss)
-                                        return Math.sin(Math.PI * (min - sr) / dayLen)
-                                    var nt = min > ss ? min - ss : min + 1440 - ss
-                                    nt = Math.max(0, Math.min(nightLen, nt))
-                                    return -0.55 * Math.sin(Math.PI * nt / nightLen)
+                                var horizonY = height / 2
+                                var amp = 13
+                                var left = 4
+                                var curveW = Math.max(1, width - 8)
+                                function yAtU(u) {
+                                    return horizonY + amp * Math.cos(2 * Math.PI * u)
                                 }
-                                function yAt(min) {
-                                    var e = elevAt(min)
-                                    return cy - e * (e >= 0 ? ampUp : ampDown)
-                                }
-                                // ufuk çizgisi eğrinin iki ucundan biraz taşar
-                                ctx.strokeStyle = "#2E2E36"
+                                // ince ufuk çizgisi eğrinin iki ucundan ~4 px taşar
+                                ctx.strokeStyle = "#3C3C40"
                                 ctx.lineWidth = 1
                                 ctx.beginPath()
-                                ctx.moveTo(0, cy)
-                                ctx.lineTo(width, cy)
+                                ctx.moveTo(0, horizonY)
+                                ctx.lineTo(width, horizonY)
                                 ctx.stroke()
-                                var n = 64
-                                var prevY = yAt(0)
+                                var n = 96
+                                var drawCurve = function() {
+                                    ctx.beginPath()
+                                    for (var i = 0; i <= n; i++) {
+                                        var u = i / n
+                                        var x = left + curveW * u
+                                        var y = yAtU(u)
+                                        if (i === 0) ctx.moveTo(x, y)
+                                        else ctx.lineTo(x, y)
+                                    }
+                                }
+                                ctx.lineWidth = 2.2
                                 ctx.lineCap = "round"
                                 ctx.lineJoin = "round"
-                                for (var i = 1; i <= n; i++) {
-                                    var min = 1440 * i / n
-                                    var x0 = 2 + (width - 4) * (i - 1) / n
-                                    var x1 = 2 + (width - 4) * i / n
-                                    var y1 = yAt(min)
-                                    var above = ((prevY + y1) / 2) < cy
-                                    ctx.strokeStyle = above ? "#FFFFFF" : "#4A4A52"
-                                    ctx.lineWidth = above ? 2.0 : 1.5
-                                    ctx.beginPath()
-                                    ctx.moveTo(x0, prevY)
-                                    ctx.lineTo(x1, y1)
-                                    ctx.stroke()
-                                    prevY = y1
-                                }
+                                // üst yarı: parlak beyaz
+                                ctx.save()
+                                ctx.beginPath()
+                                ctx.rect(0, 0, width, horizonY)
+                                ctx.clip()
+                                drawCurve()
+                                ctx.strokeStyle = "#EDEDEF"
+                                ctx.stroke()
+                                ctx.restore()
+                                // alt yarı: sönük gri — aynı path, sıfır kırılma
+                                ctx.save()
+                                ctx.beginPath()
+                                ctx.rect(0, horizonY, width, height - horizonY)
+                                ctx.clip()
+                                drawCurve()
+                                ctx.strokeStyle = "#45454A"
+                                ctx.stroke()
+                                ctx.restore()
+                                // nokta: gerçek saat parça parça u'ya eşlenir
                                 var now = new Date()
                                 var nowMin = now.getHours() * 60 + now.getMinutes()
-                                var px = 2 + (width - 4) * (nowMin / 1440)
-                                var py = yAt(nowMin)
-                                var aboveDot = py < cy
-                                if (aboveDot) {
-                                    ctx.fillStyle = "rgba(255,255,255,0.18)"
+                                var du
+                                if (nowMin <= sr)
+                                    du = 0.25 * nowMin / Math.max(1, sr)
+                                else if (nowMin <= ss)
+                                    du = 0.25 + 0.5 * (nowMin - sr) / Math.max(1, ss - sr)
+                                else
+                                    du = 0.75 + 0.25 * (nowMin - ss) / Math.max(1, 1440 - ss)
+                                du = Math.max(0, Math.min(1, du))
+                                var px = left + curveW * du
+                                var py = yAtU(du)
+                                if (py < horizonY) {
+                                    ctx.fillStyle = "rgba(255,255,255,0.24)"
                                     ctx.beginPath()
-                                    ctx.arc(px, py, 6.5, 0, Math.PI * 2)
+                                    ctx.arc(px, py, 7, 0, Math.PI * 2)
+                                    ctx.fill()
+                                    ctx.fillStyle = "#FFFFFF"
+                                    ctx.beginPath()
+                                    ctx.arc(px, py, 3.5, 0, Math.PI * 2)
+                                    ctx.fill()
+                                } else {
+                                    ctx.fillStyle = "#8E8E93"
+                                    ctx.beginPath()
+                                    ctx.arc(px, py, 3.2, 0, Math.PI * 2)
                                     ctx.fill()
                                 }
-                                ctx.fillStyle = aboveDot ? "#FFFFFF" : "#7A7A7E"
-                                ctx.beginPath()
-                                ctx.arc(px, py, 3.0, 0, Math.PI * 2)
-                                ctx.fill()
                             }
                         }
                         Text {
