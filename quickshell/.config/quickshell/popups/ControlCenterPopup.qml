@@ -2475,6 +2475,9 @@ Item {
 
             RowLayout {
                 Layout.fillWidth: true
+                Layout.preferredHeight: 30
+                Layout.topMargin: 3
+                Layout.bottomMargin: 2
                 spacing: 8
                 BatteryIcon {
                     Layout.preferredWidth: 26
@@ -2700,8 +2703,25 @@ Item {
                         id: sleepSegment
                         Layout.fillWidth: true
                         Layout.preferredHeight: 32
-                        readonly property real segW: (width - 12) / 6
-                        readonly property int idx: Math.max(0, PowerService.sleepOptions.indexOf(PowerService.sleepMinutes))
+                        readonly property real trackMargin: 4
+                        readonly property real segGap: 3
+                        readonly property var segWeights: [1.0, 1.0, 1.0, 1.0, 1.0, 1.45]
+                        readonly property real totalWeight: 6.45
+                        readonly property real usableWidth: Math.max(0,
+                            width - trackMargin * 2 - segGap * (segWeights.length - 1))
+                        readonly property int idx: Math.max(0,
+                            PowerService.sleepOptions.indexOf(PowerService.sleepMinutes))
+
+                        function segWidth(i) {
+                            var w = segWeights[i] !== undefined ? segWeights[i] : 1.0
+                            return usableWidth * w / totalWeight
+                        }
+                        function segX(i) {
+                            var x = trackMargin
+                            for (var j = 0; j < i; j++)
+                                x += segWidth(j) + segGap
+                            return x
+                        }
 
                         Rectangle {
                             anchors.fill: parent
@@ -2711,25 +2731,26 @@ Item {
                             border.width: 1
                         }
                         Rectangle {
-                            x: 3 + sleepSegment.idx * (sleepSegment.segW + 3)
-                            y: 3
-                            width: sleepSegment.segW
-                            height: 26
-                            radius: 13
+                            x: sleepSegment.segX(sleepSegment.idx)
+                            y: 4
+                            width: sleepSegment.segWidth(sleepSegment.idx)
+                            height: 24
+                            radius: 12
                             color: "#2D2D32"
                             border.color: "#44444B"
                             border.width: 1
                             Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                            Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                         }
                         Row {
-                            x: 3
-                            y: 3
-                            spacing: 3
+                            x: sleepSegment.trackMargin
+                            y: 4
+                            spacing: sleepSegment.segGap
                             Repeater {
                                 model: PowerService.sleepOptions
                                 delegate: Item {
-                                    width: sleepSegment.segW
-                                    height: 26
+                                    width: sleepSegment.segWidth(index)
+                                    height: 24
                                     Text {
                                         anchors.centerIn: parent
                                         text: modelData === 0 ? "Kapalı" : modelData
