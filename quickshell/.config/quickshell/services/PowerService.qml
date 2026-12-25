@@ -5,6 +5,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell.Services.UPower
+import Quickshell.Io
 import qs.components
 
 Item {
@@ -44,7 +45,24 @@ Item {
     }
 
     readonly property var battery: UPower.displayDevice
+    readonly property real batteryPercent: Math.max(0, Math.min(1, battery?.percentage || 0))
     readonly property string batteryPercentText: "%" + Math.round((battery?.percentage || 0) * 100)
+    property string batterySysStatus: ""
+    readonly property bool batteryCharging: root.batterySysStatus === "Charging"
+        || (battery && battery.state === 1)
+    readonly property bool batteryFull: root.batterySysStatus === "Full"
+        || (battery && battery.state === 4)
+    readonly property bool batteryNotCharging: root.batterySysStatus === "Not charging"
+        || (battery && battery.state === 5)
+    readonly property bool batteryPlugged: !onBatteryPower
+    readonly property string batteryStatusText: {
+        if (onBatteryPower) return "Pilde"
+        if (batteryCharging) return "Şarj oluyor"
+        if (batteryFull) return "Prizde · Tam dolu"
+        if (batteryNotCharging || (chargeLimitEnabled && chargeLimitReached))
+            return "Prizde · Şarj durduruldu"
+        return "Prizde"
+    }
     property real batteryHealth: -1
     readonly property real health: batteryHealth
     property bool chargeLimitEnabled: false
@@ -154,6 +172,16 @@ Item {
             if (data.autoBatterySaver !== undefined) root.autoBatterySaver = data.autoBatterySaver
             root.chargeLimitError = data.error !== undefined ? String(data.error) : ""
         }
+    }
+
+    FileView {
+        id: batteryStatusFile
+        path: "/sys/class/power_supply/BAT0/status"
+        watchChanges: true
+        preload: true
+        onTextChanged: root.batterySysStatus = String(text()).trim()
+        onFileChanged: reload()
+        Component.onCompleted: root.batterySysStatus = String(text()).trim()
     }
 
     Timer {

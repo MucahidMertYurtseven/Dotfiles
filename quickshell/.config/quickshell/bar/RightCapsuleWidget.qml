@@ -179,24 +179,17 @@ Item {
                 x: Math.round((parent.width - width) / 2)
                 y: Math.round((parent.height - height) / 2)
                 spacing: 3
-                ColorizedIcon {
+                BatteryIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    source: {
-                        if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
-                        if (root._charging) return root._icon + "battery-android-frame-charging.svg"
-                        if (root._batPct > 90) return root._icon + "battery-android-frame-full.svg"
-                        if (root._batPct > 70) return root._icon + "battery-android-frame-6.svg"
-                        if (root._batPct > 50) return root._icon + "battery-android-frame-5.svg"
-                        if (root._batPct > 30) return root._icon + "battery-android-frame-4.svg"
-                        if (root._batPct > 10) return root._icon + "battery-android-frame-3.svg"
-                        return root._icon + "battery-android-frame-2.svg"
-                    }
-                    iconSize: 18
-                    iconColor: "#E6E6E6"
+                    width: 21; height: 11
+                    percent: PowerService.batteryPercent
+                    charging: PowerService.batteryCharging
+                    plugged: PowerService.batteryPlugged
+                    tint: "#E6E6E6"
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root._batPct + "%"
+                    text: Math.round(PowerService.batteryPercent * 100) + "%"
                     color: root.theme ? root.theme.text : "#D4D4D4"
                     font.pixelSize: 11
                     font.family: root.theme ? root.theme.fontFamily : "Inter"

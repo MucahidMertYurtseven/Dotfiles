@@ -73,6 +73,12 @@ Item {
             return root._icon + "input-mouse-symbolic.svg"
         if (ic.indexOf("keyboard") >= 0 || nm.indexOf("keychron") >= 0 || nm.indexOf("keyboard") >= 0)
             return root._icon + "input-keyboard-symbolic.svg"
+        if (ic.indexOf("tv") >= 0 || ic.indexOf("video-display") >= 0
+                || nm.indexOf("mibox") >= 0 || nm.indexOf("mi box") >= 0
+                || nm.indexOf("chromecast") >= 0 || nm.indexOf("fire tv") >= 0
+                || nm.indexOf("apple tv") >= 0 || nm.indexOf("shield") >= 0
+                || nm.indexOf("tv") >= 0)
+            return root._icon + "device-monitor-symbolic.svg"
         if (ic.indexOf("headset") >= 0 || ic.indexOf("headphone") >= 0 || ic.indexOf("audio") >= 0
                 || nm.indexOf("buds") >= 0 || nm.indexOf("qcy") >= 0 || nm.indexOf("melo") >= 0
                 || nm.indexOf("headphone") >= 0 || nm.indexOf("kulak") >= 0)
@@ -613,6 +619,8 @@ Item {
         property string primary: ""
         property string caption: ""
         property int primarySize: 11
+        property bool batteryGauge: false
+        property bool showBadge: false
         signal clicked()
         width: 64; height: 64
         radius: 16
@@ -623,11 +631,36 @@ Item {
         Column {
             anchors.centerIn: parent
             spacing: 1
-            ColorizedIcon {
+            Item {
                 anchors.horizontalCenter: parent.horizontalCenter
-                source: tile.iconFile.indexOf("/") >= 0 ? tile.iconFile : root._icon + tile.iconFile
-                iconSize: 14
-                iconColor: root.accent
+                width: tile.batteryGauge ? 20 : 14
+                height: 14
+
+                ColorizedIcon {
+                    visible: !tile.batteryGauge
+                    anchors.centerIn: parent
+                    source: tile.iconFile.indexOf("/") >= 0 ? tile.iconFile : root._icon + tile.iconFile
+                    iconSize: 14
+                    iconColor: root.accent
+                }
+                BatteryIcon {
+                    visible: tile.batteryGauge
+                    anchors.centerIn: parent
+                    width: 20; height: 11
+                    percent: PowerService.batteryPercent
+                    charging: PowerService.batteryCharging
+                    plugged: PowerService.batteryPlugged
+                    tint: root.accent
+                }
+                Rectangle {
+                    visible: tile.showBadge
+                    width: 5; height: 5; radius: 2.5
+                    color: "#FF453A"
+                    anchors.right: parent.right
+                    anchors.rightMargin: -1
+                    anchors.top: parent.top
+                    anchors.topMargin: -1
+                }
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -977,7 +1010,7 @@ Item {
 
                 BentoRow {
                     width: parent.width
-                    iconFile: AppState.notifIcon
+                    iconFile: "notifications-disabled-symbolic.svg"
                     title: "Rahatsız Etme"
                     status: AppState.dndEnabled ? "Sessiz" : "Kapalı"
                     active: AppState.dndEnabled
@@ -997,7 +1030,7 @@ Item {
                 spacing: 8
                 BentoTile {
                     width: 59
-                    iconFile: PowerService.batteryIcon
+                    batteryGauge: true
                     primary: PowerService.batteryPercentText
                     caption: PowerService.onBatteryPower ? "Pilde" : "Prizde"
                     primarySize: 12
@@ -1015,7 +1048,8 @@ Item {
                 spacing: 8
                 BentoTile {
                     width: 59
-                    iconFile: AppState.notifIcon
+                    iconFile: "notifications-symbolic.svg"
+                    showBadge: AppState.notifCount > 0
                     primary: AppState.dndEnabled
                         ? "Sessiz"
                         : (AppState.notifCount > 0 ? AppState.notifCount + " Yeni" : "Temiz")
@@ -1195,7 +1229,7 @@ Item {
                 }
                 Rectangle {
                     width: 28; height: 28; radius: 14
-                    color: scanWifiMouse.containsMouse ? root.hover : "transparent"
+                    color: scanWifiMouse.containsMouse ? "#1F1F23" : "transparent"
 
                     Item {
                         id: scanWifiIcon
@@ -1497,7 +1531,7 @@ Item {
                 }
                 Rectangle {
                     width: 28; height: 28; radius: 14
-                    color: scanBtMouse.containsMouse ? root.hover : "transparent"
+                    color: scanBtMouse.containsMouse ? "#1F1F23" : "transparent"
 
                     Item {
                         id: scanBtIcon
@@ -2427,10 +2461,15 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                ColorizedIcon {
-                    source: root._icon + PowerService.batteryIcon
-                    iconSize: 22
-                    iconColor: root.accent
+                BatteryIcon {
+                    Layout.preferredWidth: 26
+                    Layout.preferredHeight: 14
+                    Layout.alignment: Qt.AlignVCenter
+                    width: 26; height: 14
+                    percent: PowerService.batteryPercent
+                    charging: PowerService.batteryCharging
+                    plugged: PowerService.batteryPlugged
+                    tint: root.accent
                 }
                 Text {
                     text: PowerService.batteryPercentText
@@ -2439,23 +2478,15 @@ Item {
                     font.bold: true
                     font.family: root.fontFamily
                 }
-                Rectangle {
-                    width: statusLabel.implicitWidth + 16
-                    height: 20
-                    radius: 10
-                    color: "#1A1A1D"
-                    border.color: "#262628"
-                    border.width: 1
-                    Text {
-                        id: statusLabel
-                        anchors.centerIn: parent
-                        text: PowerService.onBatteryPower ? "Pilde" : "Prizde"
-                        color: "#9A9AA0"
-                        font.pixelSize: 10
-                        font.family: root.fontFamily
-                    }
+                Text {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    text: PowerService.batteryStatusText
+                    color: root.mutedColor
+                    font.pixelSize: 10
+                    font.family: root.fontFamily
+                    elide: Text.ElideRight
                 }
-                Item { Layout.fillWidth: true }
             }
 
             Text {
@@ -2618,7 +2649,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 64
+                height: 74
                 radius: 14
                 color: root.card
                 border.color: root.border
@@ -2650,30 +2681,52 @@ Item {
                         }
                     }
 
-                    RowLayout {
+                    Item {
+                        id: sleepSegment
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 22
-                        spacing: 3
-                        Repeater {
-                            model: PowerService.sleepOptions
-                            delegate: Rectangle {
-                                Layout.fillWidth: true
-                                height: 22
-                                radius: 11
-                                color: PowerService.sleepMinutes === modelData ? "#2D2D32" : "#1A1A1D"
-                                border.color: PowerService.sleepMinutes === modelData ? "#44444B" : "#262628"
-                                border.width: 1
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: modelData === 0 ? "Kapalı" : modelData
-                                    color: PowerService.sleepMinutes === modelData ? "#F2F2F2" : "#9A9AA0"
-                                    font.pixelSize: 10
-                                    font.family: root.fontFamily
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: PowerService.setSleepMinutes(modelData)
+                        Layout.preferredHeight: 32
+                        readonly property real segW: (width - 12) / 6
+                        readonly property int idx: Math.max(0, PowerService.sleepOptions.indexOf(PowerService.sleepMinutes))
+
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: 16
+                            color: root.card
+                            border.color: root.border
+                            border.width: 1
+                        }
+                        Rectangle {
+                            x: 3 + sleepSegment.idx * (sleepSegment.segW + 3)
+                            y: 3
+                            width: sleepSegment.segW
+                            height: 26
+                            radius: 13
+                            color: "#2D2D32"
+                            border.color: "#44444B"
+                            border.width: 1
+                            Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                        }
+                        Row {
+                            x: 3
+                            y: 3
+                            spacing: 3
+                            Repeater {
+                                model: PowerService.sleepOptions
+                                delegate: Item {
+                                    width: sleepSegment.segW
+                                    height: 26
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: modelData === 0 ? "Kapalı" : modelData
+                                        color: PowerService.sleepMinutes === modelData ? "#F2F2F2" : "#9A9AA0"
+                                        font.pixelSize: 10
+                                        font.family: root.fontFamily
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: PowerService.setSleepMinutes(modelData)
+                                    }
                                 }
                             }
                         }
