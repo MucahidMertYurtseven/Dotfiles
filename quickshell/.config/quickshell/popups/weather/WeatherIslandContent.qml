@@ -824,6 +824,7 @@ Item {
                                                 width: parent.width; height: parent.height; y: 0
 
                                                 Text {
+                                                    id: rainHourLabel
                                                     anchors.horizontalCenter: parent.horizontalCenter
                                                     y: 2
                                                     text: modelData.label
@@ -907,20 +908,12 @@ Item {
                                                     }
                                                 }
                                                 Image {
-                                                    visible: modelData.kind === "sunset"
+                                                    id: rainEventIcon
+                                                    visible: modelData.kind === "sunset" || modelData.kind === "sunrise"
                                                     anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 18
-                                                    source: root._meteoFill + "sunset.svg"
-                                                    sourceSize.width: 56
-                                                    sourceSize.height: 56
-                                                    width: 28; height: 28
-                                                    fillMode: Image.PreserveAspectFit
-                                                }
-                                                Image {
-                                                    visible: modelData.kind === "sunrise"
-                                                    anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 18
-                                                    source: root._meteoFill + "sunrise.svg"
+                                                    anchors.top: rainHourLabel.bottom
+                                                    anchors.topMargin: 3
+                                                    source: root._meteoFill + (modelData.kind === "sunrise" ? "sunrise.svg" : "sunset.svg")
                                                     sourceSize.width: 56
                                                     sourceSize.height: 56
                                                     width: 28; height: 28
@@ -929,7 +922,8 @@ Item {
                                                 Text {
                                                     visible: modelData.kind === "sunset" || modelData.kind === "sunrise"
                                                     anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 50
+                                                    anchors.top: rainEventIcon.bottom
+                                                    anchors.topMargin: 2
                                                     text: modelData.kind === "sunrise" ? "Doğuş" : "Batış"
                                                     color: root._muted
                                                     font.pixelSize: 9
@@ -946,6 +940,7 @@ Item {
                                                 width: parent.width; height: parent.height; y: 0
 
                                                 Text {
+                                                    id: windHourLabel
                                                     anchors.horizontalCenter: parent.horizontalCenter
                                                     y: 3
                                                     text: modelData.label
@@ -976,29 +971,22 @@ Item {
                                                     }
                                                 }
                                                 Image {
-                                                    visible: modelData.kind === "sunset"
+                                                    id: windEventIcon
+                                                    visible: modelData.kind === "sunset" || modelData.kind === "sunrise"
                                                     anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 5
-                                                    source: root._meteoFill + "sunset.svg"
-                                                    sourceSize.width: 48
-                                                    sourceSize.height: 48
-                                                    width: 24; height: 24
-                                                    fillMode: Image.PreserveAspectFit
-                                                }
-                                                Image {
-                                                    visible: modelData.kind === "sunrise"
-                                                    anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 5
-                                                    source: root._meteoFill + "sunrise.svg"
-                                                    sourceSize.width: 48
-                                                    sourceSize.height: 48
-                                                    width: 24; height: 24
+                                                    anchors.top: windHourLabel.bottom
+                                                    anchors.topMargin: 2
+                                                    source: root._meteoFill + (modelData.kind === "sunrise" ? "sunrise.svg" : "sunset.svg")
+                                                    sourceSize.width: 40
+                                                    sourceSize.height: 40
+                                                    width: 20; height: 20
                                                     fillMode: Image.PreserveAspectFit
                                                 }
                                                 Text {
                                                     visible: modelData.kind === "sunset" || modelData.kind === "sunrise"
                                                     anchors.horizontalCenter: parent.horizontalCenter
-                                                    y: 30
+                                                    anchors.top: windEventIcon.bottom
+                                                    anchors.topMargin: 2
                                                     text: modelData.kind === "sunrise" ? "Doğuş" : "Batış"
                                                     color: root._muted
                                                     font.pixelSize: 8
