@@ -196,7 +196,7 @@ Aşağıdaki medya adası tasarım kararları kullanıcı tarafından onaylanmı
 
 ### 2.13 Hava durumu popup'ı — 3 sayfalı bento (560×316)
 - Ada içi hava durumu `WeatherPopup.qml` (`islandMode: true`) → `popups/weather/WeatherIslandContent.qml` + `WeatherMetric.qml`; boyut **560×316**, köşe yarıçapı 18 (medya kartı ve takvim ile aynı). `DynamicIsland` hedefleri: `island-weather` 560×316, `calendar` 560×316.
-- Sade monokrom bento: kartlar `#141418`, kenarlık `#26262B`, vurgu `#E4E4E8`, soluk `#9A9AA2`, font Inter.
+- Sade monokrom bento: **kenarlıksız** kartlar `#141418` (radius 14), vurgu `#E4E4E8`, soluk `#9A9AA2`, font Inter; seçili/aktif öğeler `#1F1F24` dolgu.
 - **Sayfalar (`root.page` 0/1/2):**
   - **0 — Bugün:** özet kartı (şehir, büyük sıcaklık, durum + SVG ikon, min/max) + saatlik tahmin şeridi (`buildTodaySlots()`: Şimdi + sonraki saatler + gün batımı işareti; yağış % ve sıcaklık).
   - **1 — Hafta + Harita:** 7 günlük tahmin listesi (gün, ikon, yağış %, min, aralık çubuğu, max) + yağış haritası (`mapBase` OSM taban + `mapRadar` RainViewer radar kaplaması, şehir işaretçisi, `© OpenStreetMap · RainViewer` atfı; veri yoksa "Harita verisi yok").
