@@ -646,7 +646,7 @@ Item {
                     scale: isCurrentLine ? 1.025 : 0.97
                     transformOrigin: Item.Left
                     Behavior on scale {
-                        NumberAnimation { duration: 240; easing.type: Easing.InOutCubic }
+                        NumberAnimation { duration: 340; easing.type: Easing.InOutCubic }
                     }
 
                     Item {
