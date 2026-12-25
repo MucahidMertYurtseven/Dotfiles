@@ -192,8 +192,7 @@ Item {
                 ColorizedIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     source: {
-                        if (PowerService.chargeLimitReached) return root._icon + "battery-limit-symbolic.svg"
-                        if (root._charging) return root._icon + "battery-android-frame-charging.svg"
+                        if (PowerService.batteryCharging) return root._icon + "battery-android-frame-charging.svg"
                         if (root._batPct > 90) return root._icon + "battery-android-frame-full.svg"
                         if (root._batPct > 70) return root._icon + "battery-android-frame-6.svg"
                         if (root._batPct > 50) return root._icon + "battery-android-frame-5.svg"

@@ -82,11 +82,12 @@ Item {
 
     readonly property string batteryIcon: {
         var p = Math.round((battery?.percentage || 0) * 100)
-        if (chargeLimitReached) return "battery-limit-symbolic.svg"
-        if (onBatteryPower === false) return "battery-android-frame-charging.svg"
+        if (root.batteryCharging) return "battery-android-frame-charging.svg"
         if (p > 90) return "battery-android-frame-full.svg"
+        if (p > 70) return "battery-android-frame-6.svg"
         if (p > 50) return "battery-android-frame-5.svg"
-        if (p > 20) return "battery-android-frame-3.svg"
+        if (p > 30) return "battery-android-frame-4.svg"
+        if (p > 10) return "battery-android-frame-3.svg"
         return "battery-android-frame-2.svg"
     }
 
