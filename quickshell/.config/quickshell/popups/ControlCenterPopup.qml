@@ -377,12 +377,12 @@ Item {
         property bool checked: false
         signal toggled()
         width: 38; height: 22; radius: 11
-        color: checked ? "#D6D6DC" : "#262628"
+        color: checked ? "#2FB356" : "#28282C"
         border.width: 0
         Rectangle {
             x: toggle.checked ? parent.width - width - 2 : 2
             y: 2; width: 18; height: 18; radius: 9
-            color: toggle.checked ? "#0F0F11" : "#7E7E84"
+            color: toggle.checked ? "#F2F2F2" : "#8E8E93"
             Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             Behavior on color { ColorAnimation { duration: 150 } }
         }
