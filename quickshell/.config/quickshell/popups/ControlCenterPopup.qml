@@ -332,157 +332,6 @@ Item {
     }
 
     // ---- ortak bileşenler --------------------------------------
-    component Toggle: Rectangle {
-        id: toggle
-        property bool checked: false
-        signal toggled()
-        width: 40; height: 22; radius: 11
-        color: checked ? root.accent : "#1E1E20"
-        border.color: checked ? root.accent : root.border
-        border.width: 1
-        Rectangle {
-            x: toggle.checked ? parent.width - width - 2 : 2
-            y: 2; width: 18; height: 18; radius: 9
-            color: toggle.checked ? "#0A0A0C" : root.textColor
-            Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: toggle.toggled()
-        }
-    }
-
-    component CapsuleSlider: Item {
-        id: cs
-        property real value: 0
-        property real maxValue: 1
-        property string iconFile: ""
-        property bool showIcon: true
-        property bool showValue: true
-        property real valueRightMargin: 14
-        property real valueWidth: 34
-        property bool holdWhileDragging: false
-        property real localValue: 0
-        property bool dragging: false
-        readonly property real innerPad: 14
-        readonly property real displayValue: (holdWhileDragging && (dragging || holdTimer.running))
-            ? localValue : value
-        signal moved(real v)
-        signal released(real v)
-
-        Timer {
-            id: holdTimer
-            interval: 400
-            repeat: false
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: height / 2
-            color: "#1E1E20"
-            border.color: root.border
-            border.width: 1
-        }
-        Rectangle {
-            id: fillRect
-            anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: Math.max(0, Math.min(parent.width,
-                parent.width * Math.max(0, Math.min(1, cs.displayValue / Math.max(0.001, cs.maxValue)))))
-            radius: height / 2
-            color: root.accent
-            Behavior on width {
-                enabled: !dragArea.pressed
-                NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
-            }
-        }
-        ColorizedIcon {
-            visible: cs.showIcon
-            x: cs.innerPad
-            anchors.verticalCenter: parent.verticalCenter
-            source: cs.showIcon && cs.iconFile !== ""
-                ? (cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile)
-                : ""
-            iconSize: 14
-            iconColor: "#E6E6E6"
-        }
-        Text {
-            visible: cs.showValue
-            width: cs.valueWidth
-            horizontalAlignment: Text.AlignRight
-            anchors.right: parent.right
-            anchors.rightMargin: cs.valueRightMargin
-            anchors.verticalCenter: parent.verticalCenter
-            text: "%" + Math.round(cs.displayValue * 100)
-            color: "#E6E6E6"
-            font.pixelSize: 10
-            font.bold: true
-            font.family: root.fontFamily
-        }
-        // Dolgu altında kalan kısım koyu renge döner (metin/ikon iki katman).
-        Item {
-            x: 0
-            y: 0
-            width: fillRect.width
-            height: cs.height
-            clip: true
-            ColorizedIcon {
-                visible: cs.showIcon
-                x: cs.innerPad
-                anchors.verticalCenter: parent.verticalCenter
-                source: cs.showIcon && cs.iconFile !== ""
-                    ? (cs.iconFile.indexOf("/") >= 0 ? cs.iconFile : root._icon + cs.iconFile)
-                    : ""
-                iconSize: 14
-                iconColor: "#0A0A0C"
-            }
-            Text {
-                visible: cs.showValue
-                x: cs.width - cs.valueRightMargin - cs.valueWidth
-                width: cs.valueWidth
-                horizontalAlignment: Text.AlignRight
-                anchors.verticalCenter: parent.verticalCenter
-                text: "%" + Math.round(cs.displayValue * 100)
-                color: "#0A0A0C"
-                font.pixelSize: 10
-                font.bold: true
-                font.family: root.fontFamily
-            }
-        }
-        MouseArea {
-            id: dragArea
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onPressed: (mouse) => {
-                var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))) * cs.maxValue
-                cs.localValue = v
-                cs.dragging = true
-                cs.moved(v)
-            }
-            onPositionChanged: (mouse) => {
-                if (pressed) {
-                    var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))) * cs.maxValue
-                    cs.localValue = v
-                    cs.moved(v)
-                }
-            }
-            onReleased: (mouse) => {
-                var v = Math.max(0, Math.min(1, mouse.x / Math.max(1, cs.width))) * cs.maxValue
-                cs.localValue = v
-                cs.dragging = false
-                cs.released(v)
-                holdTimer.restart()
-            }
-            onCanceled: {
-                cs.dragging = false
-                cs.released(cs.localValue)
-                holdTimer.restart()
-            }
-        }
-    }
-
     component ToggleSwitch: Rectangle {
         id: toggle
         property bool checked: false
@@ -1022,7 +871,7 @@ Item {
 
         // Üst sol: Wi-Fi / Bluetooth / Rahatsız Etme
         Rectangle {
-            x: 10; y: 12; width: 140; height: 136
+            x: 14; y: 14; width: 136; height: 136
             radius: 16
             color: root.card
             border.color: root.border
@@ -1078,13 +927,14 @@ Item {
 
         // Üst sağ: 2x2 tam kare
         Column {
-            x: 158; y: 12
-            width: 136
+            x: 158; y: 14
+            width: 132
             spacing: 8
 
             Row {
                 spacing: 8
                 BentoTile {
+                    width: 62
                     iconFile: PowerService.batteryIcon
                     primary: PowerService.batteryPercentText
                     caption: PowerService.onBatteryPower ? "Pilde" : "Prizde"
@@ -1092,6 +942,7 @@ Item {
                     onClicked: root._gotoPage("battery")
                 }
                 BentoTile {
+                    width: 62
                     iconFile: PowerService.modeIcon
                     primary: PowerService.modeLabel
                     primarySize: 10
@@ -1101,6 +952,7 @@ Item {
             Row {
                 spacing: 8
                 BentoTile {
+                    width: 62
                     iconFile: AppState.notifIcon
                     primary: AppState.dndEnabled
                         ? "Sessiz"
@@ -1109,6 +961,7 @@ Item {
                     onClicked: root._gotoPage("notifications")
                 }
                 BentoTile {
+                    width: 62
                     iconFile: "system-shutdown-symbolic.svg"
                     primary: "Güç"
                     primarySize: 11
@@ -1118,17 +971,36 @@ Item {
         }
 
         // Parlaklık
-        CapsuleSlider {
-            x: 10; y: 164
-            width: 242; height: 34
-            value: BrightnessService.value
-            holdWhileDragging: true
-            iconFile: "brightness-high-symbolic.svg"
-            onMoved: (v) => BrightnessService.setValue(v)
-            onReleased: BrightnessService.flushValue()
+        Rectangle {
+            x: 14; y: 160; width: 234; height: 38
+            radius: 14
+            color: root.card
+            border.color: root.border
+            border.width: 1
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                spacing: 8
+
+                ColorizedIcon {
+                    source: root._icon + "brightness-high-symbolic.svg"
+                    iconSize: 14
+                    iconColor: root.accent
+                }
+                SlimSlider {
+                    Layout.fillWidth: true
+                    height: 24
+                    value: BrightnessService.value
+                    holdWhileDragging: true
+                    onMoved: (v) => BrightnessService.setValue(v)
+                    onReleased: (v) => BrightnessService.flushValue()
+                }
+            }
         }
         Rectangle {
-            x: 260; y: 164; width: 34; height: 34; radius: 17
+            x: 256; y: 162; width: 34; height: 34; radius: 17
             color: brightDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
@@ -1149,16 +1021,37 @@ Item {
         }
 
         // Ses
-        CapsuleSlider {
-            x: 10; y: 206
-            width: 242; height: 34
-            maxValue: AudioService.maxVolume
-            value: AudioService.volume
-            iconFile: "audio-volume-high-symbolic.svg"
-            onMoved: (v) => AudioService.setVolume(v)
+        Rectangle {
+            x: 14; y: 204; width: 234; height: 38
+            radius: 14
+            color: root.card
+            border.color: root.border
+            border.width: 1
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                spacing: 8
+
+                ColorizedIcon {
+                    source: root._icon + (AudioService.muted
+                        ? "audio-volume-muted-symbolic.svg"
+                        : "audio-volume-high-symbolic.svg")
+                    iconSize: 14
+                    iconColor: AudioService.muted ? "#FF453A" : root.accent
+                }
+                SlimSlider {
+                    Layout.fillWidth: true
+                    height: 24
+                    maxValue: AudioService.maxVolume
+                    value: AudioService.volume
+                    onMoved: (v) => AudioService.setVolume(v)
+                }
+            }
         }
         Rectangle {
-            x: 260; y: 206; width: 34; height: 34; radius: 17
+            x: 256; y: 206; width: 34; height: 34; radius: 17
             color: volumeDetail.containsMouse ? root.hover : root.card
             border.color: root.border
             border.width: 1
@@ -1236,7 +1129,7 @@ Item {
                     font.family: root.fontFamily
                     elide: Text.ElideRight
                 }
-                Toggle {
+                ToggleSwitch {
                     checked: NetworkService.wifiEnabled
                     onToggled: {
                         NetworkService.toggleWifi()
@@ -1526,7 +1419,7 @@ Item {
                     font.family: root.fontFamily
                     elide: Text.ElideRight
                 }
-                Toggle {
+                ToggleSwitch {
                     checked: NetworkService.btEnabled
                     onToggled: NetworkService.toggleBt()
                 }
@@ -1749,7 +1642,7 @@ Item {
                         font.pixelSize: 11
                         font.family: root.fontFamily
                     }
-                    Toggle {
+                    ToggleSwitch {
                         checked: AppState.dndEnabled
                         onToggled: root.toggleDnd()
                     }
@@ -1829,16 +1722,16 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 52
-            anchors.bottomMargin: 10
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            anchors.topMargin: 54
+            anchors.bottomMargin: 14
             spacing: 8
 
             // Çıkış kartı
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 88
+                Layout.preferredHeight: 80
                 radius: 16
                 color: root.card
                 border.color: root.border
@@ -1849,45 +1742,49 @@ Item {
                     anchors.margins: 8
                     spacing: 3
 
-                    Text {
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 16
-                        text: root._shortDeviceName(AudioService.defaultOutput, false)
-                        color: root.brightColor
-                        font.pixelSize: 12
-                        font.bold: true
-                        font.family: root.fontFamily
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        spacing: 6
+                        Text {
+                            Layout.fillWidth: true
+                            text: root._shortDeviceName(AudioService.defaultOutput, false)
+                            color: root.brightColor
+                            font.pixelSize: 12
+                            font.bold: true
+                            font.family: root.fontFamily
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            Layout.preferredWidth: 40
+                            horizontalAlignment: Text.AlignRight
+                            text: "%" + Math.round(Math.max(0, Math.min(1,
+                                AudioService.volume / Math.max(0.001, AudioService.maxVolume))) * 100)
+                            color: root.brightColor
+                            font.pixelSize: 10
+                            font.bold: true
+                            font.family: root.fontFamily
+                        }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 28
-                        spacing: 6
-
-                        CapsuleSlider {
-                            Layout.fillWidth: true
-                            height: 28
-                            valueRightMargin: 12
-                            maxValue: AudioService.maxVolume
-                            value: AudioService.volume
-                            iconFile: "audio-volume-high-symbolic.svg"
-                            onMoved: (v) => AudioService.setVolume(v)
-                        }
+                        Layout.preferredHeight: 22
+                        spacing: 8
 
                         Rectangle {
-                            width: 28; height: 28; radius: 14
-                            color: AudioService.muted ? root.accent : "#1E1E20"
-                            border.color: AudioService.muted ? root.accent : root.border
+                            width: 22; height: 22; radius: 11
+                            color: AudioService.muted ? "#2A1B1C" : "#1E1E20"
+                            border.color: AudioService.muted ? "#66FF453A" : root.border
                             border.width: 1
                             ColorizedIcon {
                                 anchors.centerIn: parent
-                                source: AudioService.muted
-                                    ? root._icon + "audio-volume-muted-symbolic.svg"
-                                    : root._icon + "audio-volume-high-symbolic.svg"
-                                iconSize: 14
-                                iconColor: AudioService.muted ? "#0A0A0C" : root.textColor
+                                source: root._icon + (AudioService.muted
+                                    ? "audio-volume-muted-symbolic.svg"
+                                    : "audio-volume-high-symbolic.svg")
+                                iconSize: 13
+                                iconColor: AudioService.muted ? "#FF453A" : root.textColor
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -1895,11 +1792,20 @@ Item {
                                 onClicked: AudioService.toggleMute()
                             }
                         }
+
+                        SlimSlider {
+                            Layout.fillWidth: true
+                            height: 22
+                            showValue: false
+                            maxValue: AudioService.maxVolume
+                            value: AudioService.volume
+                            onMoved: (v) => AudioService.setVolume(v)
+                        }
                     }
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 22
+                        Layout.preferredHeight: 20
                         Flickable {
                             anchors.fill: parent
                             contentWidth: outRow.width
@@ -1912,8 +1818,8 @@ Item {
                                 Repeater {
                                     model: AudioService.outputDevices
                                     delegate: Rectangle {
-                                        height: 22
-                                        radius: 11
+                                        height: 20
+                                        radius: 10
                                         width: chipLabel.implicitWidth + 16
                                         color: AudioService.defaultOutput === modelData
                                             ? root.accent : "#1E1E20"
@@ -1944,7 +1850,7 @@ Item {
             // Giriş kartı
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 88
+                Layout.preferredHeight: 80
                 radius: 16
                 color: root.card
                 border.color: root.border
@@ -1955,44 +1861,48 @@ Item {
                     anchors.margins: 8
                     spacing: 3
 
-                    Text {
+                    RowLayout {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 16
-                        text: root._shortDeviceName(AudioService.defaultInput, true)
-                        color: root.brightColor
-                        font.pixelSize: 12
-                        font.bold: true
-                        font.family: root.fontFamily
-                        verticalAlignment: Text.AlignVCenter
-                        elide: Text.ElideRight
+                        spacing: 6
+                        Text {
+                            Layout.fillWidth: true
+                            text: root._shortDeviceName(AudioService.defaultInput, true)
+                            color: root.brightColor
+                            font.pixelSize: 12
+                            font.bold: true
+                            font.family: root.fontFamily
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            Layout.preferredWidth: 40
+                            horizontalAlignment: Text.AlignRight
+                            text: "%" + Math.round(Math.max(0, Math.min(1, AudioService.micVolume)) * 100)
+                            color: root.brightColor
+                            font.pixelSize: 10
+                            font.bold: true
+                            font.family: root.fontFamily
+                        }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 28
-                        spacing: 6
-
-                        CapsuleSlider {
-                            Layout.fillWidth: true
-                            height: 28
-                            valueRightMargin: 12
-                            value: AudioService.micVolume
-                            iconFile: "microphone-sensitivity-high-symbolic.svg"
-                            onMoved: (v) => AudioService.setMicVolume(v)
-                        }
+                        Layout.preferredHeight: 22
+                        spacing: 8
 
                         Rectangle {
-                            width: 28; height: 28; radius: 14
-                            color: AudioService.micMuted ? root.accent : "#1E1E20"
-                            border.color: AudioService.micMuted ? root.accent : root.border
+                            width: 22; height: 22; radius: 11
+                            color: AudioService.micMuted ? "#2A1B1C" : "#1E1E20"
+                            border.color: AudioService.micMuted ? "#66FF453A" : root.border
                             border.width: 1
                             ColorizedIcon {
                                 anchors.centerIn: parent
-                                source: AudioService.micMuted
-                                    ? root._icon + "microphone-sensitivity-muted-symbolic.svg"
-                                    : root._icon + "microphone-sensitivity-high-symbolic.svg"
-                                iconSize: 14
-                                iconColor: AudioService.micMuted ? "#0A0A0C" : root.textColor
+                                source: root._icon + (AudioService.micMuted
+                                    ? "microphone-sensitivity-muted-symbolic.svg"
+                                    : "microphone-sensitivity-high-symbolic.svg")
+                                iconSize: 13
+                                iconColor: AudioService.micMuted ? "#FF453A" : root.textColor
                             }
                             MouseArea {
                                 anchors.fill: parent
@@ -2000,11 +1910,19 @@ Item {
                                 onClicked: AudioService.toggleMicMute()
                             }
                         }
+
+                        SlimSlider {
+                            Layout.fillWidth: true
+                            height: 22
+                            showValue: false
+                            value: AudioService.micVolume
+                            onMoved: (v) => AudioService.setMicVolume(v)
+                        }
                     }
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 22
+                        Layout.preferredHeight: 20
                         Flickable {
                             anchors.fill: parent
                             contentWidth: inRow.width
@@ -2017,8 +1935,8 @@ Item {
                                 Repeater {
                                     model: AudioService.inputDevices
                                     delegate: Rectangle {
-                                        height: 22
-                                        radius: 11
+                                        height: 20
+                                        radius: 10
                                         width: chipLabel2.implicitWidth + 16
                                         color: AudioService.defaultInput === modelData
                                             ? root.accent : "#1E1E20"
@@ -2060,7 +1978,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 8
                     clip: true
-                    spacing: 4
+                    spacing: 6
                     model: AudioService.appStreams
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar {
@@ -2072,24 +1990,73 @@ Item {
                         }
                     }
                     delegate: Item {
+                        id: appRow
                         width: appList.width
-                        height: 28
+                        height: 42
+                        readonly property bool appMuted: modelData && modelData.audio
+                            ? modelData.audio.muted === true : false
+                        readonly property real appVol: modelData && modelData.audio
+                            ? modelData.audio.volume : 0
+
                         Text {
-                            width: 76
-                            anchors.verticalCenter: parent.verticalCenter
+                            id: appName
+                            anchors.left: parent.left
+                            anchors.right: appPct.left
+                            anchors.rightMargin: 8
+                            anchors.top: parent.top
+                            height: 16
                             text: modelData ? String(modelData.name) : ""
                             color: root.textColor
                             font.pixelSize: 11
                             font.family: root.fontFamily
+                            verticalAlignment: Text.AlignVCenter
                             elide: Text.ElideRight
                         }
-                        CapsuleSlider {
-                            x: 82
-                            width: parent.width - 82
-                            height: 28
-                            showIcon: false
-                            valueRightMargin: 12
-                            value: modelData && modelData.audio ? modelData.audio.volume : 0
+                        Text {
+                            id: appPct
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            width: 40
+                            height: 16
+                            horizontalAlignment: Text.AlignRight
+                            text: "%" + Math.round(Math.max(0, Math.min(1, appRow.appVol)) * 100)
+                            color: root.brightColor
+                            font.pixelSize: 10
+                            font.bold: true
+                            font.family: root.fontFamily
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        Rectangle {
+                            id: appMute
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            width: 22; height: 22; radius: 11
+                            color: appRow.appMuted ? "#2A1B1C" : "#1E1E20"
+                            border.color: appRow.appMuted ? "#66FF453A" : root.border
+                            border.width: 1
+                            ColorizedIcon {
+                                anchors.centerIn: parent
+                                source: root._icon + (appRow.appMuted
+                                    ? "audio-volume-muted-symbolic.svg"
+                                    : "audio-volume-high-symbolic.svg")
+                                iconSize: 13
+                                iconColor: appRow.appMuted ? "#FF453A" : root.textColor
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: AudioService.toggleAppMute(modelData)
+                            }
+                        }
+                        SlimSlider {
+                            anchors.left: appMute.right
+                            anchors.leftMargin: 8
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 22
+                            showValue: false
+                            maxValue: 1
+                            value: appRow.appVol
                             onMoved: (v) => AudioService.setAppVolume(modelData, v)
                         }
                     }
@@ -2134,15 +2101,15 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 52
-            anchors.bottomMargin: 4
-            spacing: 4
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            anchors.topMargin: 54
+            anchors.bottomMargin: 14
+            spacing: 6
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 36
+                Layout.preferredHeight: 36
                 radius: 14
                 color: root.card
                 border.color: root.border
@@ -2161,7 +2128,7 @@ Item {
                         font.family: root.fontFamily
                         elide: Text.ElideRight
                     }
-                    Toggle {
+                    ToggleSwitch {
                         checked: root.brightSync
                         onToggled: root.brightSync = !root.brightSync
                     }
@@ -2170,7 +2137,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 72
+                Layout.preferredHeight: 64
                 radius: 16
                 color: root.card
                 border.color: root.border
@@ -2199,20 +2166,11 @@ Item {
                             font.family: root.fontFamily
                             elide: Text.ElideRight
                         }
-                        Text {
-                            text: "%" + Math.round(BrightnessService.value * 100)
-                            color: root.brightColor
-                            font.pixelSize: 11
-                            font.bold: true
-                            font.family: root.fontFamily
-                        }
                     }
 
-                    CapsuleSlider {
+                    SlimSlider {
                         Layout.fillWidth: true
-                        height: 28
-                        showIcon: false
-                        showValue: false
+                        height: 22
                         value: BrightnessService.value
                         holdWhileDragging: true
                         onMoved: (v) => {
@@ -2233,7 +2191,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                height: 72
+                Layout.preferredHeight: 64
                 radius: 16
                 color: root.card
                 border.color: root.border
@@ -2262,23 +2220,14 @@ Item {
                             font.family: root.fontFamily
                             elide: Text.ElideRight
                         }
-                        Text {
-                            text: BrightnessService.externalAvailable
-                                ? "%" + Math.round(BrightnessService.externalValue * 100) : "—"
-                            color: BrightnessService.externalAvailable ? root.brightColor : root.mutedColor
-                            font.pixelSize: 11
-                            font.bold: true
-                            font.family: root.fontFamily
-                        }
                     }
 
-                    CapsuleSlider {
+                    SlimSlider {
                         Layout.fillWidth: true
-                        height: 28
-                        showIcon: false
-                        showValue: false
+                        height: 22
                         enabled: BrightnessService.externalAvailable
                         value: BrightnessService.externalValue
+                        valueText: BrightnessService.externalAvailable ? "" : "—"
                         holdWhileDragging: true
                         onMoved: (v) => {
                             if (root.brightSync) BrightnessService.setBoth(v)
@@ -2468,7 +2417,7 @@ Item {
                             elide: Text.ElideRight
                         }
                     }
-                    Toggle {
+                    ToggleSwitch {
                         checked: PowerService.chargeLimitEnabled
                         onToggled: PowerService.setChargeLimit(!PowerService.chargeLimitEnabled)
                     }
@@ -2510,7 +2459,7 @@ Item {
                             maximumLineCount: 2
                         }
                     }
-                    Toggle {
+                    ToggleSwitch {
                         checked: PowerService.autoBatterySaver
                         onToggled: PowerService.setAutoBatterySaver(!PowerService.autoBatterySaver)
                     }
