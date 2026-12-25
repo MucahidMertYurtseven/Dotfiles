@@ -1,5 +1,4 @@
 module qs.components
 ColorizedIcon 1.0 ColorizedIcon.qml
-BatteryIcon 1.0 BatteryIcon.qml
 CoreClient 1.0 CoreClient.qml
 NotificationCard 1.0 NotificationCard.qml

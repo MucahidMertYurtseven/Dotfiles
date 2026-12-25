@@ -629,7 +629,6 @@ Item {
         property string primary: ""
         property string caption: ""
         property int primarySize: 11
-        property bool batteryGauge: false
         property bool showBadge: false
         signal clicked()
         width: 64; height: 64
@@ -643,24 +642,14 @@ Item {
             spacing: 1
             Item {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: tile.batteryGauge ? 20 : 14
+                width: 14
                 height: 14
 
                 ColorizedIcon {
-                    visible: !tile.batteryGauge
                     anchors.centerIn: parent
                     source: tile.iconFile.indexOf("/") >= 0 ? tile.iconFile : root._icon + tile.iconFile
                     iconSize: 14
                     iconColor: root.accent
-                }
-                BatteryIcon {
-                    visible: tile.batteryGauge
-                    anchors.centerIn: parent
-                    width: 20; height: 11
-                    percent: PowerService.batteryPercent
-                    charging: PowerService.batteryCharging
-                    plugged: PowerService.batteryPlugged
-                    tint: root.accent
                 }
                 Rectangle {
                     visible: tile.showBadge
@@ -1040,7 +1029,7 @@ Item {
                 spacing: 8
                 BentoTile {
                     width: 59
-                    batteryGauge: true
+                    iconFile: PowerService.batteryIcon
                     primary: PowerService.batteryPercentText
                     caption: PowerService.onBatteryPower ? "Pilde" : "Prizde"
                     primarySize: 12
@@ -2472,15 +2461,10 @@ Item {
                 Layout.topMargin: 3
                 Layout.bottomMargin: 2
                 spacing: 8
-                BatteryIcon {
-                    Layout.preferredWidth: 26
-                    Layout.preferredHeight: 14
-                    Layout.alignment: Qt.AlignVCenter
-                    width: 26; height: 14
-                    percent: PowerService.batteryPercent
-                    charging: PowerService.batteryCharging
-                    plugged: PowerService.batteryPlugged
-                    tint: root.accent
+                ColorizedIcon {
+                    source: root._icon + PowerService.batteryIcon
+                    iconSize: 22
+                    iconColor: root.accent
                 }
                 Text {
                     text: PowerService.batteryPercentText
