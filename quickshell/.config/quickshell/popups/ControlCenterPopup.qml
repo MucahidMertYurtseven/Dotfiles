@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import qs.services
 import qs.components
 
@@ -45,21 +46,7 @@ Item {
     property bool brightSync: true
     property string armedAction: ""
 
-    readonly property int pageHeight: AppState.controlCenterPageHeight(page)
-
-    function _pageIndex(p) {
-        switch (p) {
-            case "home": return 0
-            case "wifi": return 1
-            case "bluetooth": return 2
-            case "notifications": return 3
-            case "volume": return 4
-            case "brightness": return 5
-            case "battery": return 6
-            case "power": return 7
-            default: return 0
-        }
-    }
+    readonly property int pageHeight: _heightForPage(page)
 
     // Sağ üst bar ikon sırası (soldan sağa): bildirim, wifi, bluetooth,
     // pil, parlaklık, ses, kontrol merkezi (home), güç.
@@ -77,6 +64,18 @@ Item {
         }
     }
     function _heightForPage(key) {
+        if (key === "wifi" || key === "bluetooth") {
+            var list = key === "wifi"
+                ? NetworkService.wifiNetworksSorted
+                : (NetworkService.btEnabled ? NetworkService.btDevicesSorted : [])
+            var n = list ? list.length : 0
+            var base = 146 + Math.max(0, Math.min(n, 4)) * 52
+            if (n > 1)
+                base += (Math.min(n, 4) - 1) * 6
+            if (key === "wifi" && root.wifiPasswordMode)
+                base += 38
+            return Math.max(240, Math.min(360, base))
+        }
         return AppState.controlCenterPageHeight(key)
     }
     function pageX(key) {
@@ -142,14 +141,15 @@ Item {
         }
         var from = page
         if (visible && !_opening) {
-            var fromIdx = viaBar === true ? _barOrder(from) : _pageIndex(from)
-            var toIdx = viaBar === true ? _barOrder(next) : _pageIndex(next)
-            if (from === "home" && next !== "home")
+            if (viaBar === true) {
+                _slideDir = _barOrder(next) > _barOrder(from) ? 1 : -1
+            } else if (from === "home" && next !== "home") {
                 _slideDir = 1
-            else if (from !== "home" && next === "home")
+            } else if (from !== "home" && next === "home") {
                 _slideDir = -1
-            else
-                _slideDir = toIdx >= fromIdx ? 1 : -1
+            } else {
+                _slideDir = _barOrder(next) >= _barOrder(from) ? 1 : -1
+            }
             _pageFrom = from
             _pageProgress = 0
             _pageAnimating = true
@@ -788,13 +788,18 @@ Item {
                 }
             }
 
-            Item {
-                id: pageClip
-                x: 0
-                y: 0
-                width: parent.width
-                height: parent.height
-                clip: true
+            ClippingRectangle {
+                id: pageViewport
+                anchors.fill: parent
+                radius: Math.max(0, panelFrame.radius - panelFrame.border.width)
+                antialiasing: true
+                color: "transparent"
+
+                Item {
+                    id: pageClip
+                    anchors.fill: parent
+                    clip: true
+                }
             }
         }
     }
@@ -1087,7 +1092,7 @@ Item {
         enabled: root.page === "wifi"
 
         DetailHeader {
-            x: 10; y: 12; width: 284
+            x: 14; y: 14; width: 276
             title: "Wi-Fi"
             onBack: root._gotoPage("home")
             showBack: !AppState.standalonePage
@@ -1102,10 +1107,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 52
-            anchors.bottomMargin: 10
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            anchors.topMargin: 54
+            anchors.bottomMargin: 14
             spacing: 8
 
             RowLayout {
@@ -1377,7 +1382,7 @@ Item {
         enabled: root.page === "bluetooth"
 
         DetailHeader {
-            x: 10; y: 12; width: 284
+            x: 14; y: 14; width: 276
             title: "Bluetooth"
             onBack: root._gotoPage("home")
             showBack: !AppState.standalonePage
@@ -1392,10 +1397,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 52
-            anchors.bottomMargin: 10
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            anchors.topMargin: 54
+            anchors.bottomMargin: 14
             spacing: 8
 
             RowLayout {
@@ -1593,7 +1598,7 @@ Item {
         enabled: root.page === "notifications"
 
         DetailHeader {
-            x: 10; y: 12; width: 284
+            x: 14; y: 14; width: 276
             title: "Bildirimler"
             onBack: root._gotoPage("home")
             showBack: !AppState.standalonePage
@@ -1608,10 +1613,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 52
-            anchors.bottomMargin: 12
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            anchors.topMargin: 54
+            anchors.bottomMargin: 14
             spacing: 8
 
             // Rahatsız Etme kapsülü
@@ -1707,7 +1712,7 @@ Item {
         enabled: root.page === "volume"
 
         DetailHeader {
-            x: 10; y: 12; width: 284
+            x: 14; y: 14; width: 276
             title: "Ses"
             onBack: root._gotoPage("home")
             showBack: !AppState.standalonePage
@@ -2086,7 +2091,7 @@ Item {
         enabled: root.page === "brightness"
 
         DetailHeader {
-            x: 10; y: 12; width: 284
+            x: 14; y: 14; width: 276
             title: "Parlaklık"
             onBack: root._gotoPage("home")
             showBack: !AppState.standalonePage
@@ -2255,7 +2260,7 @@ Item {
         enabled: root.page === "battery"
 
         DetailHeader {
-            x: 10; y: 12; width: 284
+            x: 14; y: 14; width: 276
             title: "Pil"
             onBack: root._gotoPage("home")
             showBack: !AppState.standalonePage
@@ -2270,10 +2275,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 52
-            anchors.bottomMargin: 10
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            anchors.topMargin: 54
+            anchors.bottomMargin: 14
             spacing: 4
 
             RowLayout {
@@ -2545,7 +2550,7 @@ Item {
         enabled: root.page === "power"
 
         DetailHeader {
-            x: 10; y: 12; width: 284
+            x: 14; y: 14; width: 276
             title: "Güç"
             onBack: root._gotoPage("home")
             showBack: !AppState.standalonePage
@@ -2560,10 +2565,10 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: 10
-            anchors.rightMargin: 10
-            anchors.topMargin: 52
-            anchors.bottomMargin: 10
+            anchors.leftMargin: 14
+            anchors.rightMargin: 14
+            anchors.topMargin: 54
+            anchors.bottomMargin: 14
             spacing: 5
 
             PowerRow {
