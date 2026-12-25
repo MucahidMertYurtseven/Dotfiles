@@ -319,9 +319,12 @@ fn build_payload(
         fetch_lyrics(&agent, title, artist, album, duration, duration_ms, video_id, ytm_active);
     let art_path = cache_art(art_dir, art_url);
     let segments = find_instrumentals(&lines, duration_ms);
-    // Uzun sözsüz aralıklar (intro/ara/outro) ♪ enstrümantal satırı olarak
-    // UI'a gönderilir; medya kartı bunları Aeri tarzı nota dolumuyla çizer.
-    let lines: Vec<LyricLine> = insert_instrumentals(lines, segments);
+    // Enstrümantal (♪) satırları UI'a gönderilmez; söz listesi yalnızca
+    // söylenen satırlardan oluşur (uzun boşlukta önceki söz yanık kalır).
+    let lines: Vec<LyricLine> = insert_instrumentals(lines, segments)
+        .into_iter()
+        .filter(|line| !line.is_instrumental)
+        .collect();
     LyricsData {
         kind: "lyrics".into(),
         track_key: key.into(),
@@ -1807,7 +1810,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v13|{}|{}|{}|{}|{}|{}",
+        "v14|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),

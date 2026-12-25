@@ -130,21 +130,18 @@ Item {
             if (topic !== "lyrics") return
             root.found = !!data.found
             root.synced = !!data.synced
-            // Enstrümantal (♪) satırları da listede tutulur; medya kartı bunları
-            // Aeri tarzı dolan nota olarak çizer. Boş söz satırları atılır.
+            // Enstrümantal (♪) satırlarını dışarıda bırak; söz listesi yalnızca
+            // söylenen satırlardan oluşsun. Uzun boşluklarda önceki söz bir
+            // sonraki satır başlayana kadar yanık kalır.
             var rawLines = data.lines || []
-            var shownLines = []
+            var vocalLines = []
             for (var li = 0; li < rawLines.length; li++) {
                 var ln = rawLines[li]
-                if (!ln) continue
-                if (ln.isInstrumental === true) {
-                    shownLines.push(ln)
-                    continue
-                }
+                if (!ln || ln.isInstrumental === true) continue
                 if (String(ln.text || "").trim() === "" && (!ln.words || ln.words.length === 0)) continue
-                shownLines.push(ln)
+                vocalLines.push(ln)
             }
-            root.lines = shownLines
+            root.lines = vocalLines
             root.instrumentalSegments = []
             if (data.artPath) root.artPath = String(data.artPath)
         }

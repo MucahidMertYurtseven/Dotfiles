@@ -45,6 +45,9 @@ Item {
     // girildiği anda soldan sağa 45 ms arayla, 400 ms'de sönümlenerek açılır.
     readonly property int lineWordStaggerMs: 45
     readonly property int lineWordFadeMs: 400
+    // Liste, sıradaki satır başlamadan bu kadar önce yukarı kaymaya başlar;
+    // vurgu ise gerçek satır başlangıcında kalır (Aeri early_scroll mantığı).
+    readonly property int earlyScrollMs: 550
 
     // cubic-bezier(0.4, 0.0, 0.2, 1.0) — yumuşak giriş/çıkış eğrisi.
     function aeriEase(t) {
@@ -526,15 +529,20 @@ Item {
                 rightMargin: 0
                 reuseItems: false
                 model: LyricsService.lines
-                currentIndex: root.syncedMode
+                // Vurgu (renk/kaskad/ölçek) gerçek satır zamanında; kaydırma
+                // ise sıradaki satıra 420 ms kala başlar (yumuşak geçiş).
+                readonly property int activeIndex: root.syncedMode
                     ? LyricsService.lineIndexAt(root.smoothPosMs) : -1
+                readonly property int scrollIndex: root.syncedMode
+                    ? LyricsService.lineIndexAt(root.smoothPosMs + root.earlyScrollMs) : -1
+                currentIndex: scrollIndex
                 // Kullanıcı elle gezinirken otomatik takip ve zorunlu ortalamayı kapat.
                 property bool browsing: false
                 readonly property bool plainMode: root.plainMode
                 readonly property int centerInset: Math.max(0, Math.round((height - 40) / 2))
                 readonly property int plainInset: 40
                 highlightFollowsCurrentItem: root.syncedMode && !browsing
-                highlightMoveDuration: 320
+                highlightMoveDuration: 420
                 highlightMoveVelocity: -1
                 // Aktif söz her zaman dikey merkezde kalır; ilk satır da
                 // ortada başlar, son satır ortada bitirir.
@@ -557,7 +565,7 @@ Item {
                 highlight: Item { width: lyricsList.width; height: 40 }
                 Behavior on contentY {
                     enabled: !lyricsList.browsing
-                    NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: 420; easing.type: Easing.InOutCubic }
                 }
 
                 readonly property bool currentBelow: {
@@ -570,7 +578,8 @@ Item {
                 function _recenter() {
                     if (!root.syncedMode || browsing || count <= 0)
                         return
-                    positionViewAtIndex(Math.max(0, Math.min(count - 1, currentIndex)), ListView.Center)
+                    var idx = scrollIndex >= 0 ? scrollIndex : 0
+                    positionViewAtIndex(Math.max(0, Math.min(count - 1, idx)), ListView.Center)
                 }
 
                 function _modelChanged() {
@@ -585,9 +594,9 @@ Item {
                 function _returnToCurrent() {
                     if (!root.syncedMode || count <= 0)
                         return
-                    var idx = Math.max(0, Math.min(count - 1, currentIndex))
+                    var idx = activeIndex >= 0 ? activeIndex : (scrollIndex >= 0 ? scrollIndex : 0)
                     browsing = false
-                    positionViewAtIndex(idx, ListView.Center)
+                    positionViewAtIndex(Math.max(0, Math.min(count - 1, idx)), ListView.Center)
                 }
 
                 onMovementStarted: browsing = true
@@ -629,12 +638,12 @@ Item {
                     height: rowContent.implicitHeight + 2
                     property var line: modelData
                     readonly property bool isCurrentLine: lyricsList.plainMode
-                        || index === lyricsList.currentIndex
+                        || index === lyricsList.activeIndex
                     // Tüm söylenmeyen/geçmiş satırlar aynı sabit renkte ve netsiz
                     // görünür; mesafeye göre renk/opaklık/blur değişmez.
                     opacity: 1.0
                     // Aeri tarzı: aktif satır çok hafif büyüyerek öne çıkar.
-                    scale: isCurrentLine ? 1.0 : 0.97
+                    scale: isCurrentLine ? 1.025 : 0.97
                     transformOrigin: Item.Left
                     Behavior on scale {
                         NumberAnimation { duration: 240; easing.type: Easing.InOutCubic }
@@ -652,22 +661,17 @@ Item {
                             width: lyricsList.width - 34
                             // blurSource gizli olduğu için çocukların `visible` değeri
                             // efektif olarak false döner; yükseklik hesabında açık bayrak kullan.
-                            readonly property bool isInstrumental: lineItem.line.isInstrumental === true
-                            readonly property bool hasWords: !isInstrumental
-                                && (lineItem.line.words || []).length > 0
+                            readonly property bool hasWords: (lineItem.line.words || []).length > 0
                             // Satır-senkron sözler: kelimeler kelime zamanı olmadan
                             // soldan sağa kaskadla açılır (plainMode hariç).
-                            readonly property bool lineCascade: !isInstrumental && !hasWords
-                                && !lyricsList.plainMode
+                            readonly property bool lineCascade: !hasWords && !lyricsList.plainMode
                             readonly property var lineTokens: {
                                 if (!lineCascade) return []
                                 var text = String(lineItem.line.text || "").trim()
                                 return text === "" ? [] : text.split(/\s+/)
                             }
-                            readonly property bool hasTranslation: !isInstrumental
-                                && String(lineItem.line.translation || "").trim().length > 0
+                            readonly property bool hasTranslation: String(lineItem.line.translation || "").trim().length > 0
                             readonly property real mainHeight: {
-                                if (isInstrumental) return 30
                                 if (hasWords) return Math.max(30, wordsFlow.implicitHeight + 12)
                                 if (lineCascade) return Math.max(30, lineWordsFlow.implicitHeight + 12)
                                 return Math.max(30, plainText.implicitHeight)
@@ -798,52 +802,9 @@ Item {
                                 }
                             }
 
-                            // Enstrümantal aralık (uzun sözsüz bölüm): Aeri tarzı
-                            // müzik notası; aktifken alttan yukarı doğru dolar.
-                            Item {
-                                id: instrumentRow
-                                visible: rowContent.isInstrumental
-                                width: rowContent.width
-                                height: 30
-
-                                readonly property real progress: {
-                                    if (!lineItem.isCurrentLine) return 0
-                                    var at = root.smoothPosMs
-                                    var s = Number(lineItem.line.startMs || 0)
-                                    var e = Number(lineItem.line.endMs || s + 1)
-                                    if (at <= s) return 0
-                                    if (at >= e) return 1
-                                    return (at - s) / Math.max(1, e - s)
-                                }
-
-                                ColorizedIcon {
-                                    id: instBase
-                                    // 24 px ikonun görünür nota gövdesi soldan ~6 px
-                                    // içeride başlar; x:-6 ile metin soluna hizalanır.
-                                    x: -6
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    source: root.icons + "music-note-symbolic.svg"
-                                    iconSize: 24
-                                    iconColor: "#4DFFFFFF"
-                                }
-                                Item {
-                                    x: instBase.x
-                                    y: instBase.y + instBase.height * (1 - instrumentRow.progress)
-                                    width: instBase.width
-                                    height: instBase.height * instrumentRow.progress
-                                    clip: true
-                                    ColorizedIcon {
-                                        y: -instBase.height * (1 - instrumentRow.progress)
-                                        source: root.icons + "music-note-symbolic.svg"
-                                        iconSize: 24
-                                        iconColor: root.activeFillColor
-                                    }
-                                }
-                            }
-
                             Text {
                                 id: plainText
-                                visible: lyricsList.plainMode && !rowContent.isInstrumental
+                                visible: lyricsList.plainMode
                                 x: 0
                                 width: rowContent.width
                                 topPadding: 6
