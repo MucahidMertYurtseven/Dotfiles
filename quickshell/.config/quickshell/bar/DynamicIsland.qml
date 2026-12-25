@@ -103,6 +103,12 @@ Item {
         } else if (key === Qt.Key_K || key === Qt.Key_Up) {
             if (root._navigateIslandSubpage(-1))
                 event.accepted = true
+        } else if (key === Qt.Key_Space && name === "island-media") {
+            var mediaItem = mediaLoader.item
+            if (mediaItem && mediaItem.player) {
+                mediaItem.player.togglePlaying()
+                event.accepted = true
+            }
         }
     }
     function _islandOrderIndex(name) {
