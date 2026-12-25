@@ -21,8 +21,8 @@ Item {
     readonly property real slotW: 78
     readonly property real sideMargin: 14
     readonly property real contentBottomY: 328
-    readonly property int motionDuration: 440
-    readonly property real motionOvershoot: 0.92
+    readonly property int motionDuration: 480
+    readonly property real motionOvershoot: 0.45
     readonly property real hourlyWheelPixels: 78
 
     property int pageFrom: 0
@@ -62,7 +62,8 @@ Item {
         property: "pageProgress"
         from: 0; to: 1
         duration: root.motionDuration
-        easing.type: Easing.OutQuint
+        easing.type: Easing.OutBack
+        easing.overshoot: root.motionOvershoot
         onFinished: {
             root.pageFrom = root.page
             root.pageAnimating = false

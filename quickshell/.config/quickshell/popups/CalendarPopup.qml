@@ -63,8 +63,9 @@ Item {
         target: root
         property: "viewProgress"
         from: 0; to: 1
-        duration: 440
-        easing.type: Easing.OutQuint
+        duration: 480
+        easing.type: Easing.OutBack
+        easing.overshoot: 0.45
         onFinished: {
             root.viewFrom = root.viewMode
             root.viewAnimating = false
