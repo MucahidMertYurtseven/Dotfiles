@@ -1,5 +1,5 @@
 // ============================================================
-// TAKVİM — 520×300 Dynamic Island görünümü (Ay / Gün)
+// TAKVİM — 560×316 Dynamic Island görünümü (Ay / Gün) — medya kartı boyutu
 // Sağdaki etkinlik düzenleyici, 12 px boşlukla ayrı yüzen kart.
 // Apple Takvim + Hatırlatıcılar karışımı, sade ve kullanışlı.
 // ============================================================
@@ -312,8 +312,8 @@ Item {
 
     readonly property var weekStart: startOfWeek(selectedDate)
     readonly property int monthRows: Math.ceil(monthCells.length / 7)
-    readonly property real monthDayW: 282 / 7
-    readonly property real monthRowH: 162 / monthRows
+    readonly property real monthDayW: 308 / 7
+    readonly property real monthRowH: 174 / monthRows
     readonly property real monthCircle: monthRows >= 6 ? 19 : 23
     readonly property var monthCells: {
         var y = monthView.getFullYear()
@@ -333,10 +333,10 @@ Item {
     // selectedDate kaydırılıp contentY aynı sayfa kadar geri alınır, böylece
     // görüntü zıplamadan sonsuz akar ve bellekte hep 3 gün kalır.
     readonly property real gridLeft: 50
-    readonly property real gridWidth: 454
+    readonly property real gridWidth: 494
     readonly property real gridTop: 6
     readonly property real dayHeaderH: 22
-    readonly property real rowH: (172 - 12) / 9
+    readonly property real rowH: (188 - 12) / 9
     readonly property real timeContentHeight: gridTop + 24 * rowH + 6
     readonly property real dayPageHeight: dayHeaderH + timeContentHeight
     readonly property real dayScrollHeight: 3 * dayPageHeight
@@ -537,12 +537,12 @@ Item {
         if (viewMode === 1 && !_shiftingDay) Qt.callLater(resetScroll)
     }
 
-    readonly property real tabW: (440 - 6) / 2
+    readonly property real tabW: (480 - 6) / 2
 
     // Takvim içeriği (düzenleyici açılınca yerini ona bırakır)
     Item {
         id: calendarContent
-        y: 0; width: 520; height: 300
+        y: 0; width: 560; height: 316
         x: root.addOpen ? -26 : 0
         enabled: !root.addOpen
         opacity: root.addOpen ? 0 : 1
@@ -555,7 +555,7 @@ Item {
 
     // ---- üst segment + ekle butonu -------------------------------
     Rectangle {
-        x: 16; y: 14; width: 440; height: 32; radius: 16
+        x: 16; y: 14; width: 480; height: 32; radius: 16
         color: root.chipBg
         border.color: root.border; border.width: 1
     }
@@ -595,7 +595,7 @@ Item {
     }
 
     Rectangle {
-        x: 476; y: 16; width: 28; height: 28; radius: 14
+        x: 516; y: 16; width: 28; height: 28; radius: 14
         color: root.addOpen ? root.accentFill
             : (addMouse.containsMouse ? root.raised2 : root.chipBg)
         border.color: root.addOpen ? root.accentFill : root.border
@@ -618,7 +618,7 @@ Item {
     // ---- AY GÖRÜNÜMÜ --------------------------------------------
     Item {
         id: monthPane
-        x: 0; y: 56; width: 520; height: 228
+        x: 0; y: 56; width: 560; height: 244
         visible: opacity > 0
         opacity: root.viewMode === 0 ? 1 : 0
         enabled: root.viewMode === 0
@@ -628,12 +628,12 @@ Item {
         Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
         Rectangle {
-            x: 16; y: 0; width: 310; height: 228; radius: 14
+            x: 16; y: 0; width: 336; height: 244; radius: 14
             color: root.surface
             border.color: root.border; border.width: 1
         }
         Rectangle {
-            x: 336; y: 0; width: 168; height: 228; radius: 14
+            x: 362; y: 0; width: 182; height: 244; radius: 14
             color: root.surface
             border.color: root.border; border.width: 1
         }
@@ -657,7 +657,7 @@ Item {
         }
 
         Rectangle {
-            x: 252; y: 12; width: 26; height: 26; radius: 13
+            x: 278; y: 12; width: 26; height: 26; radius: 13
             color: prevMonthMouse.containsMouse ? root.raised2 : root.raised
             border.color: root.border; border.width: 1
             ColorizedIcon {
@@ -675,7 +675,7 @@ Item {
             }
         }
         Rectangle {
-            x: 286; y: 12; width: 26; height: 26; radius: 13
+            x: 312; y: 12; width: 26; height: 26; radius: 13
             color: nextMonthMouse.containsMouse ? root.raised2 : root.raised
             border.color: root.border; border.width: 1
             ColorizedIcon {
@@ -711,7 +711,7 @@ Item {
         }
 
         Item {
-            x: 30; y: 58; width: 282; height: 162
+            x: 30; y: 58; width: 308; height: 174
             Repeater {
                 model: root.monthCells
                 Item {
@@ -761,7 +761,7 @@ Item {
         }
 
         Text {
-            x: 350; y: 10; width: 140; height: 18
+            x: 376; y: 10; width: 154; height: 18
             text: root.isToday(root.selectedDate)
                 ? "Bugün — " + root.formatDayMonth(root.selectedDate)
                 : root.formatDayMonthLong(root.selectedDate)
@@ -774,15 +774,15 @@ Item {
         }
 
         Flickable {
-            x: 350; y: 34; width: 140; height: 186
-            contentWidth: 140
+            x: 376; y: 34; width: 154; height: 202
+            contentWidth: 154
             contentHeight: monthEventColumn.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
             Column {
                 id: monthEventColumn
-                width: 140
+                width: 154
                 spacing: 6
                 Repeater {
                     model: root.selectedEntries
@@ -791,7 +791,7 @@ Item {
             }
         }
         Text {
-            x: 350; y: 42; width: 140; height: 16
+            x: 376; y: 42; width: 154; height: 16
             visible: root.selectedEntries.length === 0
             text: "Etkinlik yok"
             color: root.text3
@@ -804,7 +804,7 @@ Item {
     // ---- GÜN GÖRÜNÜMÜ (başlık şeridi + 24 saat çizelgesi) -------
     Item {
         id: dayPane
-        x: 0; y: 0; width: 520; height: 300
+        x: 0; y: 0; width: 560; height: 316
         visible: opacity > 0
         opacity: root.viewMode === 1 ? 1 : 0
         enabled: root.viewMode === 1
@@ -814,7 +814,7 @@ Item {
         Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
     Item {
-        x: 16; y: 56; width: 488; height: 50
+        x: 16; y: 56; width: 528; height: 50
 
         Rectangle {
             x: 0; y: 12; width: 26; height: 26; radius: 13
@@ -835,7 +835,7 @@ Item {
             }
         }
         Rectangle {
-            x: 462; y: 12; width: 26; height: 26; radius: 13
+            x: 502; y: 12; width: 26; height: 26; radius: 13
             color: nextDayMouse.containsMouse ? root.raised2 : root.raised
             border.color: root.border; border.width: 1
             ColorizedIcon {
@@ -857,8 +857,8 @@ Item {
         Repeater {
             model: 7
             Item {
-                x: 32 + index * (424 / 7)
-                width: 424 / 7
+                x: 32 + index * (464 / 7)
+                width: 464 / 7
                 height: 50
                 property date dayDate: root.weekDayDate(index)
                 property bool selected: root.sameDay(dayDate, root.selectedDate)
@@ -904,20 +904,20 @@ Item {
         }
     }
     Rectangle {
-        x: 16; y: 106; width: 488; height: 1
+        x: 16; y: 106; width: 528; height: 1
         color: root.borderSoft
     }
 
     // ---- GÜN ZAMAN ÇİZELGESİ (sonsuz dikey gün akışı) -----------
     Item {
-        x: 0; y: 112; width: 520; height: 172
+        x: 0; y: 112; width: 560; height: 188
         clip: true
 
         Flickable {
             id: dailyFlick
             x: 0; y: 0
-            width: 520; height: 172
-            contentWidth: 520
+            width: 560; height: 188
+            contentWidth: 560
             contentHeight: root.dayScrollHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -939,7 +939,7 @@ Item {
                         return root.layoutTimed(root.timedEntriesFor(pageDate))
                     }
                     y: index * root.dayPageHeight
-                    width: 520; height: root.dayPageHeight
+                    width: 560; height: root.dayPageHeight
 
                     // gün başlığı + tüm gün etkinlikleri (22 px)
                     Row {
@@ -1006,7 +1006,7 @@ Item {
                     // 24 saatlik ızgara
                     Item {
                         y: root.dayHeaderH
-                        width: 520; height: root.timeContentHeight
+                        width: 560; height: root.timeContentHeight
 
                         Repeater {
                             model: 24
@@ -1192,7 +1192,7 @@ Item {
         readonly property bool hasReminder: root.hasReminder(ev)
         readonly property bool repeats: !!(ev && ev.repeat && ev.repeat !== "none")
         readonly property bool hasMeta: hasReminder || repeats
-        width: 140
+        width: 154
         height: hasMeta ? 62 : 50
 
         Rectangle {
@@ -1350,10 +1350,10 @@ Item {
         }
     }
 
-    // ---- yerinde etkinlik düzenleyici (520×300, aynı yüzey) -----
+    // ---- yerinde etkinlik düzenleyici (560×316, aynı yüzey) -----
     Item {
         id: addPanel
-        y: 0; width: 520; height: 300
+        y: 0; width: 560; height: 316
         x: root.addOpen ? 0 : 28
         visible: opacity > 0
         enabled: root.addOpen
@@ -1366,7 +1366,7 @@ Item {
 
         // başlık
         Text {
-            x: 24; y: 12; width: 430; height: 20
+            x: 24; y: 14; width: 470; height: 20
             text: root.editMode ? "Etkinlik Detayı" : "Yeni Etkinlik"
             color: root.textMain
             font.family: root.fontFamily
@@ -1376,7 +1376,7 @@ Item {
             elide: Text.ElideRight
         }
         Text {
-            x: 24; y: 33; width: 430; height: 14
+            x: 24; y: 35; width: 470; height: 14
             text: root.formatFullDate(root.editMode ? root.editingDate : root.selectedDate)
             color: root.text2
             font.family: root.fontFamily
@@ -1385,7 +1385,7 @@ Item {
             elide: Text.ElideRight
         }
         Rectangle {
-            x: 470; y: 12; width: 26; height: 26; radius: 13
+            x: 510; y: 14; width: 26; height: 26; radius: 13
             color: closeMouse.containsMouse ? root.raised2 : root.raised
             border.color: root.border
             border.width: 1
@@ -1406,13 +1406,13 @@ Item {
             }
         }
         Rectangle {
-            x: 24; y: 56; width: 472; height: 1
+            x: 24; y: 58; width: 512; height: 1
             color: root.borderSoft
         }
 
         // sol sütun: başlık (kapsül giriş)
         Rectangle {
-            x: 24; y: 68; width: 296; height: 34; radius: 17
+            x: 24; y: 72; width: 316; height: 34; radius: 17
             color: root.chipBg
             border.color: titleInput.activeFocus ? "#4A4A52" : root.border
             border.width: 1
@@ -1443,7 +1443,7 @@ Item {
 
         // sol sütun: başlangıç → bitiş + tüm gün (tek kapsül kart)
         Rectangle {
-            x: 24; y: 112; width: 296; height: 116; radius: 16
+            x: 24; y: 118; width: 316; height: 116; radius: 16
             color: root.raised
             border.color: root.border
             border.width: 1
@@ -1578,7 +1578,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
             }
             Rectangle {
-                x: 248; y: 92; width: 34; height: 18; radius: 9
+                x: 268; y: 92; width: 34; height: 18; radius: 9
                 color: root.draftAllDay ? root.accentFill : root.raised2
                 border.color: root.draftAllDay ? root.accentFill : "#3A3A42"
                 border.width: 1
@@ -1598,7 +1598,7 @@ Item {
 
         // sağ sütun: tekrar (kapsül seçenekler)
         Text {
-            x: 340; y: 64; width: 156; height: 12
+            x: 360; y: 70; width: 176; height: 12
             text: "Tekrar"
             color: root.text2
             font.family: root.fontFamily
@@ -1608,9 +1608,9 @@ Item {
             model: root.repeatChoices
             Rectangle {
                 readonly property bool picked: root.draftRepeat === modelData
-                x: 340 + (index % 2) * 81
-                y: 80 + Math.floor(index / 2) * 28
-                width: 75; height: 24; radius: 12
+                x: 360 + (index % 2) * 91
+                y: 86 + Math.floor(index / 2) * 28
+                width: 85; height: 24; radius: 12
                 color: picked ? root.raised2 : (chipMouse.containsMouse ? root.raised : root.chipBg)
                 border.color: picked ? "#3A3A42" : root.border
                 border.width: 1
@@ -1637,7 +1637,7 @@ Item {
 
         // sağ sütun: hatırlatıcı (kapsül seçenekler)
         Text {
-            x: 340; y: 142; width: 156; height: 12
+            x: 360; y: 150; width: 176; height: 12
             text: "Hatırlatıcı"
             color: root.text2
             font.family: root.fontFamily
@@ -1647,9 +1647,9 @@ Item {
             model: root.alarmChoices
             Rectangle {
                 readonly property bool picked: root.draftReminder === modelData
-                x: 340 + (index % 2) * 81
-                y: 158 + Math.floor(index / 2) * 28
-                width: 75; height: 24; radius: 12
+                x: 360 + (index % 2) * 91
+                y: 166 + Math.floor(index / 2) * 28
+                width: 85; height: 24; radius: 12
                 color: picked ? root.raised2 : (alarmMouse.containsMouse ? root.raised : root.chipBg)
                 border.color: picked ? "#3A3A42" : root.border
                 border.width: 1
@@ -1676,7 +1676,7 @@ Item {
 
         // sağ sütun: bitiş bildirimi anahtarı
         Text {
-            x: 340; y: 220; width: 118; height: 22
+            x: 360; y: 230; width: 138; height: 22
             text: "Bitişte bildir"
             color: root.draftNotifyEnd ? root.textMain : root.text2
             font.family: root.fontFamily
@@ -1685,7 +1685,7 @@ Item {
             verticalAlignment: Text.AlignVCenter
         }
         Rectangle {
-            x: 466; y: 223; width: 30; height: 16; radius: 8
+            x: 506; y: 233; width: 30; height: 16; radius: 8
             color: root.draftNotifyEnd ? root.accentFill : root.raised2
             border.color: root.draftNotifyEnd ? root.accentFill : "#3A3A42"
             border.width: 1
@@ -1697,14 +1697,14 @@ Item {
             }
         }
         MouseArea {
-            x: 340; y: 220; width: 156; height: 22
+            x: 360; y: 230; width: 176; height: 22
             cursorShape: Qt.PointingHandCursor
             onClicked: root.draftNotifyEnd = !root.draftNotifyEnd
         }
 
         // alt satır: renk + butonlar
         Text {
-            x: 24; y: 258; width: 42; height: 26
+            x: 24; y: 274; width: 42; height: 26
             text: "Renk"
             color: root.text2
             font.family: root.fontFamily
@@ -1712,7 +1712,7 @@ Item {
             verticalAlignment: Text.AlignVCenter
         }
         Row {
-            x: 68; y: 258; spacing: 6
+            x: 68; y: 274; spacing: 6
             Repeater {
                 model: root.eventColors
                 Item {
@@ -1742,7 +1742,7 @@ Item {
 
         // Sil (yalnızca düzenlemede, iki adımlı onay)
         Rectangle {
-            x: 248; y: 258; width: 72; height: 26; radius: 13
+            x: 288; y: 274; width: 72; height: 26; radius: 13
             visible: root.editMode
             color: root.deleteArmed ? root.raised2 : (delMouse.containsMouse ? root.raised : root.chipBg)
             border.color: root.deleteArmed ? root.accent : root.border
@@ -1777,7 +1777,7 @@ Item {
             onTriggered: root.deleteArmed = false
         }
         Rectangle {
-            x: 330; y: 258; width: 74; height: 26; radius: 13
+            x: 370; y: 274; width: 74; height: 26; radius: 13
             color: cancelMouse.containsMouse ? root.raised : root.chipBg
             border.color: root.border; border.width: 1
             Text {
@@ -1798,7 +1798,7 @@ Item {
             }
         }
         Rectangle {
-            x: 410; y: 258; width: 86; height: 26; radius: 13
+            x: 450; y: 274; width: 86; height: 26; radius: 13
             readonly property bool canSave: root.draftTitle.trim() !== ""
             color: canSave ? root.accentFill : root.raised2
             border.color: canSave ? root.accentFill : root.border
