@@ -30,6 +30,7 @@ Item {
     readonly property color text3: "#6B6B75"
     readonly property color timeText: "#A6A6AE"
 
+    readonly property color monthAccent: "#FF453A"
     readonly property color accent: theme ? theme.accentBright : "#E4E4E8"
     readonly property color accentText: theme ? theme.accentText : "#DCDCE2"
     readonly property color accentFill: theme ? theme.active : "#E4E4E8"
@@ -313,8 +314,8 @@ Item {
 
     readonly property var weekStart: startOfWeek(selectedDate)
     readonly property int monthRows: Math.ceil(monthCells.length / 7)
-    readonly property real monthDayW: 322 / 7
-    readonly property real monthRowH: 216 / monthRows
+    readonly property real monthDayW: 318 / 7
+    readonly property real monthRowH: 212 / monthRows
     readonly property real monthCircle: monthRows >= 6 ? 24 : 27
     readonly property var monthCells: {
         var y = monthView.getFullYear()
@@ -636,25 +637,25 @@ Item {
         }
 
         Text {
-            x: 14; y: 10; width: 56; height: 26
+            x: 32; y: 12; width: 56; height: 26
             text: root.monthsShort[root.monthView.getMonth()]
-            color: root.accentText
+            color: root.monthAccent
             font.family: root.fontFamily
-            font.pixelSize: 20
+            font.pixelSize: 19
             font.weight: Font.Bold
             verticalAlignment: Text.AlignVCenter
         }
         Text {
-            x: 74; y: 10; width: 70; height: 26
+            x: 92; y: 12; width: 70; height: 26
             text: root.monthView.getFullYear()
-            color: root.text3
+            color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 20
+            font.pixelSize: 17
             verticalAlignment: Text.AlignVCenter
         }
 
         Rectangle {
-            x: 282; y: 12; width: 26; height: 26; radius: 13
+            x: 296; y: 12; width: 26; height: 26; radius: 13
             color: prevMonthMouse.containsMouse ? "#2A2A30" : root.raised2
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
@@ -672,7 +673,7 @@ Item {
             }
         }
         Rectangle {
-            x: 314; y: 12; width: 26; height: 26; radius: 13
+            x: 328; y: 12; width: 26; height: 26; radius: 13
             color: nextMonthMouse.containsMouse ? "#2A2A30" : root.raised2
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
@@ -694,7 +695,7 @@ Item {
         Repeater {
             model: 7
             Text {
-                x: 14 + index * root.monthDayW
+                x: 32 + index * root.monthDayW
                 y: 44
                 width: root.monthDayW
                 height: 14
@@ -708,7 +709,7 @@ Item {
         }
 
         Item {
-            x: 14; y: 62; width: 322; height: 216
+            x: 32; y: 66; width: 318; height: 212
             Repeater {
                 model: root.monthCells
                 Item {
@@ -731,7 +732,8 @@ Item {
                             : (parent.today ? "#2A2A30" : "transparent")
                     }
                     Text {
-                        anchors.fill: parent
+                        anchors.centerIn: parent
+                        width: root.monthCircle; height: root.monthCircle
                         text: modelData
                         color: parent.selected ? root.onAccent : root.textMain
                         font.family: root.fontFamily
@@ -739,6 +741,7 @@ Item {
                         font.weight: Font.Medium
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
+                        topPadding: 0; bottomPadding: 0
                     }
                     Rectangle {
                         visible: root.hasEvents(parent.dayDate)
@@ -861,7 +864,7 @@ Item {
                 property bool today: root.isToday(dayDate)
 
                 Text {
-                    x: 0; y: 0; width: parent.width; height: 13
+                    x: 0; y: 0; width: parent.width; height: 12
                     text: root.weekdaysShort[index]
                     color: parent.selected ? root.accentText : root.text2
                     font.family: root.fontFamily
@@ -872,11 +875,11 @@ Item {
                 Rectangle {
                     visible: parent.selected
                     x: (parent.width - 28) / 2
-                    y: 14; width: 28; height: 28; radius: 14
+                    y: 16; width: 28; height: 28; radius: 14
                     color: root.accentFill
                 }
                 Text {
-                    x: 0; y: 15; width: parent.width; height: 24
+                    x: 0; y: 16; width: parent.width; height: 28
                     text: parent.dayDate.getDate()
                     color: parent.selected ? root.onAccent : root.textMain
                     font.family: root.fontFamily
@@ -884,11 +887,12 @@ Item {
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
+                    topPadding: 0; bottomPadding: 0
                 }
                 Rectangle {
                     visible: parent.today
                     x: (parent.width - 3) / 2
-                    y: 46; width: 3; height: 3; radius: 1.5
+                    y: 47; width: 3; height: 3; radius: 1.5
                     color: root.accent
                 }
                 MouseArea {
@@ -1414,7 +1418,7 @@ Item {
         Item {
             id: leftCol
             x: 24; y: 78
-            width: 352; height: 238
+            width: 352; height: 264
 
             Rectangle {
                 x: 0; y: 0; width: parent.width; height: 44; radius: 22
@@ -1568,7 +1572,7 @@ Item {
                     color: root.borderSoft
                 }
                 Text {
-                    x: 24; y: 97; width: 160; height: 30
+                    x: 64; y: 97; width: 160; height: 30
                     text: "Tüm gün"
                     color: root.draftAllDay ? root.textMain : root.text2
                     font.family: root.fontFamily
@@ -1596,7 +1600,7 @@ Item {
 
             // renk seçici
             Text {
-                x: 0; y: 210; width: 44; height: 28
+                x: 0; y: 234; width: 44; height: 28
                 text: "Renk"
                 color: root.text2
                 font.family: root.fontFamily
@@ -1604,7 +1608,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
             }
             Row {
-                x: 48; y: 210; spacing: 8
+                x: 48; y: 234; spacing: 8
                 Repeater {
                     model: root.eventColors
                     Item {
@@ -1634,7 +1638,7 @@ Item {
 
             // Sil (yalnızca düzenlemede, iki adımlı onay)
             Rectangle {
-                x: 274; y: 210; width: 78; height: 28; radius: 14
+                x: 274; y: 234; width: 78; height: 28; radius: 14
                 visible: root.editMode
                 color: root.deleteArmed ? "#2A2A30" : (delMouse.containsMouse ? root.raised2 : root.raised)
                 Behavior on color { ColorAnimation { duration: 120 } }
@@ -1804,7 +1808,7 @@ Item {
                 anchors.bottom: parent.bottom
                 width: 108; height: 32; radius: 16
                 readonly property bool canSave: root.draftTitle.trim() !== ""
-                color: canSave ? root.accentFill : root.raised
+                color: canSave ? "#FFFFFF" : root.raised
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Text {
                     anchors.fill: parent
