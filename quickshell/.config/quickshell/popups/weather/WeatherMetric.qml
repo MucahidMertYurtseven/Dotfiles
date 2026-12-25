@@ -1,4 +1,4 @@
-// Tek metrik kartı — sade bento hücresi (etiket + değer + isteğe bağlı ince bar + alt bilgi)
+// Tek metrik kartı — sade bento hücresi (etiket + büyük değer + alt bilgi + ince bar)
 import QtQuick
 import QtQuick.Layouts
 
@@ -19,12 +19,12 @@ Rectangle {
 
     Layout.fillWidth: true
     Layout.fillHeight: true
-    radius: 14
+    radius: 16
     color: _card
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 11
+        anchors.margins: 12
         spacing: 0
 
         Text {
@@ -33,20 +33,19 @@ Rectangle {
             color: root._muted
             font.pixelSize: 9
             font.bold: true
-            font.letterSpacing: 0.6
+            font.letterSpacing: 0.5
             font.family: root._font
             elide: Text.ElideRight
         }
 
-        Item { Layout.fillHeight: true }
-
         RowLayout {
             Layout.fillWidth: true
+            Layout.topMargin: 4
             spacing: 3
             Text {
                 text: root.value
                 color: root._bright
-                font.pixelSize: 19
+                font.pixelSize: 23
                 font.bold: true
                 font.family: root._font
             }
@@ -57,15 +56,28 @@ Rectangle {
                 font.pixelSize: 10
                 font.family: root._font
                 Layout.alignment: Qt.AlignBottom
-                Layout.bottomMargin: 3
+                Layout.bottomMargin: 4
                 elide: Text.ElideRight
             }
             Item { Layout.fillWidth: true }
         }
 
+        Text {
+            Layout.fillWidth: true
+            Layout.topMargin: 1
+            visible: root.sub !== ""
+            text: root.sub
+            color: root._muted
+            font.pixelSize: 9
+            font.family: root._font
+            elide: Text.ElideRight
+        }
+
+        Item { Layout.fillHeight: true }
+
         Item {
             Layout.fillWidth: true
-            Layout.preferredHeight: 7
+            Layout.preferredHeight: 4
             visible: root.progress >= 0
 
             Rectangle {
@@ -82,16 +94,6 @@ Rectangle {
                 radius: 1.5
                 color: root._bright
             }
-        }
-
-        Text {
-            Layout.fillWidth: true
-            visible: root.sub !== ""
-            text: root.sub
-            color: root._muted
-            font.pixelSize: 9
-            font.family: root._font
-            elide: Text.ElideRight
         }
     }
 }
