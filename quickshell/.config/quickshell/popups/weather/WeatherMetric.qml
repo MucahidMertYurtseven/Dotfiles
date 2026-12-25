@@ -1,4 +1,4 @@
-// Kare metrik kartı — ikonlu başlık + değer + açıklama (100×100)
+// Kare metrik kartı (110×110) — Lucide line ikon + değer + açıklama
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
@@ -17,25 +17,26 @@ Rectangle {
     readonly property color _bright: theme ? theme.accentBright : "#E4E4E8"
     readonly property color _muted: theme ? theme.textMuted : "#9A9AA2"
     readonly property string _font: theme ? theme.fontFamily : "Inter"
-    readonly property string _meteoMono: Quickshell.shellDir + "/bar/icons/weather/meteo/mono/"
+    readonly property string _icons: Quickshell.shellDir + "/bar/icons/weather/"
 
-    width: 100
-    height: 100
+    width: 110
+    height: 110
     radius: 16
     color: _card
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 9
+        anchors.margins: 10
         spacing: 0
 
         RowLayout {
             Layout.fillWidth: true
+            Layout.preferredHeight: 12
             spacing: 4
             ColorizedIcon {
                 visible: root.icon !== ""
-                source: root.icon !== "" ? root._meteoMono + root.icon + ".svg" : ""
-                iconSize: 11
+                source: root.icon !== "" ? root._icons + root.icon + ".svg" : ""
+                iconSize: 12
                 iconColor: root._muted
             }
             Text {
@@ -52,7 +53,7 @@ Rectangle {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 3
+            Layout.topMargin: 4
             spacing: 2
             Text {
                 text: root.value
@@ -76,7 +77,7 @@ Rectangle {
 
         Text {
             Layout.fillWidth: true
-            Layout.topMargin: 1
+            Layout.topMargin: 2
             visible: root.sub !== ""
             text: root.sub
             color: root._muted

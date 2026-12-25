@@ -180,7 +180,7 @@ fn mm_text(v: f64) -> String {
     } else if (v - v.round()).abs() < 0.05 {
         format!("{} mm", v.round() as i64)
     } else {
-        format!("{v:.1} mm")
+        format!("{:.1} mm", v).replace('.', ",")
     }
 }
 
@@ -224,13 +224,21 @@ fn wttr_desc_tr(code: &str) -> &'static str {
     }
 }
 
+fn is_wet_wmo(code: i64) -> bool {
+    matches!(
+        code,
+        51 | 53 | 55 | 56 | 57 | 61 | 63 | 65 | 66 | 67 | 71 | 73 | 75 | 77 | 80 | 81 | 82
+            | 85 | 86 | 95 | 96 | 99
+    )
+}
+
 fn meteo_slug_wmo(code: i64, is_day: bool) -> &'static str {
     match code {
         0 => if is_day { "clear-day" } else { "clear-night" },
         1 => if is_day { "mostly-clear-day" } else { "mostly-clear-night" },
         2 => if is_day { "partly-cloudy-day" } else { "partly-cloudy-night" },
-        3 => if is_day { "overcast-day" } else { "overcast-night" },
-        45 | 48 => if is_day { "fog-day" } else { "fog-night" },
+        3 => "cloudy",
+        45 | 48 => "fog",
         51 | 53 | 55 => "drizzle",
         56 | 57 | 66 | 67 => "sleet",
         61 | 63 | 65 | 80 | 81 | 82 => "rain",
@@ -245,8 +253,8 @@ fn meteo_slug_wttr(code: &str, is_day: bool) -> &'static str {
         "113" => if is_day { "clear-day" } else { "clear-night" },
         "116" => if is_day { "mostly-clear-day" } else { "mostly-clear-night" },
         "119" => if is_day { "partly-cloudy-day" } else { "partly-cloudy-night" },
-        "122" => if is_day { "overcast-day" } else { "overcast-night" },
-        "143" | "248" | "260" => if is_day { "fog-day" } else { "fog-night" },
+        "122" => "cloudy",
+        "143" | "248" | "260" => "fog",
         "176" | "263" | "266" | "293" | "296" | "299" | "302" | "305" | "308" | "353"
         | "356" | "359" | "362" | "365" | "368" | "371" => "rain",
         "179" | "182" | "185" | "227" | "230" | "323" | "326" | "329" | "332" | "335"
@@ -371,14 +379,16 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
     let mut hours = Vec::new();
     for i in start..end {
         let code = om_round(om_num(hcode.get(i).unwrap_or(&json!(0))));
+        let rain_i = om_round(om_num(hrain.get(i).unwrap_or(&json!(0))));
         let is_day_i = om_round(om_num(hday.get(i).unwrap_or(&json!(1)))) == 1;
+        let code_eff = if rain_i <= 0 && is_wet_wmo(code) { 3 } else { code };
         hours.push(json!({
             "time": hm_from_iso(htime.get(i).and_then(|v| v.as_str()).unwrap_or("")),
             "temp": om_round(om_num(htemp.get(i).unwrap_or(&json!(0)))),
             "feelsLike": om_round(om_num(hfeel.get(i).unwrap_or(&json!(0)))),
-            "icon": meteo_slug_wmo(code, is_day_i),
-            "materialIcon": material_icon_wmo(code),
-            "rainChance": om_round(om_num(hrain.get(i).unwrap_or(&json!(0)))),
+            "icon": meteo_slug_wmo(code_eff, is_day_i),
+            "materialIcon": material_icon_wmo(code_eff),
+            "rainChance": rain_i,
             "precip": om_num(hprecip.get(i).unwrap_or(&json!(0))),
             "wind": om_round(om_num(hwind.get(i).unwrap_or(&json!(0)))),
             "gust": om_round(om_num(hgust.get(i).unwrap_or(&json!(0)))),
@@ -443,14 +453,16 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
     let mut days = Vec::new();
     for i in 0..dtime.len().min(7) {
         let code = om_round(om_num(dcode.get(i).unwrap_or(&json!(0))));
+        let rain_d = om_round(om_num(drain.get(i).unwrap_or(&json!(0))));
         let precip = om_num(dprecip.get(i).unwrap_or(&json!(0)));
+        let code_eff = if rain_d <= 0 && is_wet_wmo(code) { 3 } else { code };
         days.push(json!({
             "date": dtime[i].as_str().unwrap_or(""),
             "max": om_round(om_num(dmax.get(i).unwrap_or(&json!(0)))),
             "min": om_round(om_num(dmin.get(i).unwrap_or(&json!(0)))),
-            "icon": meteo_slug_wmo(code, true),
-            "materialIcon": material_icon_wmo(code),
-            "rainChance": om_round(om_num(drain.get(i).unwrap_or(&json!(0)))),
+            "icon": meteo_slug_wmo(code_eff, true),
+            "materialIcon": material_icon_wmo(code_eff),
+            "rainChance": rain_d,
             "precip": precip,
             "precipText": mm_text(precip),
             "uvMax": om_num(duv.get(i).unwrap_or(&json!(0))),
@@ -527,12 +539,12 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
 // ---- harita: seçili şehir merkezli OSM taban + RainViewer radar karoları ----
 fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
     let home = std::env::var("HOME").ok()?;
-    let dir = PathBuf::from(home).join(".cache/qs-core/weather-map");
+    let dir = PathBuf::from(&home).join(".cache/qs-core/weather-map");
     let _ = std::fs::create_dir_all(&dir);
     let agent = ureq::AgentBuilder::new()
         .timeout(Duration::from_secs(5))
         .build();
-    let z = 7i32;
+    let z = 6i32;
     let n = (1u32 << z) as f64;
     let xf = (lon + 180.0) / 360.0 * n;
     let lat_rad = lat.to_radians();
@@ -552,24 +564,50 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
     let path = last.get("path")?.as_str()?;
     let time = last.get("time")?.as_i64().unwrap_or(0);
 
-    // Görünüm ~208×284 px; merkez işaretçinin çevresini kapsayan karolar.
+    // Görünüm ~246×284 px; merkez işaretçinin çevresini kapsayan karolar.
     let half_w = 150.0 / 256.0;
-    let half_h = 180.0 / 256.0;
+    let half_h = 170.0 / 256.0;
     let tx0 = (xf - half_w).floor() as i32;
     let tx1 = (xf + half_w).floor() as i32;
     let ty0 = (yf - half_h).floor() as i32;
     let ty1 = (yf + half_h).floor() as i32;
+    // Opsiyonel CARTO anahtarı: CARTO_API_KEY ortam değişkeni ya da
+    // ~/.config/quickshell/carto_key.txt. Yoksa anahtarsız Esri karanlık taban.
+    let carto_key = std::env::var("CARTO_API_KEY")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            std::fs::read_to_string(PathBuf::from(&home).join(".config/quickshell/carto_key.txt"))
+                .ok()
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        });
+    let use_carto = carto_key.is_some();
+    let attribution = if use_carto {
+        "© OpenStreetMap · CARTO · RainViewer"
+    } else {
+        "© Esri · RainViewer"
+    };
     let mut tiles = Vec::new();
     for tx in tx0..=tx1 {
         for ty in ty0..=ty1 {
             if tx < 0 || ty < 0 || tx >= (1 << z) || ty >= (1 << z) {
                 continue;
             }
-            let base_path = dir.join(format!("esri_{z}_{tx}_{ty}.jpg"));
+            let (base_name, base_url) = match &carto_key {
+                Some(key) => (
+                    format!("carto_{z}_{tx}_{ty}.png"),
+                    format!("https://basemaps.cartocdn.com/dark_nolabels/{z}/{tx}/{ty}.png?api_key={key}"),
+                ),
+                None => (
+                    format!("esri_{z}_{tx}_{ty}.jpg"),
+                    format!("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{ty}/{tx}"),
+                ),
+            };
+            let base_path = dir.join(base_name);
             if !base_path.exists() {
-                let url = format!("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{ty}/{tx}");
                 let Ok(resp) = agent
-                    .get(&url)
+                    .get(&base_url)
                     .set("User-Agent", "qs-core-weather/0.1 (Quickshell weather popup)")
                     .call()
                 else {
@@ -583,7 +621,7 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
                     continue;
                 }
             }
-            let radar_path = dir.join(format!("radar7_{time}_{z}_{tx}_{ty}.png"));
+            let radar_path = dir.join(format!("radar_{time}_{z}_{tx}_{ty}.png"));
             if !radar_path.exists() {
                 let url = format!("{host}{path}/256/{z}/{tx}/{ty}/2/1_1.png");
                 let Ok(resp) = agent.get(&url).call() else {
@@ -614,7 +652,7 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
         "mapCenterX": xf,
         "mapCenterY": yf,
         "mapTileZ": z,
-        "mapAttribution": "© Esri · RainViewer",
+        "mapAttribution": attribution,
     }))
 }
 
@@ -703,9 +741,9 @@ fn parse_weather(city: &str, data: &Value) -> Value {
 
     let feels_like_desc = {
         let diff = feels_like.parse::<i32>().unwrap_or(temp) - temp;
-        if diff < -2 {
+        if diff < 0 {
             "Rüzgar havayı serinletiyor."
-        } else if diff > 2 {
+        } else if diff > 0 {
             "Nem daha sıcak hissettiriyor."
         } else {
             "Beklenen sıcaklıkla aynı."
