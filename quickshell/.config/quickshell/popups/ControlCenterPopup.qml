@@ -361,13 +361,13 @@ Item {
         id: toggle
         property bool checked: false
         signal toggled()
-        width: 40; height: 22; radius: 11
-        color: checked ? "#F2F2F2" : "#262628"
+        width: 38; height: 22; radius: 11
+        color: checked ? "#D6D6DC" : "#262628"
         border.width: 0
         Rectangle {
             x: toggle.checked ? parent.width - width - 2 : 2
             y: 2; width: 18; height: 18; radius: 9
-            color: toggle.checked ? "#0A0A0C" : "#8E8E93"
+            color: toggle.checked ? "#0F0F11" : "#7E7E84"
             Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
             Behavior on color { ColorAnimation { duration: 150 } }
         }
@@ -421,7 +421,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 height: 6
                 radius: 3
-                color: "#262628"
+                color: "#2C2C30"
 
                 Rectangle {
                     anchors.left: parent.left
@@ -429,13 +429,13 @@ Item {
                     anchors.bottom: parent.bottom
                     width: parent.width * sl.ratio
                     radius: 3
-                    color: "#F2F2F2"
+                    color: "#DCDCE2"
                 }
 
                 Rectangle {
                     width: 14; height: 14; radius: 7
-                    color: "#F2F2F2"
-                    border.color: "#151517"
+                    color: "#ECECF0"
+                    border.color: "#121214"
                     border.width: 1
                     anchors.verticalCenter: parent.verticalCenter
                     x: Math.max(0, Math.min(Math.max(0, rail.width - width),
@@ -1942,15 +1942,16 @@ Item {
                                         radius: 10
                                         width: chipLabel.implicitWidth + 16
                                         color: AudioService.defaultOutput === modelData
-                                            ? root.accent : "#1E1E20"
-                                        border.color: root.border
+                                            ? "#2D2D32" : "#1A1A1D"
+                                        border.color: AudioService.defaultOutput === modelData
+                                            ? "#44444B" : "#262628"
                                         border.width: 1
                                         Text {
                                             id: chipLabel
                                             anchors.centerIn: parent
                                             text: root._shortDeviceName(modelData, false)
                                             color: AudioService.defaultOutput === modelData
-                                                ? "#0A0A0C" : root.textColor
+                                                ? "#F2F2F2" : "#9A9AA0"
                                             font.pixelSize: 10
                                             font.family: root.fontFamily
                                         }
@@ -2059,15 +2060,16 @@ Item {
                                         radius: 10
                                         width: chipLabel2.implicitWidth + 16
                                         color: AudioService.defaultInput === modelData
-                                            ? root.accent : "#1E1E20"
-                                        border.color: root.border
+                                            ? "#2D2D32" : "#1A1A1D"
+                                        border.color: AudioService.defaultInput === modelData
+                                            ? "#44444B" : "#262628"
                                         border.width: 1
                                         Text {
                                             id: chipLabel2
                                             anchors.centerIn: parent
                                             text: root._shortDeviceName(modelData, true)
                                             color: AudioService.defaultInput === modelData
-                                                ? "#0A0A0C" : root.textColor
+                                                ? "#F2F2F2" : "#9A9AA0"
                                             font.pixelSize: 10
                                             font.family: root.fontFamily
                                         }
@@ -2426,14 +2428,14 @@ Item {
                     width: statusLabel.implicitWidth + 16
                     height: 20
                     radius: 10
-                    color: "#1E1E20"
-                    border.color: root.border
+                    color: "#1A1A1D"
+                    border.color: "#262628"
                     border.width: 1
                     Text {
                         id: statusLabel
                         anchors.centerIn: parent
                         text: PowerService.onBatteryPower ? "Pilde" : "Prizde"
-                        color: root.textColor
+                        color: "#9A9AA0"
                         font.pixelSize: 10
                         font.family: root.fontFamily
                     }
@@ -2470,7 +2472,9 @@ Item {
                     width: segment.segW
                     height: 26
                     radius: 13
-                    color: root.accent
+                    color: "#2D2D32"
+                    border.color: "#44444B"
+                    border.width: 1
                     Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
                 }
 
@@ -2486,7 +2490,7 @@ Item {
                             Text {
                                 anchors.centerIn: parent
                                 text: PowerService.profileLabel(modelData)
-                                color: PowerService.displayMode === modelData ? "#0A0A0C" : root.textColor
+                                color: PowerService.displayMode === modelData ? "#F2F2F2" : "#9A9AA0"
                                 font.pixelSize: 10
                                 font.bold: true
                                 font.family: root.fontFamily
@@ -2641,13 +2645,13 @@ Item {
                                 Layout.fillWidth: true
                                 height: 22
                                 radius: 11
-                                color: PowerService.sleepMinutes === modelData ? root.accent : "#1E1E20"
-                                border.color: root.border
+                                color: PowerService.sleepMinutes === modelData ? "#2D2D32" : "#1A1A1D"
+                                border.color: PowerService.sleepMinutes === modelData ? "#44444B" : "#262628"
                                 border.width: 1
                                 Text {
                                     anchors.centerIn: parent
                                     text: modelData === 0 ? "Kapalı" : modelData
-                                    color: PowerService.sleepMinutes === modelData ? "#0A0A0C" : root.textColor
+                                    color: PowerService.sleepMinutes === modelData ? "#F2F2F2" : "#9A9AA0"
                                     font.pixelSize: 10
                                     font.family: root.fontFamily
                                 }
