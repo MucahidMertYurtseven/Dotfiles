@@ -23,7 +23,7 @@ Item {
     readonly property real contentBottomY: 328
     readonly property int motionDuration: 400
     readonly property real motionOvershoot: 0.92
-    readonly property real hourlyWheelStep: 1.2
+    readonly property real hourlyWheelPixels: 144
 
     property int pageFrom: 0
     property int pageDir: 0
@@ -92,6 +92,12 @@ Item {
         root.hourlyProgress = 1
         root.hourlyAnimating = false
         hourlyAnim.stop()
+        Qt.callLater(function() {
+            if (hourlyFlick) {
+                hourlyFlick.contentX = 0
+                root.hourlyTargetX = 0
+            }
+        })
     }
 
     function pageX(i) {
@@ -271,21 +277,23 @@ Item {
 
     // Yatay saatlik şerit: dikey tekerlek ve yatay trackpad hareketi; güvenli clamp + kısa animasyon.
     function applyHourlyWheel(event) {
+        var ax = event.angleDelta ? event.angleDelta.x : 0
+        var ay = event.angleDelta ? event.angleDelta.y : 0
+        var px = event.pixelDelta ? event.pixelDelta.x : 0
+        var py = event.pixelDelta ? event.pixelDelta.y : 0
         var dx = 0
-        var horizontal = false
-        if (event.pixelDelta && event.pixelDelta.x !== 0) {
-            dx = event.pixelDelta.x
-            horizontal = true
-        } else if (event.angleDelta && event.angleDelta.x !== 0) {
-            dx = event.angleDelta.x * root.hourlyWheelStep
-            horizontal = true
-        }
-        if (!horizontal) {
-            if (event.pixelDelta && event.pixelDelta.y !== 0) {
-                dx = -event.pixelDelta.y
-            } else if (event.angleDelta) {
-                dx = -event.angleDelta.y * root.hourlyWheelStep
-            }
+        if (Math.abs(ax) >= 60) {
+            dx = (ax / 120) * root.hourlyWheelPixels
+        } else if (px !== 0) {
+            dx = px
+        } else if (Math.abs(ay) >= 60) {
+            dx = -(ay / 120) * root.hourlyWheelPixels
+        } else if (py !== 0) {
+            dx = -py
+        } else if (ax !== 0) {
+            dx = Math.sign(ax) * root.hourlyWheelPixels
+        } else if (ay !== 0) {
+            dx = -Math.sign(ay) * root.hourlyWheelPixels
         }
         if (dx !== 0 && hourlyFlick) {
             var maxX = Math.max(0, hourlyFlick.contentWidth - hourlyFlick.width)
@@ -595,6 +603,7 @@ Item {
                                 root.hourlyTargetX = hourlyFlick.contentX
                                 hourlyWheelAnim.stop()
                             }
+                            onMovementEnded: root.hourlyTargetX = hourlyFlick.contentX
 
                             Item {
                                 id: hourlyContent
@@ -990,11 +999,18 @@ Item {
                                 }
                             }
 
-                            WheelHandler {
-                                id: hourlyWheel
-                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                blocking: true
-                                onWheel: (event) => root.applyHourlyWheel(event)
+                        }
+
+                        // Gerçek Wayland wheel/trackpad olaylarını Flickable üstünde yakala.
+                        // acceptedButtons: NoButton -> tıklama/sürükleme/hover alttaki Flickable'a geçer.
+                        MouseArea {
+                            anchors.fill: parent
+                            z: 100
+                            acceptedButtons: Qt.NoButton
+                            hoverEnabled: false
+                            onWheel: (wheel) => {
+                                root.applyHourlyWheel(wheel)
+                                wheel.accepted = true
                             }
                         }
 

@@ -540,7 +540,15 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
         let code = om_round(om_num(dcode.get(i).unwrap_or(&json!(0))));
         let rain_d = om_round(om_num(drain.get(i).unwrap_or(&json!(0))));
         let precip = om_num(dprecip.get(i).unwrap_or(&json!(0)));
-        let code_eff = if rain_d <= 0 && is_wet_wmo(code) { 3 } else { code };
+        let wet_code = is_wet_wmo(code);
+        let rainy = rain_d >= 15;
+        let code_eff = if !rainy && wet_code {
+            3
+        } else if rainy && !wet_code {
+            61
+        } else {
+            code
+        };
         days.push(json!({
             "date": dtime[i].as_str().unwrap_or(""),
             "max": om_round(om_num(dmax.get(i).unwrap_or(&json!(0)))),
