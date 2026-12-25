@@ -54,6 +54,19 @@ Item {
     property real longitude: 0
     property string moonrise24h: "--:--"
     property string moonPhaseSlug: "moon-full"
+    property var mapTiles: []
+    property real mapCenterX: 0
+    property real mapCenterY: 0
+    property string mapBase: ""
+    property string mapRadar: ""
+    property real mapMarkerX: 0.5
+    property real mapMarkerY: 0.5
+    property string mapAttribution: ""
+    property int mapTileZ: 7
+    property bool offline: false
+    property bool radarStale: false
+    property real radarTime: 0
+    property string radarTimeLabel: "--:--"
     property string sunrise: "--:--"
     property string sunset: "--:--"
     property string sunrise24h: "--:--"
@@ -138,6 +151,19 @@ Item {
             if (data.longitude !== undefined) root.longitude = data.longitude
             if (data.moonrise24h !== undefined) root.moonrise24h = data.moonrise24h
             if (data.moonPhaseSlug !== undefined) root.moonPhaseSlug = data.moonPhaseSlug
+            if (data.mapTiles !== undefined) root.mapTiles = data.mapTiles
+            if (data.mapCenterX !== undefined) root.mapCenterX = data.mapCenterX
+            if (data.mapCenterY !== undefined) root.mapCenterY = data.mapCenterY
+            if (data.mapBase !== undefined) root.mapBase = data.mapBase
+            if (data.mapRadar !== undefined) root.mapRadar = data.mapRadar
+            if (data.mapMarkerX !== undefined) root.mapMarkerX = data.mapMarkerX
+            if (data.mapMarkerY !== undefined) root.mapMarkerY = data.mapMarkerY
+            if (data.mapAttribution !== undefined) root.mapAttribution = data.mapAttribution
+            if (data.mapTileZ !== undefined) root.mapTileZ = data.mapTileZ
+            if (data.offline !== undefined) root.offline = !!data.offline
+            if (data.radarStale !== undefined) root.radarStale = !!data.radarStale
+            if (data.radarTime !== undefined) root.radarTime = data.radarTime
+            if (data.radarTimeLabel !== undefined) root.radarTimeLabel = data.radarTimeLabel
             if (data.sunrise !== undefined) root.sunrise = data.sunrise
             if (data.sunset !== undefined) root.sunset = data.sunset
             if (data.sunrise24h !== undefined) root.sunrise24h = data.sunrise24h

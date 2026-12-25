@@ -74,10 +74,47 @@ Item {
         : (root.hourlyMode === 2 ? "RÜZGAR" : "SAATLİK TAHMİN")
     readonly property string hourlySubtitle: root.hourlyMode === 1 ? "Yağış ihtimali (%)"
         : (root.hourlyMode === 2 ? "Hız (km/sa) · Hamleler" : "Sıcaklık (°C)")
+    readonly property bool radarLive: (WeatherService.mapTiles || []).length > 0
+        && !WeatherService.radarStale && !WeatherService.offline
     readonly property real moonIllumFrac: Math.max(0, Math.min(1, (parseFloat(WeatherService.moonIllum) || 0) / 100))
     readonly property bool moonWaning: {
         var slug = String(WeatherService.moonPhaseSlug || "")
         return slug.indexOf("waning") >= 0 || slug === "moon-last-quarter"
+    }
+
+    // Türkiye şehir etiketleri (haritada temiz Türkçe isimler)
+    readonly property var trCities: [
+        { name: "İstanbul", lat: 41.01, lon: 28.95 },
+        { name: "Tekirdağ", lat: 40.98, lon: 27.51 },
+        { name: "Kocaeli", lat: 40.77, lon: 29.92 },
+        { name: "Yalova", lat: 40.65, lon: 29.27 },
+        { name: "Bursa", lat: 40.19, lon: 29.06 },
+        { name: "Balıkesir", lat: 39.65, lon: 27.89 },
+        { name: "Bilecik", lat: 40.15, lon: 29.98 },
+        { name: "Ankara", lat: 39.93, lon: 32.85 },
+        { name: "İzmir", lat: 38.42, lon: 27.14 },
+        { name: "Antalya", lat: 36.90, lon: 30.71 },
+        { name: "Konya", lat: 37.87, lon: 32.48 },
+        { name: "Adana", lat: 37.00, lon: 35.32 },
+        { name: "Trabzon", lat: 41.00, lon: 39.72 },
+        { name: "Samsun", lat: 41.29, lon: 36.33 },
+        { name: "Diyarbakır", lat: 37.91, lon: 40.24 },
+        { name: "Kayseri", lat: 38.73, lon: 35.49 },
+        { name: "Eskişehir", lat: 39.78, lon: 30.52 }
+    ]
+
+    function mapPoint(lat, lon) {
+        var z = WeatherService.mapTileZ || 7
+        var n = Math.pow(2, z)
+        var wx = (lon + 180) / 360 * n
+        var latr = lat * Math.PI / 180
+        var wy = (1 - Math.log(Math.tan(latr) + 1 / Math.cos(latr)) / Math.PI) / 2 * n
+        var mw = mapClip ? mapClip.width : 294
+        var mh = mapClip ? mapClip.height : 352
+        return {
+            x: mw / 2 + (wx - WeatherService.mapCenterX) * 256,
+            y: mh / 2 + (wy - WeatherService.mapCenterY) * 256
+        }
     }
 
     function parseHM(v) {
@@ -827,7 +864,7 @@ Item {
             }
         }
 
-        // ================= SAYFA 1: TAM GENİŞLİK 7 GÜNLÜK TAHMİN =================
+        // ================= SAYFA 1: 7 GÜN + HARİTA =================
         Item {
             id: pageWeek
             anchors.fill: parent
@@ -838,17 +875,15 @@ Item {
             Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
             Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
+            // 7 günlük tahmin
             Rectangle {
-                x: root.sideMargin; y: 28; width: 612; height: 300
+                x: root.sideMargin; y: 28; width: 322; height: 300
                 radius: 16
                 color: root._card
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: 18
-                    anchors.rightMargin: 18
-                    anchors.topMargin: 12
-                    anchors.bottomMargin: 12
+                    anchors.margins: 12
                     spacing: 4
 
                     Text {
@@ -883,68 +918,61 @@ Item {
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    spacing: 10
+                                    anchors.leftMargin: 5
+                                    anchors.rightMargin: 5
+                                    spacing: 5
 
                                     Text {
-                                        Layout.preferredWidth: 54
+                                        Layout.preferredWidth: 44
                                         text: index === 0 ? "Bugün"
                                             : index === 1 ? "Yarın"
                                             : WeatherService.getDayName(modelData.date)
                                         color: index === 0 ? root._bright : root._text
-                                        font.pixelSize: 12
+                                        font.pixelSize: 11
                                         font.bold: index === 0
                                         font.family: root._font
                                         elide: Text.ElideRight
                                     }
 
                                     Item {
-                                        Layout.preferredWidth: 40
-                                        Layout.preferredHeight: 36
+                                        Layout.preferredWidth: 32
+                                        Layout.preferredHeight: 34
                                         Layout.alignment: Qt.AlignVCenter
                                         Image {
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             y: 0
                                             source: root._meteoFill + (modelData.icon || "cloudy") + ".svg"
-                                            sourceSize.width: 48
-                                            sourceSize.height: 48
-                                            width: 24; height: 24
+                                            sourceSize.width: 44
+                                            sourceSize.height: 44
+                                            width: 22; height: 22
                                             fillMode: Image.PreserveAspectFit
                                         }
                                         Text {
                                             anchors.horizontalCenter: parent.horizontalCenter
-                                            y: 25
+                                            y: 24
                                             text: (Number(modelData.rainChance) || 0) >= 15
                                                 ? "%" + modelData.rainChance : ""
                                             color: root._blue
-                                            font.pixelSize: 9
+                                            font.pixelSize: 8
                                             font.bold: true
                                             font.family: root._font
                                         }
                                     }
 
                                     Text {
-                                        Layout.preferredWidth: 138
-                                        text: modelData.desc || ""
-                                        color: root._muted
-                                        font.pixelSize: 10
-                                        font.family: root._font
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        Layout.preferredWidth: 26
+                                        Layout.preferredWidth: 22
                                         horizontalAlignment: Text.AlignRight
                                         text: modelData.min + "\u00B0"
                                         color: root._muted
-                                        font.pixelSize: 11
+                                        font.pixelSize: 10
                                         font.family: root._font
                                     }
 
                                     Rectangle {
                                         id: rangeTrack
                                         Layout.fillWidth: true
-                                        height: 6
-                                        radius: 3
+                                        height: 5
+                                        radius: 2.5
                                         color: root._track
 
                                         Rectangle {
@@ -966,7 +994,7 @@ Item {
 
                                         Rectangle {
                                             visible: index === 0
-                                            width: 7; height: 7; radius: 3.5
+                                            width: 6; height: 6; radius: 3
                                             color: "#FFFFFF"
                                             border.color: "#0A0A0C"
                                             border.width: 1
@@ -979,11 +1007,11 @@ Item {
                                     }
 
                                     Text {
-                                        Layout.preferredWidth: 26
+                                        Layout.preferredWidth: 22
                                         horizontalAlignment: Text.AlignRight
                                         text: modelData.max + "\u00B0"
                                         color: root._bright
-                                        font.pixelSize: 11
+                                        font.pixelSize: 10
                                         font.bold: true
                                         font.family: root._font
                                     }
@@ -991,6 +1019,230 @@ Item {
                             }
                         }
                     }
+                }
+            }
+
+            // Yağış haritası — karanlık etiketsiz taban + yalnızca radar katmanına blur
+            Rectangle {
+                x: 344; y: 28; width: 282; height: 300
+                radius: 16
+                color: root._card
+
+                Item {
+                    id: mapClip
+                    anchors.fill: parent
+                    layer.enabled: true
+                    layer.effect: OpacityMask { maskSource: mapMask }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#111114"
+                    }
+
+                    Repeater {
+                        model: WeatherService.mapTiles || []
+                        Image {
+                            x: mapClip.width / 2 + (modelData.tx - WeatherService.mapCenterX) * 256
+                            y: mapClip.height / 2 + (modelData.ty - WeatherService.mapCenterY) * 256
+                            width: 256; height: 256
+                            source: "file://" + modelData.base
+                            asynchronous: true
+                            smooth: true
+                        }
+                    }
+
+                    Item {
+                        id: radarLayer
+                        anchors.fill: parent
+                        visible: false
+                        Repeater {
+                            model: root.radarLive ? (WeatherService.mapTiles || []) : []
+                            Image {
+                                x: mapClip.width / 2 + (modelData.tx - WeatherService.mapCenterX) * 256
+                                y: mapClip.height / 2 + (modelData.ty - WeatherService.mapCenterY) * 256
+                                width: 256; height: 256
+                                source: "file://" + modelData.radar
+                                asynchronous: true
+                                smooth: true
+                            }
+                        }
+                    }
+                    MultiEffect {
+                        anchors.fill: parent
+                        visible: root.radarLive
+                        source: radarLayer
+                        blurEnabled: true
+                        blur: 0.7
+                        blurMax: 22
+                        saturation: 0.2
+                        colorization: 0.7
+                        colorizationColor: "#5AC8FA"
+                        opacity: 0.55
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        visible: root.radarLive
+                        color: "#225AC8FA"
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        color: "#220A0A0C"
+                    }
+
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 86
+                        visible: (WeatherService.mapTiles || []).length > 0
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: "#000A0A0C" }
+                            GradientStop { position: 1.0; color: "#E60A0A0C" }
+                        }
+                    }
+
+                    // Temiz Türkçe şehir etiketleri
+                    Repeater {
+                        model: root.trCities
+                        Item {
+                            readonly property var pt: root.mapPoint(modelData.lat, modelData.lon)
+                            visible: (WeatherService.mapTiles || []).length > 0
+                                && pt.x >= 8 && pt.x <= mapClip.width - 8
+                                && pt.y >= 24 && pt.y <= mapClip.height - 30
+                                && modelData.name !== WeatherService.city
+                            x: pt.x
+                            y: pt.y
+                            Rectangle {
+                                x: -2; y: -2
+                                width: 4; height: 4; radius: 2
+                                color: "#99E4E4E8"
+                            }
+                            Text {
+                                x: pt.x > mapClip.width - 72 ? -implicitWidth - 5 : 5
+                                y: -6
+                                text: modelData.name
+                                color: "#CCE4E4E8"
+                                font.pixelSize: 9
+                                font.bold: true
+                                font.family: root._font
+                            }
+                        }
+                    }
+
+                    // Seçili konum işaretçisi (merkez)
+                    Item {
+                        visible: (WeatherService.mapTiles || []).length > 0
+                        anchors.centerIn: parent
+                        width: 20; height: 20
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 20; height: 20; radius: 10
+                            color: "#55E4E4E8"
+                            SequentialAnimation on opacity {
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 0.55; to: 0.15; duration: 1400; easing.type: Easing.InOutQuad }
+                                NumberAnimation { from: 0.15; to: 0.55; duration: 1400; easing.type: Easing.InOutQuad }
+                            }
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 10; height: 10; radius: 5
+                            color: root._bright
+                            border.color: "#0A0A0C"
+                            border.width: 2
+                        }
+                    }
+
+                    Column {
+                        visible: (WeatherService.mapTiles || []).length === 0
+                        anchors.centerIn: parent
+                        spacing: 6
+                        ColorizedIcon {
+                            source: root._icons + "ui-map.svg"
+                            iconSize: 28
+                            iconColor: root._muted
+                            anchors.horizontalCenter: parent.horizontalCenter
+                        }
+                        Text {
+                            text: "Harita verisi yok"
+                            color: root._muted
+                            font.pixelSize: 10
+                            font.family: root._font
+                            anchors.horizontalCenter: parent.horizontalCenter
+                        }
+                    }
+                }
+
+                Rectangle {
+                    id: mapMask
+                    anchors.fill: parent
+                    radius: 16
+                    color: "black"
+                    visible: false
+                }
+
+                // Başlık çipi (seçili şehir + harita)
+                Rectangle {
+                    x: 10; y: 10
+                    width: mapTitle.implicitWidth + 28
+                    height: 22; radius: 11
+                    color: "#CC0A0A0C"
+                    ColorizedIcon {
+                        x: 7
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: root._icons + "ui-map.svg"
+                        iconSize: 11
+                        iconColor: root._bright
+                    }
+                    Text {
+                        id: mapTitle
+                        x: 22
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: WeatherService.city + " · YAĞIŞ"
+                        color: root._bright
+                        font.pixelSize: 8
+                        font.bold: true
+                        font.letterSpacing: 0.4
+                        font.family: root._font
+                    }
+                }
+
+                // Radar bilgisi / çevrimdışı rozeti
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.rightMargin: 10
+                    anchors.topMargin: 10
+                    visible: (WeatherService.mapTiles || []).length > 0
+                    width: radarBadgeText.implicitWidth + 18
+                    height: 22; radius: 11
+                    color: "#CC0A0A0C"
+                    Text {
+                        id: radarBadgeText
+                        anchors.centerIn: parent
+                        text: (WeatherService.offline || WeatherService.radarStale)
+                            ? "Çevrimdışı · Son: " + WeatherService.radarTimeLabel
+                            : "Son 2 saatlik radar"
+                        color: (WeatherService.offline || WeatherService.radarStale)
+                            ? root._orange : "#B3E4E4E8"
+                        font.pixelSize: 8
+                        font.bold: WeatherService.offline || WeatherService.radarStale
+                        font.family: root._font
+                    }
+                }
+
+                Text {
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: 10
+                    anchors.bottomMargin: 8
+                    visible: WeatherService.mapAttribution !== ""
+                    text: WeatherService.mapAttribution
+                    color: "#B3E4E4E8"
+                    opacity: 0.45
+                    font.pixelSize: 7
+                    font.family: root._font
                 }
             }
         }
