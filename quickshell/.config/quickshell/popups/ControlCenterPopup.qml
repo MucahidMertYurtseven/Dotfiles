@@ -434,29 +434,30 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                height: 6
-                radius: 3
-                color: "#2C2C30"
+                height: sl.activeHover ? 12 : 10
+                radius: height / 2
+                color: "#26262A"
+                Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
 
-                Rectangle {
+                ClippingRectangle {
                     anchors.left: parent.left
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     width: parent.width * sl.ratio
-                    radius: 3
+                    radius: parent.radius
+                    antialiasing: true
                     color: "#DCDCE2"
-                }
 
-                Rectangle {
-                    width: 14; height: 14; radius: 7
-                    color: "#ECECF0"
-                    border.color: "#121214"
-                    border.width: 1
-                    anchors.verticalCenter: parent.verticalCenter
-                    x: Math.max(0, Math.min(Math.max(0, rail.width - width),
-                        sl.ratio * rail.width - width / 2))
-                    scale: sl.activeHover ? 1.15 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                    Rectangle {
+                        visible: sl.activeHover
+                        anchors.right: parent.right
+                        anchors.rightMargin: 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 2
+                        height: 6
+                        radius: 1
+                        color: "#730A0A0C"
+                    }
                 }
             }
 
