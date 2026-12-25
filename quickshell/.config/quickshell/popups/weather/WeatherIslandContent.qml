@@ -21,7 +21,7 @@ Item {
     readonly property real slotW: 78
     readonly property real sideMargin: 14
     readonly property real contentBottomY: 328
-    readonly property int motionDuration: 320
+    readonly property int motionDuration: 420
     readonly property real motionOvershoot: 0.45
     readonly property real hourlyWheelPixels: 78
 

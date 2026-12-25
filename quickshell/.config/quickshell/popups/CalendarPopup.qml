@@ -63,7 +63,7 @@ Item {
         target: root
         property: "viewProgress"
         from: 0; to: 1
-        duration: 320
+        duration: 420
         easing.type: Easing.OutBack
         easing.overshoot: 0.45
         onFinished: {
