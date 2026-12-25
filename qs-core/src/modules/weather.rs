@@ -1,6 +1,7 @@
 use crate::hub::Hub;
 use chrono::{Duration as CDuration, Timelike, Utc};
 use serde_json::{json, Value};
+use std::io::Read;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -112,7 +113,380 @@ fn fetch_and_parse(city: &str) -> Result<Value, String> {
         .into_string()
         .map_err(|e| e.to_string())?;
     let data: Value = serde_json::from_str(&body).map_err(|e| e.to_string())?;
-    Ok(parse_weather(city, &data))
+    let mut value = parse_weather(city, &data);
+    let lat = data
+        .pointer("/nearest_area/0/latitude")
+        .and_then(|v| v.as_str())
+        .and_then(|s| s.parse::<f64>().ok())
+        .unwrap_or(0.0);
+    let lon = data
+        .pointer("/nearest_area/0/longitude")
+        .and_then(|v| v.as_str())
+        .and_then(|s| s.parse::<f64>().ok())
+        .unwrap_or(0.0);
+    if lat != 0.0 || lon != 0.0 {
+        if let Ok(om) = fetch_open_meteo(&agent, lat, lon) {
+            augment_open_meteo(&mut value, &om);
+        }
+        if let Some(map) = fetch_map_layers(lat, lon) {
+            if let Some(obj) = value.as_object_mut() {
+                if let Some(map_obj) = map.as_object() {
+                    for (k, v) in map_obj {
+                        obj.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+    }
+    Ok(value)
+}
+
+// ---- Open-Meteo: 7 günlük tahmin, saatlik veriler, basınç, ortalama ----
+fn fetch_open_meteo(agent: &ureq::Agent, lat: f64, lon: f64) -> Result<Value, String> {
+    let url = format!(
+        "https://api.open-meteo.com/v1/forecast?latitude={lat:.4}&longitude={lon:.4}\
+&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m\
+&hourly=temperature_2m,apparent_temperature,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,uv_index,relative_humidity_2m,pressure_msl,visibility,is_day\
+&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,uv_index_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max\
+&timezone=auto&forecast_days=7"
+    );
+    let body = agent
+        .get(&url)
+        .call()
+        .map_err(|e| e.to_string())?
+        .into_string()
+        .map_err(|e| e.to_string())?;
+    serde_json::from_str(&body).map_err(|e| e.to_string())
+}
+
+fn om_num(v: &Value) -> f64 {
+    v.as_f64()
+        .or_else(|| v.as_i64().map(|n| n as f64))
+        .or_else(|| v.as_str().and_then(|s| s.trim().parse::<f64>().ok()))
+        .unwrap_or(0.0)
+}
+
+fn om_str<'a>(v: &'a Value, key: &str) -> &'a str {
+    v.get(key).and_then(|x| x.as_str()).unwrap_or("")
+}
+
+fn om_round(v: f64) -> i64 {
+    v.round() as i64
+}
+
+fn mm_text(v: f64) -> String {
+    if v <= 0.0 {
+        "0 mm".to_string()
+    } else if (v - v.round()).abs() < 0.05 {
+        format!("{} mm", v.round() as i64)
+    } else {
+        format!("{v:.1} mm")
+    }
+}
+
+fn svg_icon_wmo(code: i64) -> &'static str {
+    match code {
+        0 => "weather-sunny.svg",
+        1 | 2 => "weather-partly-cloudy.svg",
+        3 => "weather-cloudy.svg",
+        45 | 48 => "weather-fog.svg",
+        51 | 53 | 55 | 56 | 57 | 61 | 63 | 65 | 66 | 67 | 80 | 81 | 82 => {
+            "weather-rainy.svg"
+        }
+        71 | 73 | 75 | 77 | 85 | 86 => "weather-snowy.svg",
+        95 | 96 | 99 => "weather-lightning.svg",
+        _ => "weather-cloudy.svg",
+    }
+}
+
+fn material_icon_wmo(code: i64) -> &'static str {
+    match code {
+        0 => "clear_day",
+        1 | 2 => "partly_cloudy_day",
+        3 => "cloud",
+        45 | 48 => "fog",
+        51 | 53 | 55 | 56 | 57 | 61 | 63 | 65 | 66 | 67 | 80 | 81 | 82 => "rainy",
+        71 | 73 | 75 | 77 | 85 | 86 => "weather_snowy",
+        95 | 96 | 99 => "thunderstorm",
+        _ => "cloud",
+    }
+}
+
+fn hm_from_iso(iso: &str) -> String {
+    iso.split('T')
+        .nth(1)
+        .map(|t| t.chars().take(5).collect::<String>())
+        .unwrap_or_default()
+}
+
+fn augment_open_meteo(value: &mut Value, om: &Value) {
+    let Some(obj) = value.as_object_mut() else {
+        return;
+    };
+    let current = om.get("current").cloned().unwrap_or_else(|| json!({}));
+    if let Some(p) = current.get("pressure_msl") {
+        let p = om_round(om_num(p));
+        obj.insert("pressure".into(), json!(p));
+        obj.insert("pressureFormatted".into(), json!(format!("{p} hPa")));
+    }
+    if let Some(g) = current.get("wind_gusts_10m") {
+        obj.insert("windGust".into(), json!(om_round(om_num(g))));
+    }
+    if let Some(d) = current.get("wind_direction_10m") {
+        obj.insert("windDegree".into(), json!(om_round(om_num(d))));
+    }
+    if let Some(pr) = current.get("precipitation") {
+        obj.insert("precipNow".into(), json!(om_num(pr)));
+    }
+
+    // ---- saatlik (şimdiki saatten itibaren 12 saat) ----
+    let hourly = om.get("hourly").cloned().unwrap_or_else(|| json!({}));
+    let htime = hourly
+        .get("time")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let htemp = hourly
+        .get("temperature_2m")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let hfeel = hourly
+        .get("apparent_temperature")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let hcode = hourly
+        .get("weather_code")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let hrain = hourly
+        .get("precipitation_probability")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let hprecip = hourly
+        .get("precipitation")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let hwind = hourly
+        .get("wind_speed_10m")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let hgust = hourly
+        .get("wind_gusts_10m")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let huv = hourly
+        .get("uv_index")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let hday = hourly
+        .get("is_day")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let cur_time = om_str(&current, "time");
+    let cur_prefix: String = cur_time.chars().take(13).collect();
+    let mut start = htime
+        .iter()
+        .position(|t| {
+            let s = t.as_str().unwrap_or("");
+            !cur_prefix.is_empty() && s.starts_with(&cur_prefix)
+        })
+        .unwrap_or(0);
+    if start >= htime.len() {
+        start = 0;
+    }
+    let end = (start + 12).min(htime.len());
+    let mut hours = Vec::new();
+    for i in start..end {
+        let code = om_round(om_num(hcode.get(i).unwrap_or(&json!(0))));
+        hours.push(json!({
+            "time": hm_from_iso(htime.get(i).and_then(|v| v.as_str()).unwrap_or("")),
+            "temp": om_round(om_num(htemp.get(i).unwrap_or(&json!(0)))),
+            "feelsLike": om_round(om_num(hfeel.get(i).unwrap_or(&json!(0)))),
+            "icon": svg_icon_wmo(code),
+            "materialIcon": material_icon_wmo(code),
+            "rainChance": om_round(om_num(hrain.get(i).unwrap_or(&json!(0)))),
+            "precip": om_num(hprecip.get(i).unwrap_or(&json!(0))),
+            "wind": om_round(om_num(hwind.get(i).unwrap_or(&json!(0)))),
+            "gust": om_round(om_num(hgust.get(i).unwrap_or(&json!(0)))),
+            "uv": om_num(huv.get(i).unwrap_or(&json!(0))),
+            "isDay": om_round(om_num(hday.get(i).unwrap_or(&json!(1)))) == 1,
+        }));
+    }
+    obj.insert("hourly".into(), Value::Array(hours));
+
+    // ---- günlük (7 gün) ----
+    let daily = om.get("daily").cloned().unwrap_or_else(|| json!({}));
+    let dtime = daily
+        .get("time")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let dmax = daily
+        .get("temperature_2m_max")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let dmin = daily
+        .get("temperature_2m_min")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let dcode = daily
+        .get("weather_code")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let drain = daily
+        .get("precipitation_probability_max")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let dprecip = daily
+        .get("precipitation_sum")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let duv = daily
+        .get("uv_index_max")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let dwind = daily
+        .get("wind_speed_10m_max")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let dsunrise = daily
+        .get("sunrise")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let dsunset = daily
+        .get("sunset")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut days = Vec::new();
+    for i in 0..dtime.len().min(7) {
+        let code = om_round(om_num(dcode.get(i).unwrap_or(&json!(0))));
+        let precip = om_num(dprecip.get(i).unwrap_or(&json!(0)));
+        days.push(json!({
+            "date": dtime[i].as_str().unwrap_or(""),
+            "max": om_round(om_num(dmax.get(i).unwrap_or(&json!(0)))),
+            "min": om_round(om_num(dmin.get(i).unwrap_or(&json!(0)))),
+            "icon": svg_icon_wmo(code),
+            "materialIcon": material_icon_wmo(code),
+            "rainChance": om_round(om_num(drain.get(i).unwrap_or(&json!(0)))),
+            "precip": precip,
+            "precipText": mm_text(precip),
+            "uvMax": om_num(duv.get(i).unwrap_or(&json!(0))),
+            "windMax": om_round(om_num(dwind.get(i).unwrap_or(&json!(0)))),
+            "sunrise": hm_from_iso(dsunrise.get(i).and_then(|v| v.as_str()).unwrap_or("")),
+            "sunset": hm_from_iso(dsunset.get(i).and_then(|v| v.as_str()).unwrap_or("")),
+        }));
+    }
+    if !days.is_empty() {
+        let n = days.len() as f64;
+        let avg_high = days
+            .iter()
+            .map(|d| d.get("max").and_then(|v| v.as_f64()).unwrap_or(0.0))
+            .sum::<f64>()
+            / n;
+        let avg_low = days
+            .iter()
+            .map(|d| d.get("min").and_then(|v| v.as_f64()).unwrap_or(0.0))
+            .sum::<f64>()
+            / n;
+        obj.insert("avgHigh".into(), json!(om_round(avg_high)));
+        obj.insert("avgLow".into(), json!(om_round(avg_low)));
+        let today_precip = days[0]
+            .get("precip")
+            .and_then(|v| v.as_f64())
+            .unwrap_or(0.0);
+        obj.insert("precipToday".into(), json!(today_precip));
+        obj.insert("precipTodayText".into(), json!(mm_text(today_precip)));
+        obj.insert(
+            "uvMax".into(),
+            json!(days[0].get("uvMax").and_then(|v| v.as_f64()).unwrap_or(0.0)),
+        );
+        obj.insert(
+            "todayRainMax".into(),
+            json!(days[0]
+                .get("rainChance")
+                .and_then(|v| v.as_i64())
+                .unwrap_or(0)),
+        );
+        obj.insert("forecast".into(), Value::Array(days.clone()));
+        obj.insert("daily".into(), Value::Array(days));
+    }
+}
+
+// ---- harita: OSM taban + RainViewer radar karosu (merkez şehir) ----
+fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
+    let home = std::env::var("HOME").ok()?;
+    let dir = PathBuf::from(home).join(".cache/qs-core/weather-map");
+    let _ = std::fs::create_dir_all(&dir);
+    let agent = ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(4))
+        .build();
+    let z = 5i32;
+    let n = (1u32 << z) as f64;
+    let xf = (lon + 180.0) / 360.0 * n;
+    let lat_rad = lat.to_radians();
+    let yf = (1.0 - ((lat_rad.tan() + 1.0 / lat_rad.cos()).ln() / std::f64::consts::PI)) / 2.0
+        * n;
+    let x = xf.floor() as i32;
+    let y = yf.floor() as i32;
+
+    let base_url = format!("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+    let base_resp = agent
+        .get(&base_url)
+        .set("User-Agent", "qs-core-weather/0.1 (Quickshell weather popup)")
+        .call()
+        .ok()?;
+    let mut base_bytes = Vec::new();
+    base_resp.into_reader().read_to_end(&mut base_bytes).ok()?;
+    let base_path = dir.join(format!("base_{z}_{x}_{y}.png"));
+    std::fs::write(&base_path, &base_bytes).ok()?;
+
+    let meta_body = agent
+        .get("https://api.rainviewer.com/public/weather-maps.json")
+        .call()
+        .ok()?
+        .into_string()
+        .ok()?;
+    let meta: Value = serde_json::from_str(&meta_body).ok()?;
+    let host = meta.get("host")?.as_str()?;
+    let past = meta.get("radar")?.get("past")?.as_array()?;
+    let last = past.last()?;
+    let path = last.get("path")?.as_str()?;
+    let time = last.get("time")?.as_i64().unwrap_or(0);
+    let radar_url = format!("{host}{path}/256/{z}/{x}/{y}/2/1_1.png");
+    let radar_resp = agent.get(&radar_url).call().ok()?;
+    let mut radar_bytes = Vec::new();
+    radar_resp.into_reader().read_to_end(&mut radar_bytes).ok()?;
+    let radar_path = dir.join(format!("radar_{time}_{z}_{x}_{y}.png"));
+    std::fs::write(&radar_path, &radar_bytes).ok()?;
+
+    Some(json!({
+        "mapBase": base_path.to_string_lossy(),
+        "mapRadar": radar_path.to_string_lossy(),
+        "mapTileZ": z,
+        "mapTileX": x,
+        "mapTileY": y,
+        "mapMarkerX": xf - x as f64,
+        "mapMarkerY": yf - y as f64,
+        "mapAttribution": "© OpenStreetMap · RainViewer",
+    }))
 }
 
 fn parse_weather(city: &str, data: &Value) -> Value {

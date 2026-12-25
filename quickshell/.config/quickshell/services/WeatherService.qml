@@ -33,6 +33,23 @@ Item {
     property string forecastMinMax: "Y: -° D: -°"
 
     property var forecast: []
+    property var hourly: []
+    property var daily: []
+    property int pressure: 0
+    property string pressureFormatted: "-- hPa"
+    property int windGust: 0
+    property int windDegree: 0
+    property real precipToday: 0
+    property string precipTodayText: "0 mm"
+    property int avgHigh: 0
+    property int avgLow: 0
+    property real uvMax: 0
+    property int todayRainMax: 0
+    property string mapBase: ""
+    property string mapRadar: ""
+    property real mapMarkerX: 0.5
+    property real mapMarkerY: 0.5
+    property string mapAttribution: ""
     property string sunrise: "--:--"
     property string sunset: "--:--"
     property string sunrise24h: "--:--"
@@ -97,6 +114,23 @@ Item {
             if (data.rainChanceFormatted !== undefined) root.rainChanceFormatted = data.rainChanceFormatted
             if (data.forecastMinMax !== undefined) root.forecastMinMax = data.forecastMinMax
             if (data.forecast !== undefined) root.forecast = data.forecast
+            if (data.hourly !== undefined) root.hourly = data.hourly
+            if (data.daily !== undefined) root.daily = data.daily
+            if (data.pressure !== undefined) root.pressure = data.pressure
+            if (data.pressureFormatted !== undefined) root.pressureFormatted = data.pressureFormatted
+            if (data.windGust !== undefined) root.windGust = data.windGust
+            if (data.windDegree !== undefined) root.windDegree = data.windDegree
+            if (data.precipToday !== undefined) root.precipToday = data.precipToday
+            if (data.precipTodayText !== undefined) root.precipTodayText = data.precipTodayText
+            if (data.avgHigh !== undefined) root.avgHigh = data.avgHigh
+            if (data.avgLow !== undefined) root.avgLow = data.avgLow
+            if (data.uvMax !== undefined) root.uvMax = data.uvMax
+            if (data.todayRainMax !== undefined) root.todayRainMax = data.todayRainMax
+            if (data.mapBase !== undefined) root.mapBase = data.mapBase
+            if (data.mapRadar !== undefined) root.mapRadar = data.mapRadar
+            if (data.mapMarkerX !== undefined) root.mapMarkerX = data.mapMarkerX
+            if (data.mapMarkerY !== undefined) root.mapMarkerY = data.mapMarkerY
+            if (data.mapAttribution !== undefined) root.mapAttribution = data.mapAttribution
             if (data.sunrise !== undefined) root.sunrise = data.sunrise
             if (data.sunset !== undefined) root.sunset = data.sunset
             if (data.sunrise24h !== undefined) root.sunrise24h = data.sunrise24h
