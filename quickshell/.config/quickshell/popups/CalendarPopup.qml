@@ -1387,8 +1387,7 @@ Item {
         Rectangle {
             x: 510; y: 14; width: 26; height: 26; radius: 13
             color: closeMouse.containsMouse ? root.raised2 : root.raised
-            border.color: root.border
-            border.width: 1
+            Behavior on color { ColorAnimation { duration: 120 } }
             Text {
                 anchors.centerIn: parent
                 text: "×"
@@ -1413,9 +1412,8 @@ Item {
         // sol sütun: başlık (kapsül giriş)
         Rectangle {
             x: 24; y: 72; width: 316; height: 34; radius: 17
-            color: root.chipBg
-            border.color: titleInput.activeFocus ? "#4A4A52" : root.border
-            border.width: 1
+            color: titleInput.activeFocus ? root.raised2 : root.raised
+            Behavior on color { ColorAnimation { duration: 140 } }
             TextInput {
                 id: titleInput
                 anchors.fill: parent
@@ -1443,10 +1441,8 @@ Item {
 
         // sol sütun: başlangıç → bitiş + tüm gün (tek kapsül kart)
         Rectangle {
-            x: 24; y: 118; width: 316; height: 116; radius: 16
+            x: 24; y: 118; width: 316; height: 116; radius: 18
             color: root.raised
-            border.color: root.border
-            border.width: 1
 
             Text {
                 x: 22; y: 9; width: 120; height: 12
@@ -1579,9 +1575,8 @@ Item {
             }
             Rectangle {
                 x: 268; y: 92; width: 34; height: 18; radius: 9
-                color: root.draftAllDay ? root.accentFill : root.raised2
-                border.color: root.draftAllDay ? root.accentFill : "#3A3A42"
-                border.width: 1
+                color: root.draftAllDay ? root.accentFill : "#26262B"
+                Behavior on color { ColorAnimation { duration: 140 } }
                 Rectangle {
                     x: root.draftAllDay ? 16 : 2
                     y: 2; width: 14; height: 14; radius: 7
@@ -1611,10 +1606,8 @@ Item {
                 x: 360 + (index % 2) * 91
                 y: 86 + Math.floor(index / 2) * 28
                 width: 85; height: 24; radius: 12
-                color: picked ? root.raised2 : (chipMouse.containsMouse ? root.raised : root.chipBg)
-                border.color: picked ? "#3A3A42" : root.border
-                border.width: 1
-                Behavior on color { ColorAnimation { duration: 100 } }
+                color: picked ? "#2A2A30" : (chipMouse.containsMouse ? root.raised2 : root.raised)
+                Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
                     anchors.fill: parent
                     text: root.repeatLabels[index]
@@ -1650,10 +1643,8 @@ Item {
                 x: 360 + (index % 2) * 91
                 y: 166 + Math.floor(index / 2) * 28
                 width: 85; height: 24; radius: 12
-                color: picked ? root.raised2 : (alarmMouse.containsMouse ? root.raised : root.chipBg)
-                border.color: picked ? "#3A3A42" : root.border
-                border.width: 1
-                Behavior on color { ColorAnimation { duration: 100 } }
+                color: picked ? "#2A2A30" : (alarmMouse.containsMouse ? root.raised2 : root.raised)
+                Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
                     anchors.fill: parent
                     text: root.alarmLabels[index]
@@ -1686,9 +1677,8 @@ Item {
         }
         Rectangle {
             x: 506; y: 233; width: 30; height: 16; radius: 8
-            color: root.draftNotifyEnd ? root.accentFill : root.raised2
-            border.color: root.draftNotifyEnd ? root.accentFill : "#3A3A42"
-            border.width: 1
+            color: root.draftNotifyEnd ? root.accentFill : "#26262B"
+            Behavior on color { ColorAnimation { duration: 140 } }
             Rectangle {
                 x: root.draftNotifyEnd ? 16 : 2
                 y: 2; width: 12; height: 12; radius: 6
@@ -1744,9 +1734,8 @@ Item {
         Rectangle {
             x: 288; y: 274; width: 72; height: 26; radius: 13
             visible: root.editMode
-            color: root.deleteArmed ? root.raised2 : (delMouse.containsMouse ? root.raised : root.chipBg)
-            border.color: root.deleteArmed ? root.accent : root.border
-            border.width: 1
+            color: root.deleteArmed ? "#2A2A30" : (delMouse.containsMouse ? root.raised2 : root.raised)
+            Behavior on color { ColorAnimation { duration: 120 } }
             Text {
                 anchors.fill: parent
                 text: root.deleteArmed ? "Emin misin?" : "Sil"
@@ -1778,8 +1767,8 @@ Item {
         }
         Rectangle {
             x: 370; y: 274; width: 74; height: 26; radius: 13
-            color: cancelMouse.containsMouse ? root.raised : root.chipBg
-            border.color: root.border; border.width: 1
+            color: cancelMouse.containsMouse ? root.raised2 : root.raised
+            Behavior on color { ColorAnimation { duration: 120 } }
             Text {
                 anchors.fill: parent
                 text: "İptal"
@@ -1800,9 +1789,8 @@ Item {
         Rectangle {
             x: 450; y: 274; width: 86; height: 26; radius: 13
             readonly property bool canSave: root.draftTitle.trim() !== ""
-            color: canSave ? root.accentFill : root.raised2
-            border.color: canSave ? root.accentFill : root.border
-            border.width: 1
+            color: canSave ? root.accentFill : root.raised
+            Behavior on color { ColorAnimation { duration: 140 } }
             Text {
                 anchors.fill: parent
                 text: root.editMode ? "Güncelle" : "Kaydet"

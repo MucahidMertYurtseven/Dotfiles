@@ -65,16 +65,19 @@ Item {
             // Özet kartı
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 118
+                Layout.fillHeight: true
                 radius: 12
                 color: root._card
                 border.color: root._line
                 border.width: 1
 
                 ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 2
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.leftMargin: 14
+                    anchors.rightMargin: 14
+                    spacing: 4
 
                     Text {
                         Layout.fillWidth: true
@@ -96,42 +99,38 @@ Item {
                             font.pixelSize: 50
                             font.bold: true
                             font.family: root._font
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: WeatherService.forecastMinMax
+                            color: root._muted
+                            font.pixelSize: 11
+                            font.family: root._font
+                            Layout.alignment: Qt.AlignBottom
+                            Layout.bottomMargin: 10
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 5
+                        ColorizedIcon {
+                            source: root._icons + WeatherService.icon
+                            iconSize: 16
+                            iconColor: root._bright
                             Layout.alignment: Qt.AlignVCenter
                         }
-
-                        ColumnLayout {
+                        Text {
                             Layout.fillWidth: true
-                            spacing: 2
-                            Layout.alignment: Qt.AlignVCenter
-
-                            RowLayout {
-                                spacing: 5
-                                ColorizedIcon {
-                                    source: root._icons + WeatherService.icon
-                                    iconSize: 18
-                                    iconColor: root._bright
-                                    Layout.alignment: Qt.AlignVCenter
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: WeatherService.desc
-                                    color: root._text
-                                    font.pixelSize: 12
-                                    font.bold: true
-                                    font.family: root._font
-                                    wrapMode: Text.WordWrap
-                                    maximumLineCount: 2
-                                    elide: Text.ElideRight
-                                }
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: WeatherService.forecastMinMax
-                                color: root._muted
-                                font.pixelSize: 11
-                                font.family: root._font
-                                elide: Text.ElideRight
-                            }
+                            text: WeatherService.desc
+                            color: root._text
+                            font.pixelSize: 12
+                            font.bold: true
+                            font.family: root._font
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
                         }
                     }
                 }
@@ -208,63 +207,6 @@ Item {
                 }
             }
 
-            // Ay evresi
-            Rectangle {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                radius: 12
-                color: root._card
-                border.color: root._line
-                border.width: 1
-
-                RowLayout {
-                    anchors.fill: parent
-                    anchors.margins: 12
-                    spacing: 10
-
-                    Image {
-                        source: Quickshell.shellDir + "/bar/images/moon/" + WeatherService.moonPhaseImage
-                        sourceSize.width: 80
-                        sourceSize.height: 80
-                        fillMode: Image.PreserveAspectFit
-                        Layout.preferredWidth: 38
-                        Layout.preferredHeight: 38
-                        Layout.alignment: Qt.AlignVCenter
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 1
-                        Layout.alignment: Qt.AlignVCenter
-
-                        Text {
-                            text: "AY EVRESİ"
-                            color: root._muted
-                            font.pixelSize: 9
-                            font.bold: true
-                            font.letterSpacing: 0.6
-                            font.family: root._font
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: WeatherService.moonPhaseTR
-                            color: root._bright
-                            font.pixelSize: 13
-                            font.bold: true
-                            font.family: root._font
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: "aydınlık %" + WeatherService.moonIllum
-                            color: root._muted
-                            font.pixelSize: 10
-                            font.family: root._font
-                            elide: Text.ElideRight
-                        }
-                    }
-                }
-            }
         }
 
         // ================= SAĞ SÜTUN =================
