@@ -41,16 +41,16 @@ Item {
     property real smoothPosMs: 0
     property real anchorPosMs: 0
     property double anchorTimeMs: 0
-    // Aeri tarzı satır-senkron kaskad: kelimeler satıra girildiği anda
-    // soldan sağa 50 ms arayla, 330 ms'de sönümlenerek açılır.
-    readonly property int lineWordStaggerMs: 50
-    readonly property int lineWordFadeMs: 330
+    // Aeri tarzı satır-senkron kaskad (yumuşatılmış): kelimeler satıra
+    // girildiği anda soldan sağa 45 ms arayla, 400 ms'de sönümlenerek açılır.
+    readonly property int lineWordStaggerMs: 45
+    readonly property int lineWordFadeMs: 400
 
-    // cubic-bezier(0.25, 0.1, 0.25, 1.0) — Aeri'nin EASE eğrisi.
+    // cubic-bezier(0.4, 0.0, 0.2, 1.0) — yumuşak giriş/çıkış eğrisi.
     function aeriEase(t) {
         if (t <= 0) return 0
         if (t >= 1) return 1
-        var x1 = 0.25, y1 = 0.1, x2 = 0.25, y2 = 1.0
+        var x1 = 0.4, y1 = 0.0, x2 = 0.2, y2 = 1.0
         var u = t
         for (var i = 0; i < 4; i++) {
             var inv = 1 - u
@@ -634,10 +634,10 @@ Item {
                     // görünür; mesafeye göre renk/opaklık/blur değişmez.
                     opacity: 1.0
                     // Aeri tarzı: aktif satır çok hafif büyüyerek öne çıkar.
-                    scale: isCurrentLine ? 1.0 : 0.95
+                    scale: isCurrentLine ? 1.0 : 0.97
                     transformOrigin: Item.Left
                     Behavior on scale {
-                        NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
+                        NumberAnimation { duration: 240; easing.type: Easing.InOutCubic }
                     }
 
                     Item {
