@@ -7,6 +7,7 @@ import QtQuick.Effects
 import Qt5Compat.GraphicalEffects
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Services.Mpris
 import qs.services
 import qs.components
@@ -433,7 +434,7 @@ Item {
         }
     }
 
-    // MultiEffect + layer mask ile gerçek yuvarlak kapak.
+    // Quickshell ClippingRectangle (shader tabanlı AA) ile pürüzsüz yuvarlak kapak.
     component AlbumCover: Item {
         id: coverRoot
         property string source: ""
@@ -442,47 +443,32 @@ Item {
         readonly property real coverRadius: wide ? 14 : 16
         width: 172; height: 172
 
-        Rectangle {
+        ClippingRectangle {
             anchors.fill: parent
             radius: coverRoot.coverRadius
+            antialiasing: true
             color: "#121214"
-            z: -2
-        }
-        Image {
-            id: coverImage
-            anchors.fill: parent
-            source: coverRoot.source
-            sourceSize.width: Math.max(720, Math.round(coverRoot.width * 2))
-            sourceSize.height: Math.max(720, Math.round(coverRoot.height * 2))
-            fillMode: coverRoot.wide ? Image.PreserveAspectFit : Image.PreserveAspectCrop
-            asynchronous: true
-            cache: false
-            retainWhileLoading: true
-            smooth: true
-            mipmap: true
-            visible: false
-            onStatusChanged: {
-                if (status === Image.Ready)
-                    coverRoot._hasLoaded = true
-                else if (status === Image.Error)
-                    coverRoot._hasLoaded = false
+
+            Image {
+                id: coverImage
+                anchors.fill: parent
+                source: coverRoot.source
+                sourceSize.width: Math.max(720, Math.round(coverRoot.width * 2))
+                sourceSize.height: Math.max(720, Math.round(coverRoot.height * 2))
+                fillMode: coverRoot.wide ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                asynchronous: true
+                cache: false
+                retainWhileLoading: true
+                smooth: true
+                mipmap: true
+                visible: coverImage.status === Image.Ready || coverRoot._hasLoaded
+                onStatusChanged: {
+                    if (status === Image.Ready)
+                        coverRoot._hasLoaded = true
+                    else if (status === Image.Error)
+                        coverRoot._hasLoaded = false
+                }
             }
-        }
-        Rectangle {
-            id: coverMask
-            anchors.fill: parent
-            radius: coverRoot.coverRadius
-            color: "#FFFFFF"
-            layer.enabled: true
-            visible: coverImage.status === Image.Ready || coverRoot._hasLoaded
-            z: -1
-        }
-        MultiEffect {
-            anchors.fill: parent
-            source: coverImage
-            maskEnabled: true
-            maskSource: coverMask
-            visible: coverImage.status === Image.Ready || coverRoot._hasLoaded
         }
         ColorizedIcon {
             anchors.centerIn: parent
