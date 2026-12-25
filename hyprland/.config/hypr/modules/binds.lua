@@ -24,16 +24,17 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd("qs ipc call shell toggleLauncher"))
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc call shell toggleWallpaper"))
-hl.bind("ALT + SPACE", hl.dsp.exec_cmd("qs ipc call shell toggleLauncher"))
-hl.bind("CTRL + ALT + P", hl.dsp.exec_cmd("PATH=$HOME/.local/bin:$PATH quickshell -p $HOME/.config/quickshell/HyprQuickFrame/shell.qml"))
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs ipc call shell toggleClipboard"))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("/home/mert/.config/quickshell/lockscreen/lock.sh"))
+hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("qs ipc call shell toggleIsland"))
+hl.bind(mainMod .. " + X", hl.dsp.exec_cmd("qs ipc call shell toggleControlCenter"))
+hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd("/home/mert/.config/quickshell/lockscreen/lock.sh"))
 -- ==========================================
 -- EKRAN GÖRÜNTÜSÜ (grim + slurp + satty)
 -- ==========================================
 hl.bind("Print",               hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh region"))
 hl.bind(mainMod .. " + Print", hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh full"))
 hl.bind("SHIFT + Print",       hl.dsp.exec_cmd("$HOME/.config/hypr/scripts/screenshot.sh window"))
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("PATH=$HOME/.local/bin:$PATH quickshell -p $HOME/.config/quickshell/HyprQuickFrame/shell.qml"))
 -- ==========================================
 -- PENCERE ODAĞI (FOCUS) DEĞİŞTİRME
 -- ==========================================
@@ -44,6 +45,12 @@ hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
 hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
 hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
 
+-- Vim yön tuşları ile Odaklanma (H/J/K/L)
+hl.bind(mainMod .. " + H", hl.dsp.focus({ direction = "left" }))
+hl.bind(mainMod .. " + J", hl.dsp.focus({ direction = "down" }))
+hl.bind(mainMod .. " + K", hl.dsp.focus({ direction = "up" }))
+hl.bind(mainMod .. " + L", hl.dsp.focus({ direction = "right" }))
+
 -- ==========================================
 -- PENCERELERİ TAŞIMA (MOVE)
 -- ==========================================
@@ -53,6 +60,12 @@ hl.bind(mainMod .. " + SHIFT + left",  hl.dsp.window.move({ direction = "left" }
 hl.bind(mainMod .. " + SHIFT + right", hl.dsp.window.move({ direction = "right" }))
 hl.bind(mainMod .. " + SHIFT + up",    hl.dsp.window.move({ direction = "up" }))
 hl.bind(mainMod .. " + SHIFT + down",  hl.dsp.window.move({ direction = "down" }))
+
+-- Vim yön tuşları ile Taşıma (SHIFT + H/J/K/L)
+hl.bind(mainMod .. " + SHIFT + H", hl.dsp.window.move({ direction = "left" }))
+hl.bind(mainMod .. " + SHIFT + J", hl.dsp.window.move({ direction = "down" }))
+hl.bind(mainMod .. " + SHIFT + K", hl.dsp.window.move({ direction = "up" }))
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.window.move({ direction = "right" }))
 
 
 
