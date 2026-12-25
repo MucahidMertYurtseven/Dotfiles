@@ -643,7 +643,7 @@ Item {
                     // görünür; mesafeye göre renk/opaklık/blur değişmez.
                     opacity: 1.0
                     // Aeri tarzı: aktif satır çok hafif büyüyerek öne çıkar.
-                    scale: isCurrentLine ? 1.025 : 0.97
+                    scale: isCurrentLine ? 1.0 : 0.97
                     transformOrigin: Item.Left
                     Behavior on scale {
                         NumberAnimation { duration: 340; easing.type: Easing.InOutCubic }
