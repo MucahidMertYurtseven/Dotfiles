@@ -63,9 +63,8 @@ Item {
         target: root
         property: "viewProgress"
         from: 0; to: 1
-        duration: 400
-        easing.type: Easing.OutBack
-        easing.overshoot: 0.92
+        duration: 440
+        easing.type: Easing.OutQuint
         onFinished: {
             root.viewFrom = root.viewMode
             root.viewAnimating = false
@@ -1302,6 +1301,8 @@ Item {
         property bool wrap: true
         signal changed(int value)
         property real _glide: 0
+        property real _wheelAccum: 0
+        property double _lastWheelStep: 0
         implicitWidth: 40
         implicitHeight: 60
 
@@ -1316,9 +1317,9 @@ Item {
         function step(delta) {
             var nv = wrap ? modv(value + delta) : Math.max(0, Math.min(maximum, value + delta))
             if (nv !== value) {
-                // Çok ince OutBack: değer yönünde birkaç piksel kayıp yumuşakça oturur
+                // Sakin OutCubic oturma: değer yönünde birkaç piksel kayıp yumuşakça oturur
                 glideAnim.stop()
-                wheel._glide = delta > 0 ? -3 : 3
+                wheel._glide = delta > 0 ? -2 : 2
                 glideAnim.from = wheel._glide
                 glideAnim.to = 0
                 glideAnim.start()
@@ -1331,9 +1332,8 @@ Item {
             id: glideAnim
             target: wheel
             property: "_glide"
-            duration: 230
-            easing.type: Easing.OutBack
-            easing.overshoot: 1.12
+            duration: 190
+            easing.type: Easing.OutCubic
         }
 
         Text {
@@ -1387,7 +1387,29 @@ Item {
                 else if (mouse.y > 40) wheel.step(1)
             }
             onWheel: (event) => {
-                wheel.step(event.angleDelta.y > 0 ? -1 : 1)
+                var ay = event.angleDelta ? event.angleDelta.y : 0
+                var py = event.pixelDelta ? event.pixelDelta.y : 0
+                if (Math.abs(ay) >= 60) {
+                    var t = Date.now()
+                    if (t - wheel._lastWheelStep >= 80) {
+                        wheel._lastWheelStep = t
+                        wheel._wheelAccum = 0
+                        wheel.step(ay > 0 ? -1 : 1)
+                    }
+                } else {
+                    var d = ay !== 0 ? ay : py
+                    if (d !== 0) {
+                        wheel._wheelAccum += d
+                        if (Math.abs(wheel._wheelAccum) >= 60) {
+                            var t2 = Date.now()
+                            if (t2 - wheel._lastWheelStep >= 70) {
+                                wheel._lastWheelStep = t2
+                                wheel.step(wheel._wheelAccum > 0 ? -1 : 1)
+                                wheel._wheelAccum = 0
+                            }
+                        }
+                    }
+                }
                 event.accepted = true
             }
         }
@@ -1618,11 +1640,11 @@ Item {
                 }
 
                 Rectangle {
-                    x: 16; y: 96; width: parent.width - 32; height: 1
+                    x: 18; y: 96; width: parent.width - 36; height: 1
                     color: root.borderSoft
                 }
                 Text {
-                    x: 64; y: 97; width: 160; height: 30
+                    x: 18; y: 97; width: 160; height: 30
                     text: "Tüm gün"
                     color: root.draftAllDay ? root.textMain : root.text2
                     font.family: root.fontFamily
@@ -1631,7 +1653,7 @@ Item {
                     verticalAlignment: Text.AlignVCenter
                 }
                 Rectangle {
-                    x: 300; y: 103; width: 38; height: 20; radius: 10
+                    x: 296; y: 103; width: 38; height: 20; radius: 10
                     color: root.draftAllDay ? root.accentFill : "#262628"
                     Behavior on color { ColorAnimation { duration: 140 } }
                     Rectangle {
@@ -1807,10 +1829,10 @@ Item {
             Text {
                 x: 0; y: 188; width: 160; height: 26
                 text: "Bitişte bildir"
-                color: root.text2
+                color: root.draftNotifyEnd ? root.textMain : root.text2
                 font.family: root.fontFamily
                 font.pixelSize: 11
-                font.weight: Font.Normal
+                font.weight: root.draftNotifyEnd ? Font.DemiBold : Font.Normal
                 verticalAlignment: Text.AlignVCenter
             }
             Rectangle {
