@@ -570,6 +570,12 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
             / n;
         obj.insert("avgHigh".into(), json!(om_round(avg_high)));
         obj.insert("avgLow".into(), json!(om_round(avg_low)));
+        let today_max = days[0].get("max").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        let today_min = days[0].get("min").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        obj.insert(
+            "forecastMinMax".into(),
+            json!(format!("Y: {}° D: {}°", om_round(today_max), om_round(today_min))),
+        );
         let today_precip = days[0]
             .get("precip")
             .and_then(|v| v.as_f64())

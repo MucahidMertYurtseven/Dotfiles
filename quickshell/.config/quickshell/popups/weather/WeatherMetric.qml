@@ -13,6 +13,9 @@ Rectangle {
     property string value: ""
     property string unit: ""
     property string sub: ""
+    property bool showBar: false
+    property real barProgress: 0
+    readonly property color _ice: "#7DD3FC"
 
     readonly property color _card: theme ? theme.empty : "#141418"
     readonly property color _bright: theme ? theme.accentBright : "#E4E4E8"
@@ -59,7 +62,7 @@ Rectangle {
             Text {
                 text: root.value
                 color: root._bright
-                font.pixelSize: 22
+                font.pixelSize: 21
                 font.bold: true
                 font.family: root._font
             }
@@ -76,13 +79,31 @@ Rectangle {
             Item { Layout.fillWidth: true }
         }
 
+        Rectangle {
+            visible: root.showBar
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+            Layout.preferredHeight: 3
+            radius: 1.5
+            color: "#26262B"
+            Rectangle {
+                width: parent.width * Math.max(0, Math.min(1, root.barProgress))
+                height: parent.height
+                radius: parent.radius
+                color: root._ice
+                opacity: 0.85
+            }
+        }
+
+        Item { Layout.fillHeight: true }
+
         Text {
             Layout.fillWidth: true
             Layout.topMargin: 2
             visible: root.sub !== ""
             text: root.sub
             color: root._muted
-            font.pixelSize: 10
+            font.pixelSize: 9
             font.family: root._font
             wrapMode: Text.WordWrap
             maximumLineCount: 3
