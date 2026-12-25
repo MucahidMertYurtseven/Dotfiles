@@ -108,13 +108,15 @@ Item {
 
     function lineIndexAt(ms) {
         if (!lines || lines.length === 0) return -1
-        // Şarkı/ilk satır başlamadan hiçbir satır aktif değildir.
+        // Şarkı/ilk satır başlamadan hiçbir satır aktif değildir; bir satır
+        // başladıktan sonra sıradaki satır (veya enstrümantal işaret) başlayana
+        // kadar aktif kalır (kısa aralıklarda söz kaybolmaz).
+        var active = -1
         for (var i = 0; i < lines.length; i++) {
-            var l = lines[i]
-            if (ms < l.startMs) return -1
-            if (ms <= l.endMs) return i
+            if (ms < lines[i].startMs) break
+            active = i
         }
-        return -1
+        return active
     }
 
     CoreClient {
@@ -128,17 +130,21 @@ Item {
             if (topic !== "lyrics") return
             root.found = !!data.found
             root.synced = !!data.synced
-            // Enstrümantal (♪) satırlarını tamamen dışarıda bırak; söz
-            // listesi yalnızca söylenen satırlardan oluşsun.
+            // Enstrümantal (♪) satırları da listede tutulur; medya kartı bunları
+            // Aeri tarzı dolan nota olarak çizer. Boş söz satırları atılır.
             var rawLines = data.lines || []
-            var vocalLines = []
+            var shownLines = []
             for (var li = 0; li < rawLines.length; li++) {
                 var ln = rawLines[li]
-                if (!ln || ln.isInstrumental === true) continue
+                if (!ln) continue
+                if (ln.isInstrumental === true) {
+                    shownLines.push(ln)
+                    continue
+                }
                 if (String(ln.text || "").trim() === "" && (!ln.words || ln.words.length === 0)) continue
-                vocalLines.push(ln)
+                shownLines.push(ln)
             }
-            root.lines = vocalLines
+            root.lines = shownLines
             root.instrumentalSegments = []
             if (data.artPath) root.artPath = String(data.artPath)
         }

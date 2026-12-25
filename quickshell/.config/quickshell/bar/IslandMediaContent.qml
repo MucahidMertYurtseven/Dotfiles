@@ -633,7 +633,12 @@ Item {
                     // Tüm söylenmeyen/geçmiş satırlar aynı sabit renkte ve netsiz
                     // görünür; mesafeye göre renk/opaklık/blur değişmez.
                     opacity: 1.0
-                    scale: 1.0
+                    // Aeri tarzı: aktif satır çok hafif büyüyerek öne çıkar.
+                    scale: isCurrentLine ? 1.0 : 0.95
+                    transformOrigin: Item.Left
+                    Behavior on scale {
+                        NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
+                    }
 
                     Item {
                         id: blurSource
@@ -647,17 +652,22 @@ Item {
                             width: lyricsList.width - 34
                             // blurSource gizli olduğu için çocukların `visible` değeri
                             // efektif olarak false döner; yükseklik hesabında açık bayrak kullan.
-                            readonly property bool hasWords: (lineItem.line.words || []).length > 0
+                            readonly property bool isInstrumental: lineItem.line.isInstrumental === true
+                            readonly property bool hasWords: !isInstrumental
+                                && (lineItem.line.words || []).length > 0
                             // Satır-senkron sözler: kelimeler kelime zamanı olmadan
                             // soldan sağa kaskadla açılır (plainMode hariç).
-                            readonly property bool lineCascade: !hasWords && !lyricsList.plainMode
+                            readonly property bool lineCascade: !isInstrumental && !hasWords
+                                && !lyricsList.plainMode
                             readonly property var lineTokens: {
                                 if (!lineCascade) return []
                                 var text = String(lineItem.line.text || "").trim()
                                 return text === "" ? [] : text.split(/\s+/)
                             }
-                            readonly property bool hasTranslation: String(lineItem.line.translation || "").trim().length > 0
+                            readonly property bool hasTranslation: !isInstrumental
+                                && String(lineItem.line.translation || "").trim().length > 0
                             readonly property real mainHeight: {
+                                if (isInstrumental) return 30
                                 if (hasWords) return Math.max(30, wordsFlow.implicitHeight + 12)
                                 if (lineCascade) return Math.max(30, lineWordsFlow.implicitHeight + 12)
                                 return Math.max(30, plainText.implicitHeight)
@@ -788,9 +798,52 @@ Item {
                                 }
                             }
 
+                            // Enstrümantal aralık (uzun sözsüz bölüm): Aeri tarzı
+                            // müzik notası; aktifken alttan yukarı doğru dolar.
+                            Item {
+                                id: instrumentRow
+                                visible: rowContent.isInstrumental
+                                width: rowContent.width
+                                height: 30
+
+                                readonly property real progress: {
+                                    if (!lineItem.isCurrentLine) return 0
+                                    var at = root.smoothPosMs
+                                    var s = Number(lineItem.line.startMs || 0)
+                                    var e = Number(lineItem.line.endMs || s + 1)
+                                    if (at <= s) return 0
+                                    if (at >= e) return 1
+                                    return (at - s) / Math.max(1, e - s)
+                                }
+
+                                ColorizedIcon {
+                                    id: instBase
+                                    // 24 px ikonun görünür nota gövdesi soldan ~6 px
+                                    // içeride başlar; x:-6 ile metin soluna hizalanır.
+                                    x: -6
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    source: root.icons + "music-note-symbolic.svg"
+                                    iconSize: 24
+                                    iconColor: "#4DFFFFFF"
+                                }
+                                Item {
+                                    x: instBase.x
+                                    y: instBase.y + instBase.height * (1 - instrumentRow.progress)
+                                    width: instBase.width
+                                    height: instBase.height * instrumentRow.progress
+                                    clip: true
+                                    ColorizedIcon {
+                                        y: -instBase.height * (1 - instrumentRow.progress)
+                                        source: root.icons + "music-note-symbolic.svg"
+                                        iconSize: 24
+                                        iconColor: root.activeFillColor
+                                    }
+                                }
+                            }
+
                             Text {
                                 id: plainText
-                                visible: lyricsList.plainMode
+                                visible: lyricsList.plainMode && !rowContent.isInstrumental
                                 x: 0
                                 width: rowContent.width
                                 topPadding: 6

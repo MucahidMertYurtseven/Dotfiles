@@ -140,20 +140,37 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
         }
     };
     if let Some(mut data) = cached {
-        if !data.synced {
+        // Plain ya da yalnız satır-zamanlı önbellek, ytm-rs cache'inde artık
+        // kelime-zamanlı bir kaynak varsa onunla değiştirilir.
+        if !data.synced || !has_word_level(&data.lines) {
             if let Some(pick) = fetch_ytm_local(title, artist, video_id.as_deref(), duration) {
-                if let Some((_, _, lines)) = pick.synced {
-                    data.found = true;
-                    data.synced = true;
-                    data.lines = lines;
-                    state.mem.lock().unwrap().insert(key.clone(), data.clone());
-                    if let Ok(bytes) = serde_json::to_vec(&data) {
-                        let _ = fs::write(state.cache_dir.join(format!("{key}.json")), bytes);
+                if let Some((word_level, _, _, lines)) = pick.synced {
+                    if !data.synced || word_level {
+                        data.found = true;
+                        data.synced = true;
+                        data.lines = lines;
+                        state.mem.lock().unwrap().insert(key.clone(), data.clone());
+                        if let Ok(bytes) = serde_json::to_vec(&data) {
+                            let _ = fs::write(state.cache_dir.join(format!("{key}.json")), bytes);
+                        }
                     }
                 }
             }
         }
-        publish(hub, data, request_id).await;
+        let recheck = ytm_active && !has_word_level(&data.lines);
+        publish(hub, data, request_id.clone()).await;
+        if recheck {
+            spawn_word_upgrade(
+                state.clone(),
+                hub.clone(),
+                key.clone(),
+                title.to_string(),
+                artist.to_string(),
+                video_id.clone(),
+                duration,
+                request_id,
+            );
+        }
         return;
     }
     {
@@ -200,8 +217,66 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
                 let _ = fs::write(cache.join(format!("{key}.json")), bytes);
             }
         }
+        let recheck = ytm_active && !has_word_level(&data.lines);
         state.mem.lock().unwrap().insert(key.clone(), data.clone());
-        publish(&hub, data, request_id).await;
+        publish(&hub, data, request_id.clone()).await;
+        if recheck {
+            spawn_word_upgrade(
+                state.clone(),
+                hub.clone(),
+                key.clone(),
+                title.clone(),
+                artist.clone(),
+                video_id.clone(),
+                duration,
+                request_id,
+            );
+        }
+    });
+}
+
+/// ytm-rs yeni şarkının söz cache'ini birkaç yüz ms gecikmeyle yazabilir.
+/// İlk sonuç kelime-zamanlı değilse kısa süre sonra tekrar dene; kelime
+/// zamanlı kaynak geldiyse belleği + disk cache'i güncelle ve UI'a yayınla.
+fn spawn_word_upgrade(
+    state: Arc<Lyrics>,
+    hub: Hub,
+    key: String,
+    title: String,
+    artist: String,
+    video_id: Option<String>,
+    duration: f64,
+    request_id: Value,
+) {
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(1400)).await;
+        let pick = tokio::task::spawn_blocking(move || {
+            fetch_ytm_local(&title, &artist, video_id.as_deref(), duration)
+        })
+        .await
+        .ok()
+        .flatten();
+        let Some((true, _, _, lines)) = pick.and_then(|p| p.synced) else {
+            return;
+        };
+        let current = {
+            let mut mem = state.mem.lock().unwrap();
+            let Some(mut current) = mem.get(&key).cloned() else {
+                return;
+            };
+            if current.synced && has_word_level(&current.lines) {
+                return;
+            }
+            current.found = true;
+            current.synced = true;
+            current.lines = lines;
+            mem.insert(key.clone(), current.clone());
+            current
+        };
+        if let Ok(bytes) = serde_json::to_vec(&current) {
+            let _ = fs::write(state.cache_dir.join(format!("{key}.json")), bytes);
+        }
+        publish(&hub, current, request_id).await;
     });
 }
 
@@ -244,12 +319,9 @@ fn build_payload(
         fetch_lyrics(&agent, title, artist, album, duration, duration_ms, video_id, ytm_active);
     let art_path = cache_art(art_dir, art_url);
     let segments = find_instrumentals(&lines, duration_ms);
-    // Enstrümantal (♪) satırları UI'a hiç gönderme: söz listesinin
-    // yüksekliği/kaydırması yalnızca söylenen sözlerden oluşsun.
-    let lines: Vec<LyricLine> = insert_instrumentals(lines, segments)
-        .into_iter()
-        .filter(|line| !line.is_instrumental)
-        .collect();
+    // Uzun sözsüz aralıklar (intro/ara/outro) ♪ enstrümantal satırı olarak
+    // UI'a gönderilir; medya kartı bunları Aeri tarzı nota dolumuyla çizer.
+    let lines: Vec<LyricLine> = insert_instrumentals(lines, segments);
     LyricsData {
         kind: "lyrics".into(),
         track_key: key.into(),
@@ -524,7 +596,7 @@ fn fetch_lyrics(
     let mut local_plain: Option<(usize, Vec<LyricLine>)> = None;
     if let Some(pick) = local_ytm {
         // 1. tur: öncelik sırasına göre yalnızca zamanlamalı (synced) söz ara.
-        if let Some((_, _, lines)) = pick.synced {
+        if let Some((_, _, _, lines)) = pick.synced {
             return (true, true, lines);
         }
         // 1. tur bulamazsa 2. tur için zamanlamasız adayı sakla.
@@ -877,9 +949,16 @@ fn parse_ms_value(raw: &str) -> Option<u64> {
 
 #[derive(Default)]
 struct YtmLocalPick {
-    // (sağlayıcı sırası, kalite puanı, satırlar)
-    synced: Option<(usize, usize, Vec<LyricLine>)>,
+    // (kelime zamanlı mı, sağlayıcı sırası, kalite puanı, satırlar)
+    synced: Option<(bool, usize, usize, Vec<LyricLine>)>,
     plain: Option<(usize, usize, Vec<LyricLine>)>,
+}
+
+/// Satırlarda gerçek kelime zamanlaması (kelime bazlı `parts` / kelime etiketi) var mı?
+fn has_word_level(lines: &[LyricLine]) -> bool {
+    lines
+        .iter()
+        .any(|line| !line.is_instrumental && !line.words.is_empty())
 }
 
 fn consider_ytm_source(pick: &mut YtmLocalPick, source: &Value) {
@@ -913,19 +992,32 @@ fn consider_ytm_source(pick: &mut YtmLocalPick, source: &Value) {
         })
         .unwrap_or(0);
     let score = raw_parts * 10 + lines.len();
-    let slot = if has_timing(&lines) {
-        &mut pick.synced
-    } else {
-        &mut pick.plain
-    };
-    let better = match slot {
-        None => true,
-        Some((best_rank, best_score, _)) => {
-            rank < *best_rank || (rank == *best_rank && score > *best_score)
+    if has_timing(&lines) {
+        // Kelime zamanlı kaynak, sağlayıcı sırası ne olursa olsun satır
+        // zamanlı kaynağa tercih edilir; aynı seviyede sıra + puan geçerli.
+        let word_level = has_word_level(&lines);
+        let better = match &pick.synced {
+            None => true,
+            Some((best_word, best_rank, best_score, _)) => {
+                (word_level && !*best_word)
+                    || (word_level == *best_word
+                        && (rank < *best_rank
+                            || (rank == *best_rank && score > *best_score)))
+            }
+        };
+        if better {
+            pick.synced = Some((word_level, rank, score, lines));
         }
-    };
-    if better {
-        *slot = Some((rank, score, lines));
+    } else {
+        let better = match &pick.plain {
+            None => true,
+            Some((best_rank, best_score, _)) => {
+                rank < *best_rank || (rank == *best_rank && score > *best_score)
+            }
+        };
+        if better {
+            pick.plain = Some((rank, score, lines));
+        }
     }
 }
 
@@ -1653,6 +1745,8 @@ fn insert_instrumentals(
     out
 }
 
+const INSTRUMENTAL_GAP_MS: u64 = 5_000;
+
 fn find_instrumentals(lines: &[LyricLine], duration_ms: u64) -> Vec<InstrumentalSegment> {
     let vocal: Vec<&LyricLine> = lines
         .iter()
@@ -1686,18 +1780,18 @@ fn find_instrumentals(lines: &[LyricLine], duration_ms: u64) -> Vec<Instrumental
             end_ms: end,
         });
     };
-    if vocal[0].start_ms > 1_500 {
+    if vocal[0].start_ms > INSTRUMENTAL_GAP_MS {
         push(0, vocal[0].start_ms);
     }
     for i in 0..vocal.len().saturating_sub(1) {
         let end = vocal[i].end_ms.max(vocal[i].start_ms);
         let next = vocal[i + 1].start_ms;
-        if next > end.saturating_add(3_500) {
+        if next > end.saturating_add(INSTRUMENTAL_GAP_MS) {
             push(end, next);
         }
     }
     let last = vocal.last().unwrap();
-    if duration_ms > last.end_ms.saturating_add(3_500) {
+    if duration_ms > last.end_ms.saturating_add(INSTRUMENTAL_GAP_MS) {
         push(last.end_ms, duration_ms);
     }
     out.sort_by_key(|seg| seg.start_ms);
@@ -1713,7 +1807,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v12|{}|{}|{}|{}|{}|{}",
+        "v13|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -2009,15 +2103,26 @@ mod tests {
     #[test]
     fn detects_intro_and_long_instrumental_gaps() {
         let lines = vec![
-            LyricLine { start_ms: 2_000, end_ms: 5_000, text: "a".into(), words: vec![LyricWord { word: "a".into(), start_ms: 2_000, end_ms: 3_000 }], is_instrumental: false, translation: String::new() },
-            LyricLine { start_ms: 5_000, end_ms: 8_000, text: "b".into(), words: vec![LyricWord { word: "b".into(), start_ms: 5_000, end_ms: 6_000 }], is_instrumental: false, translation: String::new() },
-            LyricLine { start_ms: 12_000, end_ms: 15_000, text: "c".into(), words: vec![LyricWord { word: "c".into(), start_ms: 12_000, end_ms: 13_000 }], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 6_000, end_ms: 8_000, text: "a".into(), words: vec![LyricWord { word: "a".into(), start_ms: 6_000, end_ms: 7_000 }], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 8_000, end_ms: 10_000, text: "b".into(), words: vec![LyricWord { word: "b".into(), start_ms: 8_000, end_ms: 9_000 }], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 15_500, end_ms: 17_000, text: "c".into(), words: vec![LyricWord { word: "c".into(), start_ms: 15_500, end_ms: 16_500 }], is_instrumental: false, translation: String::new() },
         ];
-        let segs = find_instrumentals(&lines, 20_000);
+        let segs = find_instrumentals(&lines, 23_000);
         assert_eq!(segs.len(), 3);
-        assert_eq!((segs[0].start_ms, segs[0].end_ms), (0, 2_000));
-        assert_eq!((segs[1].start_ms, segs[1].end_ms), (8_000, 12_000));
-        assert_eq!((segs[2].start_ms, segs[2].end_ms), (15_000, 20_000));
+        assert_eq!((segs[0].start_ms, segs[0].end_ms), (0, 6_000));
+        assert_eq!((segs[1].start_ms, segs[1].end_ms), (10_000, 15_500));
+        assert_eq!((segs[2].start_ms, segs[2].end_ms), (17_000, 23_000));
+    }
+
+    #[test]
+    fn short_gaps_are_not_instrumental() {
+        let lines = vec![
+            LyricLine { start_ms: 3_000, end_ms: 5_000, text: "a".into(), words: vec![], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 8_000, end_ms: 10_000, text: "b".into(), words: vec![], is_instrumental: false, translation: String::new() },
+        ];
+        // 3 sn intro, 3 sn ara, 3 sn outro: hiçbiri 5 sn eşiğini geçmez.
+        let segs = find_instrumentals(&lines, 13_000);
+        assert!(segs.is_empty());
     }
 
     #[test]
@@ -2067,12 +2172,12 @@ mod tests {
     #[test]
     fn explicit_instrumental_blocks_duplicate_gap() {
         let lines = vec![
-            LyricLine { start_ms: 2_000, end_ms: 5_000, text: "a".into(), words: vec![], is_instrumental: false, translation: String::new() },
-            LyricLine { start_ms: 5_000, end_ms: 12_000, text: "♪".into(), words: vec![], is_instrumental: true, translation: String::new() },
-            LyricLine { start_ms: 12_000, end_ms: 15_000, text: "b".into(), words: vec![], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 6_000, end_ms: 8_000, text: "a".into(), words: vec![], is_instrumental: false, translation: String::new() },
+            LyricLine { start_ms: 8_000, end_ms: 15_000, text: "♪".into(), words: vec![], is_instrumental: true, translation: String::new() },
+            LyricLine { start_ms: 15_000, end_ms: 17_000, text: "b".into(), words: vec![], is_instrumental: false, translation: String::new() },
         ];
-        let segs = find_instrumentals(&lines, 20_000);
-        assert!(!segs.iter().any(|seg| seg.start_ms == 5_000 && seg.end_ms == 12_000));
+        let segs = find_instrumentals(&lines, 23_000);
+        assert!(!segs.iter().any(|seg| seg.start_ms == 8_000 && seg.end_ms == 15_000));
         let merged = insert_instrumentals(lines, segs);
         assert_eq!(merged.iter().filter(|line| line.is_instrumental).count(), 3);
     }
@@ -2140,11 +2245,43 @@ mod tests {
         let pick = choose_ytm_sources(&sources);
         let synced = pick.synced.expect("synced seçilmeli");
         let plain = pick.plain.expect("plain yedek seçilmeli");
-        assert_eq!(synced.0, ytm_provider_rank("LrclibSynced").unwrap());
-        assert_eq!(synced.2[0].text, "zamanlı satır");
+        assert!(!synced.0);
+        assert_eq!(synced.1, ytm_provider_rank("LrclibSynced").unwrap());
+        assert_eq!(synced.3[0].text, "zamanlı satır");
         assert_eq!(plain.0, ytm_provider_rank("BLyricsRich").unwrap());
         assert_eq!(plain.2[0].text, "zamanlamasız satır");
         assert!(!has_timing(&plain.2));
+    }
+
+    #[test]
+    fn word_timed_source_beats_higher_ranked_line_source() {
+        let sources = vec![
+            json!({
+                "provider": "BLyricsSynced",
+                "sync": "Line",
+                "lines": [{"start": 1000, "dur": 3000, "text": "satır zamanlı", "parts": [], "instrumental": false}]
+            }),
+            json!({
+                "provider": "BinimumSynced",
+                "sync": "Word",
+                "lines": [{
+                    "start": 1000,
+                    "dur": 3000,
+                    "text": "kelime zamanlı",
+                    "parts": [
+                        {"start": 1000, "dur": 1000, "text": "kelime "},
+                        {"start": 2000, "dur": 2000, "text": "zamanlı"}
+                    ],
+                    "instrumental": false
+                }]
+            }),
+        ];
+        let pick = choose_ytm_sources(&sources);
+        let synced = pick.synced.expect("synced seçilmeli");
+        assert!(synced.0, "kelime zamanlı kaynak tercih edilmeli");
+        assert_eq!(synced.1, ytm_provider_rank("BinimumSynced").unwrap());
+        assert_eq!(synced.3[0].words.len(), 2);
+        assert!(has_word_level(&synced.3));
     }
 
     #[test]
