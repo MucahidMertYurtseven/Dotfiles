@@ -43,6 +43,51 @@ Item {
 
     // 0 = Ay, 1 = Gün (sekme sırası: Gün solda, Ay sağda; varsayılan Gün)
     property int viewMode: 1
+    property int viewFrom: 1
+    property int viewCurrent: 1
+    property int viewDir: 0
+    property real viewProgress: 1
+    property bool viewAnimating: false
+    onViewModeChanged: {
+        Qt.callLater(resetScroll)
+        if (viewMode === viewCurrent) return
+        viewFrom = viewCurrent
+        viewDir = viewMode < viewCurrent ? 1 : -1
+        viewCurrent = viewMode
+        viewProgress = 0
+        viewAnimating = true
+        viewAnim.restart()
+    }
+    NumberAnimation {
+        id: viewAnim
+        target: root
+        property: "viewProgress"
+        from: 0; to: 1
+        duration: 400
+        easing.type: Easing.OutBack
+        easing.overshoot: 0.92
+        onFinished: {
+            root.viewFrom = root.viewMode
+            root.viewAnimating = false
+        }
+    }
+    function viewX(mode) {
+        if (!root.viewAnimating) return 0
+        var p = root.viewProgress
+        if (mode === root.viewMode) return root.viewDir * root.width * (1 - p)
+        if (mode === root.viewFrom) return -root.viewDir * root.width * p
+        return root.viewDir * root.width
+    }
+    function viewOpacity(mode) {
+        if (!root.viewAnimating) return mode === root.viewMode ? 1 : 0
+        var p = Math.max(0, Math.min(1, root.viewProgress))
+        if (mode === root.viewMode) return 0.55 + 0.45 * p
+        if (mode === root.viewFrom) return 1.0 - 0.45 * p
+        return 0
+    }
+    function viewVisible(mode) {
+        return root.viewAnimating ? (mode === root.viewMode || mode === root.viewFrom) : mode === root.viewMode
+    }
     property date selectedDate: new Date()
     property date monthView: new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1)
     property var now: new Date()
@@ -382,8 +427,14 @@ Item {
         dailyFlick.contentY = y
         recenterInfiniteDay()
     }
-    Component.onCompleted: Qt.callLater(resetScroll)
-    onViewModeChanged: Qt.callLater(resetScroll)
+    Component.onCompleted: {
+        root.viewFrom = root.viewMode
+        root.viewCurrent = root.viewMode
+        root.viewProgress = 1
+        root.viewAnimating = false
+        viewAnim.stop()
+        Qt.callLater(resetScroll)
+    }
 
     Timer {
         interval: 15000
@@ -615,17 +666,19 @@ Item {
         }
     }
 
+    // ---- Görünüm viewport'u: Gün ↔ Ay çift-kaymalı geçiş ----
+    Item {
+        id: viewClip
+        x: 0; y: 0; width: 640; height: 360
+        clip: true
+
     // ---- AY GÖRÜNÜMÜ --------------------------------------------
     Item {
         id: monthPane
-        x: 0; y: 56; width: 640; height: 290
-        visible: opacity > 0
-        opacity: root.viewMode === 0 ? 1 : 0
+        x: root.viewX(0); y: 56; width: 640; height: 290
+        visible: root.viewVisible(0)
+        opacity: root.viewOpacity(0)
         enabled: root.viewMode === 0
-        scale: root.viewMode === 0 ? 1 : 0.985
-        transformOrigin: Item.Center
-        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
         Rectangle {
             x: 16; y: 0; width: 350; height: 290; radius: 14
@@ -790,7 +843,7 @@ Item {
             }
         }
         Text {
-            x: 396; y: 52; width: 212; height: 18
+            x: 396; y: 149; width: 212; height: 18
             visible: root.selectedEntries.length === 0
             text: "Etkinlik yok"
             color: root.text2
@@ -803,14 +856,10 @@ Item {
     // ---- GÜN GÖRÜNÜMÜ (başlık şeridi + 24 saat çizelgesi) -------
     Item {
         id: dayPane
-        x: 0; y: 0; width: 640; height: 360
-        visible: opacity > 0
-        opacity: root.viewMode === 1 ? 1 : 0
+        x: root.viewX(1); y: 0; width: 640; height: 360
+        visible: root.viewVisible(1)
+        opacity: root.viewOpacity(1)
         enabled: root.viewMode === 1
-        scale: root.viewMode === 1 ? 1 : 0.985
-        transformOrigin: Item.Center
-        Behavior on opacity { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
     Item {
         x: 16; y: 56; width: 608; height: 56
@@ -1070,6 +1119,7 @@ Item {
         }
     }
     } // dayPane
+    } // viewClip
     } // calendarContent
 
     // ---- ETKİNLİK KARTLARI ---------------------------------------
@@ -1757,10 +1807,10 @@ Item {
             Text {
                 x: 0; y: 188; width: 160; height: 26
                 text: "Bitişte bildir"
-                color: root.draftNotifyEnd ? root.textMain : root.text2
+                color: root.text2
                 font.family: root.fontFamily
                 font.pixelSize: 11
-                font.weight: root.draftNotifyEnd ? Font.DemiBold : Font.Normal
+                font.weight: Font.Normal
                 verticalAlignment: Text.AlignVCenter
             }
             Rectangle {
@@ -1809,7 +1859,9 @@ Item {
                 width: 108; height: 32; radius: 16
                 readonly property bool canSave: root.draftTitle.trim() !== ""
                 color: canSave ? "#FFFFFF" : root.raised
+                opacity: canSave ? 1.0 : 0.5
                 Behavior on color { ColorAnimation { duration: 140 } }
+                Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                 Text {
                     anchors.fill: parent
                     text: root.editMode ? "Güncelle" : "Kaydet"
