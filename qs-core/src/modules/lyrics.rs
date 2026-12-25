@@ -769,9 +769,9 @@ fn parse_lrc(raw: &str, duration_ms: u64) -> Vec<LyricLine> {
             next.max(out[i].start_ms.saturating_add(1))
         };
         out[i].end_ms = end;
-        if out[i].words.is_empty() {
-            out[i].words = distribute_words(&out[i].text, out[i].start_ms, end);
-        } else {
+        // Kelime etiketi olmayan (satır zamanlı) LRC'lerde kelimeleri yapay
+        // bölme: words boş kalır, UI satırı bütün olarak vurgular.
+        if !out[i].words.is_empty() {
             let count = out[i].words.len();
             for j in 0..count {
                 let word_end = if j + 1 < count {
@@ -785,57 +785,6 @@ fn parse_lrc(raw: &str, duration_ms: u64) -> Vec<LyricLine> {
         }
     }
     out
-}
-
-fn distribute_words(text: &str, start: u64, end: u64) -> Vec<LyricWord> {
-    let parts: Vec<&str> = text.split_whitespace().collect();
-    if parts.is_empty() {
-        return Vec::new();
-    }
-    let tokens: Vec<String> = parts
-        .iter()
-        .enumerate()
-        .map(|(i, word)| {
-            if i + 1 < parts.len() {
-                format!("{word} ")
-            } else {
-                (*word).to_string()
-            }
-        })
-        .collect();
-    let weights: Vec<usize> = tokens
-        .iter()
-        .map(|word| syllable_count(word).max(1))
-        .collect();
-    let total_weight: usize = weights.iter().sum();
-    let vocal_span = end.saturating_sub(start).max(1);
-    let mut cumulative = 0usize;
-    let mut words = Vec::with_capacity(tokens.len());
-    for (i, token) in tokens.iter().enumerate() {
-        let weight = weights[i];
-        let word_start =
-            start + (vocal_span as f64 * cumulative as f64 / total_weight as f64) as u64;
-        cumulative += weight;
-        let word_end = if i + 1 == tokens.len() {
-            start + vocal_span
-        } else {
-            start + (vocal_span as f64 * cumulative as f64 / total_weight as f64) as u64
-        };
-        words.push(LyricWord {
-            word: token.clone(),
-            start_ms: word_start,
-            end_ms: word_end.max(word_start.saturating_add(1)),
-        });
-    }
-    words
-}
-
-fn syllable_count(word: &str) -> usize {
-    let vowels = ['a', 'e', 'ı', 'i', 'o', 'ö', 'u', 'ü', 'â', 'î', 'û'];
-    word.to_lowercase()
-        .chars()
-        .filter(|c| vowels.contains(c))
-        .count()
 }
 
 fn has_timing(lines: &[LyricLine]) -> bool {
@@ -1218,14 +1167,26 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
         if start == 0 && dur == 0 {
             continue;
         }
-        let words = parse_ytm_parts(raw.get("parts"));
-        if text.trim().is_empty() && words.is_empty() {
+        let raw_parts = raw.get("parts");
+        let parsed_words = parse_ytm_parts(raw_parts);
+        if text.trim().is_empty() && parsed_words.is_empty() {
             continue;
         }
         let display = if text.trim().is_empty() {
-            words.iter().map(|w| w.word.as_str()).collect::<String>()
+            parsed_words
+                .iter()
+                .map(|w| w.word.as_str())
+                .collect::<String>()
         } else {
             text.trim().to_string()
+        };
+        // Yalnızca gerçek kelime zamanlaması olan satırlarda words tutulur;
+        // satır zamanlı parçalar (tek parça tüm satır) boş bırakılır ve UI
+        // satırı bütün olarak vurgular.
+        let words = if ytm_parts_word_level(raw_parts) {
+            parsed_words
+        } else {
+            Vec::new()
         };
         if display.trim().is_empty() {
             continue;
@@ -1264,9 +1225,9 @@ fn parse_ytm_source(source: &Value) -> Vec<LyricLine> {
         };
         end = end.max(lines[i].start_ms + 1);
         lines[i].end_ms = end;
-        if lines[i].words.is_empty() {
-            lines[i].words = distribute_words(&lines[i].text, lines[i].start_ms, end);
-        } else {
+        // Kelimeleri yapay bölme: words boşsa satır zamanlıdır, UI satırı
+        // bütün olarak vurgular; doluysa gerçek kelime zamanlaması korunur.
+        if !lines[i].words.is_empty() {
             let line_start = lines[i].start_ms;
             for word in lines[i].words.iter_mut() {
                 word.start_ms = word.start_ms.max(line_start);
@@ -1312,6 +1273,26 @@ fn ytm_translation(raw: &Value) -> String {
             .to_string();
     }
     text
+}
+
+/// ytm-rs `parts` gerçekten kelime bazlı mı? Tek gerçek parça tüm satırı
+/// kapsıyorsa (ör. `sync: "Word"` görünse de tek parçalı satır) satır zamanlı
+/// kabul edilir; kelimelere bölünüp yavaş yavaş doldurulmaz.
+fn ytm_parts_word_level(parts: Option<&Value>) -> bool {
+    let Some(arr) = parts.and_then(|v| v.as_array()) else {
+        return false;
+    };
+    let real: Vec<&str> = arr
+        .iter()
+        .filter_map(|p| p.get("text").and_then(|v| v.as_str()))
+        .map(|t| t.trim())
+        .filter(|t| !t.is_empty())
+        .collect();
+    match real.len() {
+        0 => false,
+        1 => real[0].split_whitespace().count() <= 1,
+        _ => true,
+    }
 }
 
 fn parse_ytm_parts(parts: Option<&Value>) -> Vec<LyricWord> {
@@ -1732,7 +1713,7 @@ fn track_key(
     video_id: Option<&str>,
 ) -> String {
     hash_hex(&format!(
-        "v11|{}|{}|{}|{}|{}|{}",
+        "v12|{}|{}|{}|{}|{}|{}",
         title.trim().to_lowercase(),
         artist.trim().to_lowercase(),
         album.trim().to_lowercase(),
@@ -1904,16 +1885,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn distributes_standard_lrc_words() {
+    fn line_synced_lrc_keeps_words_empty() {
         let lines = parse_lrc("[00:12.00]Hello world\n[00:15.00]Next line\n", 20_000);
         assert_eq!(lines.len(), 2);
         assert_eq!(lines[0].start_ms, 12_000);
         assert_eq!(lines[0].end_ms, 15_000);
-        assert_eq!(lines[0].words.len(), 2);
-        assert_eq!(lines[0].words[0].word, "Hello ");
-        assert_eq!(lines[0].words[1].word, "world");
-        assert!(lines[0].words[0].start_ms >= 12_000);
-        assert!(lines[0].words[1].end_ms <= 15_000);
+        // Satır zamanlı LRC kelimelere bölünmez; UI satırı bütün vurgular.
+        assert!(lines[0].words.is_empty());
+        assert!(lines[1].words.is_empty());
+        assert_eq!(lines[0].text, "Hello world");
     }
 
     #[test]
@@ -1936,10 +1916,81 @@ mod tests {
     }
 
     #[test]
-    fn distributes_words_across_full_line_duration() {
-        let words = distribute_words("one two three four", 1_000, 10_000);
-        assert_eq!(words.len(), 4);
-        assert_eq!(words.last().unwrap().end_ms, 10_000);
+    fn ytm_line_source_without_parts_keeps_words_empty() {
+        let source = json!({
+            "provider": "LrclibSynced",
+            "sync": "Line",
+            "lines": [
+                {"start": 1_000, "dur": 4_000, "text": "Bir cümle", "parts": [], "instrumental": false},
+                {"start": 5_000, "dur": 3_000, "text": "İkinci cümle", "instrumental": false}
+            ]
+        });
+        let lines = parse_ytm_source(&source);
+        assert_eq!(lines.len(), 2);
+        assert!(lines[0].words.is_empty());
+        assert!(lines[1].words.is_empty());
+        assert_eq!(lines[0].end_ms, 5_000);
+        assert_eq!(lines[1].end_ms, 8_000);
+    }
+
+    #[test]
+    fn ytm_single_whole_line_part_is_not_split_into_words() {
+        let source = json!({
+            "provider": "BinimumSynced",
+            "sync": "Word",
+            "lines": [{
+                "start": 98_070,
+                "dur": 3_780,
+                "text": "İçimde buruk kalan bi' heyecan",
+                "parts": [{"start": 98_070, "dur": 3_780, "text": "İçimde buruk kalan bi' heyecan"}],
+                "instrumental": false
+            }]
+        });
+        let lines = parse_ytm_source(&source);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].words.is_empty());
+        assert_eq!(lines[0].text, "İçimde buruk kalan bi' heyecan");
+    }
+
+    #[test]
+    fn ytm_word_source_keeps_real_word_timing() {
+        let source = json!({
+            "provider": "BLyricsRich",
+            "sync": "Word",
+            "lines": [{
+                "start": 1_000,
+                "dur": 2_000,
+                "text": "Merhaba dünya",
+                "parts": [
+                    {"start": 1_000, "dur": 600, "text": "Merhaba "},
+                    {"start": 1_600, "dur": 1_400, "text": "dünya"}
+                ],
+                "instrumental": false
+            }]
+        });
+        let lines = parse_ytm_source(&source);
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].words.len(), 2);
+        assert_eq!(lines[0].words[0].word, "Merhaba");
+        assert_eq!(lines[0].words[1].start_ms, 1_600);
+    }
+
+    #[test]
+    fn always_timed_line_synced_provider_drops_line_depth_parts() {
+        let source = json!({
+            "provider": "BinimumSynced",
+            "sync": "Line",
+            "lines": [{
+                "start": 10_000,
+                "dur": 2_000,
+                "text": "tek satır",
+                "parts": [{"start": 10_000, "dur": 2_000, "text": "tek satır"}],
+                "instrumental": false
+            }]
+        });
+        let lines = parse_ytm_source(&source);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].words.is_empty());
     }
 
     #[test]
