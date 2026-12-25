@@ -392,8 +392,8 @@ Item {
         property bool checked: false
         signal toggled()
         width: 38; height: 22; radius: 11
-        color: checked ? "#5E5E66" : "#232327"
-        border.color: checked ? "#76767F" : "#333338"
+        color: checked ? "#2EA043" : "#232327"
+        border.color: checked ? "#3FB950" : "#333338"
         border.width: 1
         Rectangle {
             x: toggle.checked ? parent.width - width - 2 : 2
