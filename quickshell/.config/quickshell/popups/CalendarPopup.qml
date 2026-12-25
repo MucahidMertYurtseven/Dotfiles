@@ -1,5 +1,5 @@
 // ============================================================
-// TAKVİM — 560×316 Dynamic Island görünümü (Ay / Gün) — medya kartı boyutu
+// TAKVİM — 640×360 Dynamic Island görünümü (Ay / Gün)
 // Sağdaki etkinlik düzenleyici, 12 px boşlukla ayrı yüzen kart.
 // Apple Takvim + Hatırlatıcılar karışımı, sade ve kullanışlı.
 // ============================================================
@@ -28,6 +28,7 @@ Item {
     readonly property color textMain: "#F0F0F4"
     readonly property color text2: "#9A9AA2"
     readonly property color text3: "#6B6B75"
+    readonly property color timeText: "#A6A6AE"
 
     readonly property color accent: theme ? theme.accentBright : "#E4E4E8"
     readonly property color accentText: theme ? theme.accentText : "#DCDCE2"
@@ -312,9 +313,9 @@ Item {
 
     readonly property var weekStart: startOfWeek(selectedDate)
     readonly property int monthRows: Math.ceil(monthCells.length / 7)
-    readonly property real monthDayW: 308 / 7
-    readonly property real monthRowH: 174 / monthRows
-    readonly property real monthCircle: monthRows >= 6 ? 19 : 23
+    readonly property real monthDayW: 322 / 7
+    readonly property real monthRowH: 216 / monthRows
+    readonly property real monthCircle: monthRows >= 6 ? 24 : 27
     readonly property var monthCells: {
         var y = monthView.getFullYear()
         var m = monthView.getMonth()
@@ -332,11 +333,11 @@ Item {
     // 3 sayfa (dün / bugün / yarın) sabit yükseklikte tutulur; sınır aşılınca
     // selectedDate kaydırılıp contentY aynı sayfa kadar geri alınır, böylece
     // görüntü zıplamadan sonsuz akar ve bellekte hep 3 gün kalır.
-    readonly property real gridLeft: 50
-    readonly property real gridWidth: 494
+    readonly property real gridLeft: 56
+    readonly property real gridWidth: 568
     readonly property real gridTop: 6
-    readonly property real dayHeaderH: 22
-    readonly property real rowH: (188 - 12) / 9
+    readonly property real dayHeaderH: 24
+    readonly property real rowH: (232 - 12) / 9
     readonly property real timeContentHeight: gridTop + 24 * rowH + 6
     readonly property real dayPageHeight: dayHeaderH + timeContentHeight
     readonly property real dayScrollHeight: 3 * dayPageHeight
@@ -537,12 +538,12 @@ Item {
         if (viewMode === 1 && !_shiftingDay) Qt.callLater(resetScroll)
     }
 
-    readonly property real tabW: (480 - 6) / 2
+    readonly property real tabW: (248 - 6) / 2
 
     // Takvim içeriği (düzenleyici açılınca yerini ona bırakır)
     Item {
         id: calendarContent
-        y: 0; width: 560; height: 316
+        y: 0; width: 640; height: 360
         x: root.addOpen ? -26 : 0
         enabled: !root.addOpen
         opacity: root.addOpen ? 0 : 1
@@ -555,13 +556,13 @@ Item {
 
     // ---- üst segment + ekle butonu -------------------------------
     Rectangle {
-        x: 16; y: 14; width: 480; height: 32; radius: 16
+        x: 196; y: 14; width: 248; height: 32; radius: 16
         color: root.chipBg
     }
     Rectangle {
         id: segPill
         readonly property int tabIndex: root.viewMode === 1 ? 0 : 1
-        x: 19 + tabIndex * root.tabW
+        x: 199 + tabIndex * root.tabW
         y: 17; width: root.tabW; height: 26; radius: 13
         color: root.accentFill
         Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
@@ -570,7 +571,7 @@ Item {
         model: ["Gün", "Ay"]
         Item {
             readonly property int mode: index === 0 ? 1 : 0
-            x: 19 + index * root.tabW
+            x: 199 + index * root.tabW
             y: 17
             width: root.tabW
             height: 26
@@ -594,7 +595,7 @@ Item {
     }
 
     Rectangle {
-        x: 516; y: 16; width: 28; height: 28; radius: 14
+        x: 596; y: 16; width: 28; height: 28; radius: 14
         color: root.addOpen ? root.accentFill
             : (addMouse.containsMouse ? root.raised2 : root.chipBg)
         Behavior on color { ColorAnimation { duration: 120 } }
@@ -616,7 +617,7 @@ Item {
     // ---- AY GÖRÜNÜMÜ --------------------------------------------
     Item {
         id: monthPane
-        x: 0; y: 56; width: 560; height: 244
+        x: 0; y: 56; width: 640; height: 290
         visible: opacity > 0
         opacity: root.viewMode === 0 ? 1 : 0
         enabled: root.viewMode === 0
@@ -626,34 +627,34 @@ Item {
         Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
         Rectangle {
-            x: 16; y: 0; width: 336; height: 244; radius: 14
+            x: 16; y: 0; width: 350; height: 290; radius: 14
             color: root.raised
         }
         Rectangle {
-            x: 362; y: 0; width: 182; height: 244; radius: 14
+            x: 380; y: 0; width: 244; height: 290; radius: 14
             color: root.raised
         }
 
         Text {
-            x: 30; y: 10; width: 54; height: 24
+            x: 14; y: 10; width: 56; height: 26
             text: root.monthsShort[root.monthView.getMonth()]
             color: root.accentText
             font.family: root.fontFamily
-            font.pixelSize: 18
+            font.pixelSize: 20
             font.weight: Font.Bold
             verticalAlignment: Text.AlignVCenter
         }
         Text {
-            x: 86; y: 10; width: 60; height: 24
+            x: 74; y: 10; width: 70; height: 26
             text: root.monthView.getFullYear()
             color: root.text3
             font.family: root.fontFamily
-            font.pixelSize: 18
+            font.pixelSize: 20
             verticalAlignment: Text.AlignVCenter
         }
 
         Rectangle {
-            x: 278; y: 12; width: 26; height: 26; radius: 13
+            x: 282; y: 12; width: 26; height: 26; radius: 13
             color: prevMonthMouse.containsMouse ? "#2A2A30" : root.raised2
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
@@ -671,7 +672,7 @@ Item {
             }
         }
         Rectangle {
-            x: 312; y: 12; width: 26; height: 26; radius: 13
+            x: 314; y: 12; width: 26; height: 26; radius: 13
             color: nextMonthMouse.containsMouse ? "#2A2A30" : root.raised2
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
@@ -693,21 +694,21 @@ Item {
         Repeater {
             model: 7
             Text {
-                x: 30 + index * root.monthDayW
-                y: 42
+                x: 14 + index * root.monthDayW
+                y: 44
                 width: root.monthDayW
-                height: 12
+                height: 14
                 text: root.weekdaysShort[index]
                 color: root.text2
                 font.family: root.fontFamily
-                font.pixelSize: 9
+                font.pixelSize: 10
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
             }
         }
 
         Item {
-            x: 30; y: 58; width: 308; height: 174
+            x: 14; y: 62; width: 322; height: 216
             Repeater {
                 model: root.monthCells
                 Item {
@@ -734,7 +735,7 @@ Item {
                         text: modelData
                         color: parent.selected ? root.onAccent : root.textMain
                         font.family: root.fontFamily
-                        font.pixelSize: root.monthRows >= 6 ? 10 : 12
+                        font.pixelSize: root.monthRows >= 6 ? 11 : 13
                         font.weight: Font.Medium
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -756,29 +757,29 @@ Item {
         }
 
         Text {
-            x: 376; y: 10; width: 154; height: 18
+            x: 396; y: 10; width: 212; height: 20
             text: root.isToday(root.selectedDate)
                 ? "Bugün — " + root.formatDayMonth(root.selectedDate)
                 : root.formatDayMonthLong(root.selectedDate)
             color: root.accentText
             font.family: root.fontFamily
-            font.pixelSize: 12
+            font.pixelSize: 13
             font.weight: Font.DemiBold
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
         }
 
         Flickable {
-            x: 376; y: 34; width: 154; height: 202
-            contentWidth: 154
+            x: 396; y: 40; width: 212; height: 236
+            contentWidth: 212
             contentHeight: monthEventColumn.height
             clip: true
             boundsBehavior: Flickable.StopAtBounds
 
             Column {
                 id: monthEventColumn
-                width: 154
-                spacing: 6
+                width: 212
+                spacing: 8
                 Repeater {
                     model: root.selectedEntries
                     MonthEventCard { entry: modelData }
@@ -786,12 +787,12 @@ Item {
             }
         }
         Text {
-            x: 376; y: 42; width: 154; height: 16
+            x: 396; y: 52; width: 212; height: 18
             visible: root.selectedEntries.length === 0
             text: "Etkinlik yok"
-            color: root.text3
+            color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 10
+            font.pixelSize: 11
             horizontalAlignment: Text.AlignHCenter
         }
     }
@@ -799,7 +800,7 @@ Item {
     // ---- GÜN GÖRÜNÜMÜ (başlık şeridi + 24 saat çizelgesi) -------
     Item {
         id: dayPane
-        x: 0; y: 0; width: 560; height: 316
+        x: 0; y: 0; width: 640; height: 360
         visible: opacity > 0
         opacity: root.viewMode === 1 ? 1 : 0
         enabled: root.viewMode === 1
@@ -809,10 +810,10 @@ Item {
         Behavior on scale { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
 
     Item {
-        x: 16; y: 56; width: 528; height: 50
+        x: 16; y: 56; width: 608; height: 56
 
         Rectangle {
-            x: 0; y: 12; width: 26; height: 26; radius: 13
+            x: 0; y: 14; width: 28; height: 28; radius: 14
             color: prevDayMouse.containsMouse ? "#2A2A30" : root.raised
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
@@ -830,7 +831,7 @@ Item {
             }
         }
         Rectangle {
-            x: 502; y: 12; width: 26; height: 26; radius: 13
+            x: 580; y: 14; width: 28; height: 28; radius: 14
             color: nextDayMouse.containsMouse ? "#2A2A30" : root.raised
             Behavior on color { ColorAnimation { duration: 120 } }
             ColorizedIcon {
@@ -852,15 +853,15 @@ Item {
         Repeater {
             model: 7
             Item {
-                x: 32 + index * (464 / 7)
-                width: 464 / 7
-                height: 50
+                x: 34 + index * (540 / 7)
+                width: 540 / 7
+                height: 56
                 property date dayDate: root.weekDayDate(index)
                 property bool selected: root.sameDay(dayDate, root.selectedDate)
                 property bool today: root.isToday(dayDate)
 
                 Text {
-                    x: 0; y: 0; width: parent.width; height: 12
+                    x: 0; y: 0; width: parent.width; height: 13
                     text: root.weekdaysShort[index]
                     color: parent.selected ? root.accentText : root.text2
                     font.family: root.fontFamily
@@ -870,16 +871,16 @@ Item {
                 }
                 Rectangle {
                     visible: parent.selected
-                    x: (parent.width - 26) / 2
-                    y: 13; width: 26; height: 26; radius: 13
+                    x: (parent.width - 28) / 2
+                    y: 14; width: 28; height: 28; radius: 14
                     color: root.accentFill
                 }
                 Text {
-                    x: 0; y: 14; width: parent.width; height: 22
+                    x: 0; y: 15; width: parent.width; height: 24
                     text: parent.dayDate.getDate()
                     color: parent.selected ? root.onAccent : root.textMain
                     font.family: root.fontFamily
-                    font.pixelSize: 14
+                    font.pixelSize: 15
                     font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
@@ -887,7 +888,7 @@ Item {
                 Rectangle {
                     visible: parent.today
                     x: (parent.width - 3) / 2
-                    y: 44; width: 3; height: 3; radius: 1.5
+                    y: 46; width: 3; height: 3; radius: 1.5
                     color: root.accent
                 }
                 MouseArea {
@@ -899,20 +900,20 @@ Item {
         }
     }
     Rectangle {
-        x: 16; y: 106; width: 528; height: 1
+        x: 16; y: 112; width: 608; height: 1
         color: root.borderSoft
     }
 
     // ---- GÜN ZAMAN ÇİZELGESİ (sonsuz dikey gün akışı) -----------
     Item {
-        x: 0; y: 112; width: 560; height: 188
+        x: 0; y: 118; width: 640; height: 232
         clip: true
 
         Flickable {
             id: dailyFlick
             x: 0; y: 0
-            width: 560; height: 188
-            contentWidth: 560
+            width: 640; height: 232
+            contentWidth: 640
             contentHeight: root.dayScrollHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -934,7 +935,7 @@ Item {
                         return root.layoutTimed(root.timedEntriesFor(pageDate))
                     }
                     y: index * root.dayPageHeight
-                    width: 560; height: root.dayPageHeight
+                    width: 640; height: root.dayPageHeight
 
                     // gün başlığı + tüm gün etkinlikleri (22 px)
                     Row {
@@ -998,18 +999,18 @@ Item {
                     // 24 saatlik ızgara
                     Item {
                         y: root.dayHeaderH
-                        width: 560; height: root.timeContentHeight
+                        width: 640; height: root.timeContentHeight
 
                         Repeater {
                             model: 24
                             Item {
                                 Text {
                                     x: 8; y: root.gridTop + index * root.rowH - 6
-                                    width: 36; height: 12
+                                    width: 42; height: 13
                                     text: root.pad(index) + ":00"
-                                    color: root.text3
+                                    color: root.timeText
                                     font.family: root.fontFamily
-                                    font.pixelSize: 9
+                                    font.pixelSize: 10
                                     horizontalAlignment: Text.AlignRight
                                     verticalAlignment: Text.AlignVCenter
                                 }
@@ -1182,8 +1183,8 @@ Item {
         readonly property bool hasReminder: root.hasReminder(ev)
         readonly property bool repeats: !!(ev && ev.repeat && ev.repeat !== "none")
         readonly property bool hasMeta: hasReminder || repeats
-        width: 154
-        height: hasMeta ? 62 : 50
+        width: 212
+        height: hasMeta ? 66 : 54
 
         Rectangle {
             anchors.fill: parent
@@ -1196,38 +1197,38 @@ Item {
             color: root.eventColor(mcard.ev)
         }
         Text {
-            x: 12; y: 7; width: parent.width - 24; height: 12
+            x: 12; y: 8; width: parent.width - 24; height: 13
             text: root.entryRangeText(mcard.entry)
             color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 9
+            font.pixelSize: 10
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         Text {
-            x: 12; y: 21; width: parent.width - 24; height: 15
+            x: 12; y: 23; width: parent.width - 24; height: 17
             text: mcard.ev ? mcard.ev.title : ""
             color: root.textMain
             font.family: root.fontFamily
-            font.pixelSize: 11
+            font.pixelSize: 12
             font.weight: Font.DemiBold
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         ColorizedIcon {
             visible: mcard.hasMeta
-            x: 12; y: 43
+            x: 12; y: 46
             source: root.icons + (mcard.hasReminder ? "bell-symbolic.svg" : "repeat-symbolic.svg")
             iconSize: 9
             iconColor: root.accent
         }
         Text {
             visible: mcard.hasMeta
-            x: 25; y: 42; width: parent.width - 37; height: 12
+            x: 25; y: 45; width: parent.width - 37; height: 13
             text: root.metaText(mcard.ev)
             color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 9
+            font.pixelSize: 10
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
@@ -1338,10 +1339,10 @@ Item {
         }
     }
 
-    // ---- yerinde etkinlik düzenleyici (560×316, aynı yüzey) -----
+    // ---- yerinde etkinlik düzenleyici (640×360 native düzen) ----
     Item {
         id: addPanel
-        y: 0; width: root.width; height: root.height
+        anchors.fill: parent
         x: root.addOpen ? 0 : 28
         visible: opacity > 0
         enabled: root.addOpen
@@ -1352,36 +1353,37 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
 
-        // Tasarım 560×316 referansına göre popup boyutuyla orantılı ölçeklenir
-        Item {
-            id: addContent
-            width: 560; height: 316
-            anchors.centerIn: parent
-            transformOrigin: Item.Center
-            scale: Math.min(parent.width / 560, parent.height / 316)
-
         // başlık
         Text {
-            x: 24; y: 12; width: 470; height: 24
+            anchors.left: parent.left; anchors.leftMargin: 24
+            anchors.top: parent.top; anchors.topMargin: 14
+            anchors.right: closeBtn.left; anchors.rightMargin: 12
+            height: 24
             text: root.editMode ? "Etkinlik Detayı" : "Yeni Etkinlik"
             color: root.textMain
             font.family: root.fontFamily
-            font.pixelSize: 17
+            font.pixelSize: 18
             font.weight: Font.DemiBold
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         Text {
-            x: 24; y: 37; width: 470; height: 14
+            anchors.left: parent.left; anchors.leftMargin: 24
+            anchors.top: parent.top; anchors.topMargin: 40
+            anchors.right: parent.right; anchors.rightMargin: 24
+            height: 16
             text: root.formatFullDate(root.editMode ? root.editingDate : root.selectedDate)
             color: root.text2
             font.family: root.fontFamily
-            font.pixelSize: 11
+            font.pixelSize: 12
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         Rectangle {
-            x: 508; y: 12; width: 28; height: 28; radius: 14
+            id: closeBtn
+            anchors.right: parent.right; anchors.rightMargin: 24
+            anchors.top: parent.top; anchors.topMargin: 14
+            width: 30; height: 30; radius: 15
             color: closeMouse.containsMouse ? root.raised2 : root.raised
             Behavior on color { ColorAnimation { duration: 120 } }
             Text {
@@ -1389,7 +1391,7 @@ Item {
                 text: "×"
                 color: closeMouse.containsMouse ? root.textMain : root.text2
                 font.family: root.fontFamily
-                font.pixelSize: 19
+                font.pixelSize: 20
             }
             MouseArea {
                 id: closeMouse
@@ -1401,408 +1403,425 @@ Item {
             }
         }
         Rectangle {
-            x: 24; y: 60; width: 512; height: 1
+            anchors.left: parent.left; anchors.leftMargin: 24
+            anchors.right: parent.right; anchors.rightMargin: 24
+            anchors.top: parent.top; anchors.topMargin: 64
+            height: 1
             color: root.borderSoft
         }
 
-        // sol sütun: başlık (kapsül giriş)
-        Rectangle {
-            x: 24; y: 72; width: 326; height: 42; radius: 21
-            color: titleInput.activeFocus ? root.raised2 : root.raised
-            Behavior on color { ColorAnimation { duration: 140 } }
-            TextInput {
-                id: titleInput
-                anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                color: root.textMain
-                font.family: root.fontFamily
-                font.pixelSize: 14
-                verticalAlignment: TextInput.AlignVCenter
-                selectByMouse: true
-                maximumLength: 80
-                onTextChanged: root.draftTitle = text
-                onAccepted: root.saveDraft()
-                Keys.onEscapePressed: (event) => { root.addOpen = false; event.accepted = true }
+        // ---- sol sütun: başlık, saatler, tüm gün, renk ----
+        Item {
+            id: leftCol
+            x: 24; y: 78
+            width: 352; height: 238
+
+            Rectangle {
+                x: 0; y: 0; width: parent.width; height: 44; radius: 22
+                color: titleInput.activeFocus ? root.raised2 : root.raised
+                Behavior on color { ColorAnimation { duration: 140 } }
+                TextInput {
+                    id: titleInput
+                    anchors.fill: parent
+                    anchors.leftMargin: 18
+                    anchors.rightMargin: 18
+                    color: root.textMain
+                    font.family: root.fontFamily
+                    font.pixelSize: 15
+                    verticalAlignment: TextInput.AlignVCenter
+                    selectByMouse: true
+                    maximumLength: 80
+                    onTextChanged: root.draftTitle = text
+                    onAccepted: root.saveDraft()
+                    Keys.onEscapePressed: (event) => { root.addOpen = false; event.accepted = true }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Etkinlik başlığı..."
+                        color: root.text3
+                        font.family: root.fontFamily
+                        font.pixelSize: 15
+                        visible: titleInput.text === ""
+                    }
+                }
+            }
+
+            Rectangle {
+                x: 0; y: 56; width: parent.width; height: 140; radius: 20
+                color: root.raised
+
                 Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Etkinlik başlığı..."
+                    x: 64; y: 10; width: 120; height: 14
+                    text: "Başlangıç"
+                    color: root.text2
+                    font.family: root.fontFamily
+                    font.pixelSize: 11
+                }
+                Text {
+                    x: 194; y: 10; width: 80; height: 14
+                    text: "Bitiş"
+                    color: root.text2
+                    font.family: root.fontFamily
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.rightMargin: 12
+                    y: 8
+                    width: Math.max(48, durBadgeText.implicitWidth + 20)
+                    height: 22; radius: 11
+                    color: root.raised2
+                    Text {
+                        id: durBadgeText
+                        anchors.centerIn: parent
+                        text: (root.draftEndNextDay && !root.draftAllDay ? "+1 gün · " : "") + root.draftDurationText
+                        color: root.text2
+                        font.family: root.fontFamily
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+                }
+
+                Rectangle {
+                    x: 58; y: 45; width: 106; height: 22; radius: 11
+                    color: root.raised2
+                    opacity: root.draftAllDay ? 0.35 : 1
+                }
+                TimeWheel {
+                    id: startHourTumbler
+                    x: 64; y: 26; width: 40; height: 60
+                    maximum: 23
+                    enabled: !root.draftAllDay
+                    opacity: root.draftAllDay ? 0.35 : 1
+                    onChanged: (v) => {
+                        root.draftTime = root.pad(v) + ":" + root.pad(startMinuteTumbler.value)
+                    }
+                }
+                Text {
+                    x: 104; y: 26; width: 14; height: 60
+                    text: ":"
                     color: root.text3
                     font.family: root.fontFamily
-                    font.pixelSize: 14
-                    visible: titleInput.text === ""
+                    font.pixelSize: 15
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    opacity: root.draftAllDay ? 0.35 : 1
                 }
+                TimeWheel {
+                    id: startMinuteTumbler
+                    x: 118; y: 26; width: 40; height: 60
+                    maximum: 59
+                    enabled: !root.draftAllDay
+                    opacity: root.draftAllDay ? 0.35 : 1
+                    onChanged: (v) => {
+                        root.draftTime = root.pad(startHourTumbler.value) + ":" + root.pad(v)
+                    }
+                }
+
+                Text {
+                    x: 164; y: 45; width: 24; height: 22
+                    text: "→"
+                    color: root.text3
+                    font.family: root.fontFamily
+                    font.pixelSize: 15
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                Rectangle {
+                    x: 188; y: 45; width: 106; height: 22; radius: 11
+                    color: root.raised2
+                    opacity: root.draftAllDay ? 0.35 : 1
+                }
+                TimeWheel {
+                    id: endHourTumbler
+                    x: 194; y: 26; width: 40; height: 60
+                    maximum: 23
+                    enabled: !root.draftAllDay
+                    opacity: root.draftAllDay ? 0.35 : 1
+                    onChanged: (v) => {
+                        root.draftEnd = root.pad(v) + ":" + root.pad(endMinuteTumbler.value)
+                    }
+                }
+                Text {
+                    x: 234; y: 26; width: 14; height: 60
+                    text: ":"
+                    color: root.text3
+                    font.family: root.fontFamily
+                    font.pixelSize: 15
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    opacity: root.draftAllDay ? 0.35 : 1
+                }
+                TimeWheel {
+                    id: endMinuteTumbler
+                    x: 248; y: 26; width: 40; height: 60
+                    maximum: 59
+                    enabled: !root.draftAllDay
+                    opacity: root.draftAllDay ? 0.35 : 1
+                    onChanged: (v) => {
+                        root.draftEnd = root.pad(endHourTumbler.value) + ":" + root.pad(v)
+                    }
+                }
+
+                Rectangle {
+                    x: 16; y: 96; width: parent.width - 32; height: 1
+                    color: root.borderSoft
+                }
+                Text {
+                    x: 24; y: 97; width: 160; height: 30
+                    text: "Tüm gün"
+                    color: root.draftAllDay ? root.textMain : root.text2
+                    font.family: root.fontFamily
+                    font.pixelSize: 11
+                    font.weight: root.draftAllDay ? Font.DemiBold : Font.Normal
+                    verticalAlignment: Text.AlignVCenter
+                }
+                Rectangle {
+                    x: 300; y: 103; width: 38; height: 20; radius: 10
+                    color: root.draftAllDay ? root.accentFill : "#26262B"
+                    Behavior on color { ColorAnimation { duration: 140 } }
+                    Rectangle {
+                        x: root.draftAllDay ? 18 : 2
+                        y: 2; width: 16; height: 16; radius: 8
+                        color: root.draftAllDay ? root.onAccent : root.text2
+                        Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    }
+                }
+                MouseArea {
+                    x: 0; y: 96; width: parent.width; height: 36
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.draftAllDay = !root.draftAllDay
+                }
+            }
+
+            // renk seçici
+            Text {
+                x: 0; y: 210; width: 44; height: 28
+                text: "Renk"
+                color: root.text2
+                font.family: root.fontFamily
+                font.pixelSize: 11
+                verticalAlignment: Text.AlignVCenter
+            }
+            Row {
+                x: 48; y: 210; spacing: 8
+                Repeater {
+                    model: root.eventColors
+                    Item {
+                        width: 28; height: 28
+                        readonly property bool picked: root.draftColor === modelData
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 26; height: 26; radius: 13
+                            color: "transparent"
+                            border.color: parent.picked ? root.textMain : "transparent"
+                            border.width: 2
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 18; height: 18; radius: 9
+                            color: modelData
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            anchors.margins: -2
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.draftColor = modelData
+                        }
+                    }
+                }
+            }
+
+            // Sil (yalnızca düzenlemede, iki adımlı onay)
+            Rectangle {
+                x: 274; y: 210; width: 78; height: 28; radius: 14
+                visible: root.editMode
+                color: root.deleteArmed ? "#2A2A30" : (delMouse.containsMouse ? root.raised2 : root.raised)
+                Behavior on color { ColorAnimation { duration: 120 } }
+                Text {
+                    anchors.fill: parent
+                    text: root.deleteArmed ? "Emin misin?" : "Sil"
+                    color: root.deleteArmed ? root.textMain : root.text2
+                    font.family: root.fontFamily
+                    font.pixelSize: 10
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                MouseArea {
+                    id: delMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (root.deleteArmed) root.removeEditing()
+                        else {
+                            root.deleteArmed = true
+                            deleteArmTimer.restart()
+                        }
+                    }
+                }
+            }
+            Timer {
+                id: deleteArmTimer
+                interval: 3000
+                repeat: false
+                onTriggered: root.deleteArmed = false
             }
         }
 
-        // sol sütun: başlangıç → bitiş + tüm gün (tek kapsül kart)
-        Rectangle {
-            x: 24; y: 126; width: 326; height: 132; radius: 20
-            color: root.raised
+        // ---- sağ sütun: tekrar, hatırlatıcı, bitiş bildirimi, butonlar ----
+        Item {
+            id: rightCol
+            anchors.right: parent.right
+            anchors.rightMargin: 24
+            anchors.top: parent.top
+            anchors.topMargin: 78
+            width: 216; height: 264
 
             Text {
-                x: 24; y: 10; width: 120; height: 14
-                text: "Başlangıç"
+                x: 0; y: 0; width: parent.width; height: 14
+                text: "Tekrar"
                 color: root.text2
                 font.family: root.fontFamily
                 font.pixelSize: 11
             }
+            Repeater {
+                model: root.repeatChoices
+                Rectangle {
+                    readonly property bool picked: root.draftRepeat === modelData
+                    x: (index % 2) * 112
+                    y: 18 + Math.floor(index / 2) * 34
+                    width: 104; height: 30; radius: 15
+                    color: picked ? "#2A2A30" : (chipMouse.containsMouse ? root.raised2 : root.raised)
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Text {
+                        anchors.fill: parent
+                        text: root.repeatLabels[index]
+                        color: parent.picked ? root.textMain : root.text2
+                        font.family: root.fontFamily
+                        font.pixelSize: 11
+                        font.weight: parent.picked ? Font.DemiBold : Font.Normal
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    MouseArea {
+                        id: chipMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.draftRepeat = modelData
+                    }
+                }
+            }
+
             Text {
-                x: 180; y: 10; width: 80; height: 14
-                text: "Bitiş"
+                x: 0; y: 92; width: parent.width; height: 14
+                text: "Hatırlatıcı"
                 color: root.text2
                 font.family: root.fontFamily
                 font.pixelSize: 11
             }
-            Rectangle {
-                anchors.right: parent.right
-                anchors.rightMargin: 12
-                y: 8
-                width: Math.max(48, durBadgeText.implicitWidth + 20)
-                height: 22; radius: 11
-                color: root.raised2
-                Text {
-                    id: durBadgeText
-                    anchors.centerIn: parent
-                    text: (root.draftEndNextDay && !root.draftAllDay ? "+1 gün · " : "") + root.draftDurationText
-                    color: root.text2
-                    font.family: root.fontFamily
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                }
-            }
-
-            // başlangıç tekerlekleri
-            Rectangle {
-                x: 22; y: 46; width: 112; height: 22; radius: 11
-                color: root.raised2
-                opacity: root.draftAllDay ? 0.35 : 1
-            }
-            TimeWheel {
-                id: startHourTumbler
-                x: 34; y: 27; width: 40; height: 60
-                maximum: 23
-                enabled: !root.draftAllDay
-                opacity: root.draftAllDay ? 0.35 : 1
-                onChanged: (v) => {
-                    root.draftTime = root.pad(v) + ":" + root.pad(startMinuteTumbler.value)
-                }
-            }
-            Text {
-                x: 74; y: 27; width: 14; height: 60
-                text: ":"
-                color: root.text3
-                font.family: root.fontFamily
-                font.pixelSize: 15
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                opacity: root.draftAllDay ? 0.35 : 1
-            }
-            TimeWheel {
-                id: startMinuteTumbler
-                x: 88; y: 27; width: 40; height: 60
-                maximum: 59
-                enabled: !root.draftAllDay
-                opacity: root.draftAllDay ? 0.35 : 1
-                onChanged: (v) => {
-                    root.draftTime = root.pad(startHourTumbler.value) + ":" + root.pad(v)
+            Repeater {
+                model: root.alarmChoices
+                Rectangle {
+                    readonly property bool picked: root.draftReminder === modelData
+                    x: (index % 2) * 112
+                    y: 110 + Math.floor(index / 2) * 34
+                    width: 104; height: 30; radius: 15
+                    color: picked ? "#2A2A30" : (alarmMouse.containsMouse ? root.raised2 : root.raised)
+                    Behavior on color { ColorAnimation { duration: 120 } }
+                    Text {
+                        anchors.fill: parent
+                        text: root.alarmLabels[index]
+                        color: parent.picked ? root.textMain : root.text2
+                        font.family: root.fontFamily
+                        font.pixelSize: 11
+                        font.weight: parent.picked ? Font.DemiBold : Font.Normal
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    MouseArea {
+                        id: alarmMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.draftReminder = modelData
+                    }
                 }
             }
 
             Text {
-                x: 140; y: 46; width: 24; height: 22
-                text: "→"
-                color: root.text3
-                font.family: root.fontFamily
-                font.pixelSize: 15
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-
-            // bitiş tekerlekleri
-            Rectangle {
-                x: 166; y: 46; width: 112; height: 22; radius: 11
-                color: root.raised2
-                opacity: root.draftAllDay ? 0.35 : 1
-            }
-            TimeWheel {
-                id: endHourTumbler
-                x: 178; y: 27; width: 40; height: 60
-                maximum: 23
-                enabled: !root.draftAllDay
-                opacity: root.draftAllDay ? 0.35 : 1
-                onChanged: (v) => {
-                    root.draftEnd = root.pad(v) + ":" + root.pad(endMinuteTumbler.value)
-                }
-            }
-            Text {
-                x: 218; y: 27; width: 14; height: 60
-                text: ":"
-                color: root.text3
-                font.family: root.fontFamily
-                font.pixelSize: 15
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                opacity: root.draftAllDay ? 0.35 : 1
-            }
-            TimeWheel {
-                id: endMinuteTumbler
-                x: 232; y: 27; width: 40; height: 60
-                maximum: 59
-                enabled: !root.draftAllDay
-                opacity: root.draftAllDay ? 0.35 : 1
-                onChanged: (v) => {
-                    root.draftEnd = root.pad(endHourTumbler.value) + ":" + root.pad(v)
-                }
-            }
-
-            Rectangle {
-                x: 16; y: 96; width: parent.width - 32; height: 1
-                color: root.borderSoft
-            }
-            Text {
-                x: 24; y: 97; width: 160; height: 30
-                text: "Tüm gün"
-                color: root.draftAllDay ? root.textMain : root.text2
+                x: 0; y: 188; width: 160; height: 26
+                text: "Bitişte bildir"
+                color: root.draftNotifyEnd ? root.textMain : root.text2
                 font.family: root.fontFamily
                 font.pixelSize: 11
-                font.weight: root.draftAllDay ? Font.DemiBold : Font.Normal
+                font.weight: root.draftNotifyEnd ? Font.DemiBold : Font.Normal
                 verticalAlignment: Text.AlignVCenter
             }
             Rectangle {
-                x: 274; y: 103; width: 38; height: 20; radius: 10
-                color: root.draftAllDay ? root.accentFill : "#26262B"
+                x: 176; y: 190; width: 40; height: 22; radius: 11
+                color: root.draftNotifyEnd ? root.accentFill : "#26262B"
                 Behavior on color { ColorAnimation { duration: 140 } }
                 Rectangle {
-                    x: root.draftAllDay ? 18 : 2
-                    y: 2; width: 16; height: 16; radius: 8
-                    color: root.draftAllDay ? root.onAccent : root.text2
+                    x: root.draftNotifyEnd ? 20 : 2
+                    y: 2; width: 18; height: 18; radius: 9
+                    color: root.draftNotifyEnd ? root.onAccent : root.text2
                     Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
                 }
             }
             MouseArea {
-                x: 0; y: 96; width: parent.width; height: 36
+                x: 0; y: 188; width: parent.width; height: 26
                 cursorShape: Qt.PointingHandCursor
-                onClicked: root.draftAllDay = !root.draftAllDay
+                onClicked: root.draftNotifyEnd = !root.draftNotifyEnd
             }
-        }
 
-        // sağ sütun: tekrar (kapsül seçenekler)
-        Text {
-            x: 370; y: 72; width: 166; height: 12
-            text: "Tekrar"
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 10
-        }
-        Repeater {
-            model: root.repeatChoices
             Rectangle {
-                readonly property bool picked: root.draftRepeat === modelData
-                x: 370 + (index % 2) * 86
-                y: 88 + Math.floor(index / 2) * 30
-                width: 80; height: 28; radius: 14
-                color: picked ? "#2A2A30" : (chipMouse.containsMouse ? root.raised2 : root.raised)
+                anchors.left: parent.left
+                anchors.bottom: parent.bottom
+                width: 100; height: 32; radius: 16
+                color: cancelMouse.containsMouse ? root.raised2 : root.raised
                 Behavior on color { ColorAnimation { duration: 120 } }
                 Text {
                     anchors.fill: parent
-                    text: root.repeatLabels[index]
-                    color: parent.picked ? root.textMain : root.text2
+                    text: "İptal"
+                    color: root.text2
                     font.family: root.fontFamily
-                    font.pixelSize: 10
-                    font.weight: parent.picked ? Font.DemiBold : Font.Normal
+                    font.pixelSize: 11
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
                 MouseArea {
-                    id: chipMouse
+                    id: cancelMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.draftRepeat = modelData
+                    onClicked: root.closePanel()
                 }
             }
-        }
-
-        // sağ sütun: hatırlatıcı (kapsül seçenekler)
-        Text {
-            x: 370; y: 160; width: 166; height: 12
-            text: "Hatırlatıcı"
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 10
-        }
-        Repeater {
-            model: root.alarmChoices
             Rectangle {
-                readonly property bool picked: root.draftReminder === modelData
-                x: 370 + (index % 2) * 86
-                y: 176 + Math.floor(index / 2) * 30
-                width: 80; height: 28; radius: 14
-                color: picked ? "#2A2A30" : (alarmMouse.containsMouse ? root.raised2 : root.raised)
-                Behavior on color { ColorAnimation { duration: 120 } }
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                width: 108; height: 32; radius: 16
+                readonly property bool canSave: root.draftTitle.trim() !== ""
+                color: canSave ? root.accentFill : root.raised
+                Behavior on color { ColorAnimation { duration: 140 } }
                 Text {
                     anchors.fill: parent
-                    text: root.alarmLabels[index]
-                    color: parent.picked ? root.textMain : root.text2
+                    text: root.editMode ? "Güncelle" : "Kaydet"
+                    color: parent.canSave ? root.onAccent : root.text3
                     font.family: root.fontFamily
-                    font.pixelSize: 10
-                    font.weight: parent.picked ? Font.DemiBold : Font.Normal
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                 }
                 MouseArea {
-                    id: alarmMouse
                     anchors.fill: parent
-                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root.draftReminder = modelData
+                    onClicked: root.saveDraft()
                 }
             }
-        }
-
-        // sağ sütun: bitiş bildirimi anahtarı
-        Text {
-            x: 370; y: 246; width: 126; height: 22
-            text: "Bitişte bildir"
-            color: root.draftNotifyEnd ? root.textMain : root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 10
-            font.weight: root.draftNotifyEnd ? Font.DemiBold : Font.Normal
-            verticalAlignment: Text.AlignVCenter
-        }
-        Rectangle {
-            x: 502; y: 248; width: 34; height: 18; radius: 9
-            color: root.draftNotifyEnd ? root.accentFill : "#26262B"
-            Behavior on color { ColorAnimation { duration: 140 } }
-            Rectangle {
-                x: root.draftNotifyEnd ? 18 : 2
-                y: 2; width: 14; height: 14; radius: 7
-                color: root.draftNotifyEnd ? root.onAccent : root.text2
-                Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-            }
-        }
-        MouseArea {
-            x: 370; y: 246; width: 166; height: 22
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.draftNotifyEnd = !root.draftNotifyEnd
-        }
-
-        // alt satır: renk + butonlar
-        Text {
-            x: 24; y: 276; width: 44; height: 28
-            text: "Renk"
-            color: root.text2
-            font.family: root.fontFamily
-            font.pixelSize: 11
-            verticalAlignment: Text.AlignVCenter
-        }
-        Row {
-            x: 72; y: 276; spacing: 6
-            Repeater {
-                model: root.eventColors
-                Item {
-                    width: 28; height: 28
-                    readonly property bool picked: root.draftColor === modelData
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 26; height: 26; radius: 13
-                        color: "transparent"
-                        border.color: parent.picked ? root.textMain : "transparent"
-                        border.width: 2
-                    }
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 18; height: 18; radius: 9
-                        color: modelData
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        anchors.margins: -2
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.draftColor = modelData
-                    }
-                }
-            }
-        }
-
-        // Sil (yalnızca düzenlemede, iki adımlı onay)
-        Rectangle {
-            x: 270; y: 276; width: 78; height: 28; radius: 14
-            visible: root.editMode
-            color: root.deleteArmed ? "#2A2A30" : (delMouse.containsMouse ? root.raised2 : root.raised)
-            Behavior on color { ColorAnimation { duration: 120 } }
-            Text {
-                anchors.fill: parent
-                text: root.deleteArmed ? "Emin misin?" : "Sil"
-                color: root.deleteArmed ? root.textMain : root.text2
-                font.family: root.fontFamily
-                font.pixelSize: 10
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            MouseArea {
-                id: delMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (root.deleteArmed) root.removeEditing()
-                    else {
-                        root.deleteArmed = true
-                        deleteArmTimer.restart()
-                    }
-                }
-            }
-        }
-        Timer {
-            id: deleteArmTimer
-            interval: 3000
-            repeat: false
-            onTriggered: root.deleteArmed = false
-        }
-        Rectangle {
-            x: 358; y: 276; width: 80; height: 28; radius: 14
-            color: cancelMouse.containsMouse ? root.raised2 : root.raised
-            Behavior on color { ColorAnimation { duration: 120 } }
-            Text {
-                anchors.fill: parent
-                text: "İptal"
-                color: root.text2
-                font.family: root.fontFamily
-                font.pixelSize: 10
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            MouseArea {
-                id: cancelMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.closePanel()
-            }
-        }
-        Rectangle {
-            x: 444; y: 276; width: 92; height: 28; radius: 14
-            readonly property bool canSave: root.draftTitle.trim() !== ""
-            color: canSave ? root.accentFill : root.raised
-            Behavior on color { ColorAnimation { duration: 140 } }
-            Text {
-                anchors.fill: parent
-                text: root.editMode ? "Güncelle" : "Kaydet"
-                color: parent.canSave ? root.onAccent : root.text3
-                font.family: root.fontFamily
-                font.pixelSize: 10
-                font.weight: Font.DemiBold
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.saveDraft()
-            }
-        }
         }
     }
 
