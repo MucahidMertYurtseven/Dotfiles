@@ -1341,7 +1341,7 @@ Item {
     // ---- yerinde etkinlik düzenleyici (560×316, aynı yüzey) -----
     Item {
         id: addPanel
-        y: 0; width: 560; height: 316
+        y: 0; width: root.width; height: root.height
         x: root.addOpen ? 0 : 28
         visible: opacity > 0
         enabled: root.addOpen
@@ -1351,6 +1351,14 @@ Item {
         Behavior on x { NumberAnimation { duration: 360; easing.type: Easing.OutBack; easing.overshoot: 1.15 } }
         Behavior on opacity { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 320; easing.type: Easing.OutBack; easing.overshoot: 1.2 } }
+
+        // Tasarım 560×316 referansına göre popup boyutuyla orantılı ölçeklenir
+        Item {
+            id: addContent
+            width: 560; height: 316
+            anchors.centerIn: parent
+            transformOrigin: Item.Center
+            scale: Math.min(parent.width / 560, parent.height / 316)
 
         // başlık
         Text {
@@ -1794,6 +1802,7 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: root.saveDraft()
             }
+        }
         }
     }
 

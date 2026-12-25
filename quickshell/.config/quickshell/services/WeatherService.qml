@@ -45,11 +45,24 @@ Item {
     property int avgLow: 0
     property real uvMax: 0
     property int todayRainMax: 0
+    property real precipLast6h: 0
+    property string precipLast6hText: "0 mm"
+    property real precipNext24h: 0
+    property string precipNext24hText: "0 mm"
+    property string pressureTrend: "steady"
+    property real latitude: 0
+    property real longitude: 0
+    property string moonrise24h: "--:--"
+    property string moonPhaseSlug: "moon-full"
+    property var mapTiles: []
+    property real mapCenterX: 0
+    property real mapCenterY: 0
     property string mapBase: ""
     property string mapRadar: ""
     property real mapMarkerX: 0.5
     property real mapMarkerY: 0.5
     property string mapAttribution: ""
+    property int mapTileZ: 7
     property string sunrise: "--:--"
     property string sunset: "--:--"
     property string sunrise24h: "--:--"
@@ -66,7 +79,6 @@ Item {
     property string rainLevel: "Beklenmiyor"
     property string rainDesc: "Yükleniyor..."
     property string humidityDesc: "Yükleniyor..."
-    property real longitude: 0
 
     property real sunProgress: 0.5
     property bool isDay: true
@@ -126,11 +138,24 @@ Item {
             if (data.avgLow !== undefined) root.avgLow = data.avgLow
             if (data.uvMax !== undefined) root.uvMax = data.uvMax
             if (data.todayRainMax !== undefined) root.todayRainMax = data.todayRainMax
+            if (data.precipLast6h !== undefined) root.precipLast6h = data.precipLast6h
+            if (data.precipLast6hText !== undefined) root.precipLast6hText = data.precipLast6hText
+            if (data.precipNext24h !== undefined) root.precipNext24h = data.precipNext24h
+            if (data.precipNext24hText !== undefined) root.precipNext24hText = data.precipNext24hText
+            if (data.pressureTrend !== undefined) root.pressureTrend = data.pressureTrend
+            if (data.latitude !== undefined) root.latitude = data.latitude
+            if (data.longitude !== undefined) root.longitude = data.longitude
+            if (data.moonrise24h !== undefined) root.moonrise24h = data.moonrise24h
+            if (data.moonPhaseSlug !== undefined) root.moonPhaseSlug = data.moonPhaseSlug
+            if (data.mapTiles !== undefined) root.mapTiles = data.mapTiles
+            if (data.mapCenterX !== undefined) root.mapCenterX = data.mapCenterX
+            if (data.mapCenterY !== undefined) root.mapCenterY = data.mapCenterY
             if (data.mapBase !== undefined) root.mapBase = data.mapBase
             if (data.mapRadar !== undefined) root.mapRadar = data.mapRadar
             if (data.mapMarkerX !== undefined) root.mapMarkerX = data.mapMarkerX
             if (data.mapMarkerY !== undefined) root.mapMarkerY = data.mapMarkerY
             if (data.mapAttribution !== undefined) root.mapAttribution = data.mapAttribution
+            if (data.mapTileZ !== undefined) root.mapTileZ = data.mapTileZ
             if (data.sunrise !== undefined) root.sunrise = data.sunrise
             if (data.sunset !== undefined) root.sunset = data.sunset
             if (data.sunrise24h !== undefined) root.sunrise24h = data.sunrise24h

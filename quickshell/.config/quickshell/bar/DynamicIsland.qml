@@ -327,11 +327,13 @@ Item {
                     anchors.centerIn: parent
                     spacing: 7
 
-                    ColorizedIcon {
+                    Image {
                         anchors.verticalCenter: parent.verticalCenter
-                        source: Quickshell.shellDir + "/bar/icons/weather/" + WeatherService.icon
-                        iconSize: 18
-                        iconColor: root.theme ? root.theme.accentBright : "#ffffff"
+                        source: Quickshell.shellDir + "/bar/icons/weather/meteo/fill/" + WeatherService.icon + ".svg"
+                        sourceSize.width: 36
+                        sourceSize.height: 36
+                        width: 18; height: 18
+                        fillMode: Image.PreserveAspectFit
                     }
 
                     Text {

@@ -184,18 +184,78 @@ fn mm_text(v: f64) -> String {
     }
 }
 
-fn svg_icon_wmo(code: i64) -> &'static str {
+fn wmo_desc_tr(code: i64) -> &'static str {
     match code {
-        0 => "weather-sunny.svg",
-        1 | 2 => "weather-partly-cloudy.svg",
-        3 => "weather-cloudy.svg",
-        45 | 48 => "weather-fog.svg",
-        51 | 53 | 55 | 56 | 57 | 61 | 63 | 65 | 66 | 67 | 80 | 81 | 82 => {
-            "weather-rainy.svg"
+        0 => "Açık",
+        1 => "Az bulutlu",
+        2 => "Parçalı bulutlu",
+        3 => "Kapalı",
+        45 | 48 => "Sisli",
+        51 | 53 | 55 => "Çisenti",
+        56 | 57 => "Dondurucu çisenti",
+        61 => "Hafif yağmurlu",
+        63 => "Yağmurlu",
+        65 => "Şiddetli yağmurlu",
+        66 | 67 => "Dondurucu yağmur",
+        71 | 73 | 75 | 77 => "Karlı",
+        80 => "Hafif sağanak",
+        81 => "Sağanak yağışlı",
+        82 => "Şiddetli sağanak",
+        85 | 86 => "Kar sağanağı",
+        95 | 96 | 99 => "Gökgürültülü fırtına",
+        _ => "Parçalı bulutlu",
+    }
+}
+
+fn wttr_desc_tr(code: &str) -> &'static str {
+    match code {
+        "113" => "Açık",
+        "116" => "Az bulutlu",
+        "119" => "Bulutlu",
+        "122" => "Kapalı",
+        "143" | "248" | "260" => "Sisli",
+        "176" | "263" | "266" | "293" | "296" | "299" | "302" | "305" | "308" | "353"
+        | "356" | "359" | "362" | "365" | "368" | "371" => "Yağmurlu",
+        "179" | "182" | "185" | "227" | "230" | "323" | "326" | "329" | "332" | "335"
+        | "338" => "Karlı",
+        "200" | "386" | "389" | "392" | "395" => "Gökgürültülü fırtına",
+        "311" | "314" | "317" | "350" | "374" | "377" => "Karla karışık yağmurlu",
+        _ => "Parçalı bulutlu",
+    }
+}
+
+fn meteo_slug_wmo(code: i64, is_day: bool) -> &'static str {
+    match code {
+        0 => if is_day { "clear-day" } else { "clear-night" },
+        1 => if is_day { "mostly-clear-day" } else { "mostly-clear-night" },
+        2 => if is_day { "partly-cloudy-day" } else { "partly-cloudy-night" },
+        3 => if is_day { "overcast-day" } else { "overcast-night" },
+        45 | 48 => if is_day { "fog-day" } else { "fog-night" },
+        51 | 53 | 55 => "drizzle",
+        56 | 57 | 66 | 67 => "sleet",
+        61 | 63 | 65 | 80 | 81 | 82 => "rain",
+        71 | 73 | 75 | 77 | 85 | 86 => "snow",
+        95 | 96 | 99 => if is_day { "thunderstorms-day" } else { "thunderstorms-night" },
+        _ => if is_day { "partly-cloudy-day" } else { "partly-cloudy-night" },
+    }
+}
+
+fn meteo_slug_wttr(code: &str, is_day: bool) -> &'static str {
+    match code {
+        "113" => if is_day { "clear-day" } else { "clear-night" },
+        "116" => if is_day { "mostly-clear-day" } else { "mostly-clear-night" },
+        "119" => if is_day { "partly-cloudy-day" } else { "partly-cloudy-night" },
+        "122" => if is_day { "overcast-day" } else { "overcast-night" },
+        "143" | "248" | "260" => if is_day { "fog-day" } else { "fog-night" },
+        "176" | "263" | "266" | "293" | "296" | "299" | "302" | "305" | "308" | "353"
+        | "356" | "359" | "362" | "365" | "368" | "371" => "rain",
+        "179" | "182" | "185" | "227" | "230" | "323" | "326" | "329" | "332" | "335"
+        | "338" => "snow",
+        "200" | "386" | "389" | "392" | "395" => {
+            if is_day { "thunderstorms-day" } else { "thunderstorms-night" }
         }
-        71 | 73 | 75 | 77 | 85 | 86 => "weather-snowy.svg",
-        95 | 96 | 99 => "weather-lightning.svg",
-        _ => "weather-cloudy.svg",
+        "311" | "314" | "317" | "350" | "374" | "377" => "sleet",
+        _ => if is_day { "partly-cloudy-day" } else { "partly-cloudy-night" },
     }
 }
 
@@ -224,6 +284,10 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
         return;
     };
     let current = om.get("current").cloned().unwrap_or_else(|| json!({}));
+    let cur_code = om_round(om_num(current.get("weather_code").unwrap_or(&json!(0))));
+    let cur_is_day = om_round(om_num(current.get("is_day").unwrap_or(&json!(1)))) == 1;
+    obj.insert("desc".into(), json!(wmo_desc_tr(cur_code)));
+    obj.insert("icon".into(), json!(meteo_slug_wmo(cur_code, cur_is_day)));
     if let Some(p) = current.get("pressure_msl") {
         let p = om_round(om_num(p));
         obj.insert("pressure".into(), json!(p));
@@ -307,11 +371,12 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
     let mut hours = Vec::new();
     for i in start..end {
         let code = om_round(om_num(hcode.get(i).unwrap_or(&json!(0))));
+        let is_day_i = om_round(om_num(hday.get(i).unwrap_or(&json!(1)))) == 1;
         hours.push(json!({
             "time": hm_from_iso(htime.get(i).and_then(|v| v.as_str()).unwrap_or("")),
             "temp": om_round(om_num(htemp.get(i).unwrap_or(&json!(0)))),
             "feelsLike": om_round(om_num(hfeel.get(i).unwrap_or(&json!(0)))),
-            "icon": svg_icon_wmo(code),
+            "icon": meteo_slug_wmo(code, is_day_i),
             "materialIcon": material_icon_wmo(code),
             "rainChance": om_round(om_num(hrain.get(i).unwrap_or(&json!(0)))),
             "precip": om_num(hprecip.get(i).unwrap_or(&json!(0))),
@@ -383,7 +448,7 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
             "date": dtime[i].as_str().unwrap_or(""),
             "max": om_round(om_num(dmax.get(i).unwrap_or(&json!(0)))),
             "min": om_round(om_num(dmin.get(i).unwrap_or(&json!(0)))),
-            "icon": svg_icon_wmo(code),
+            "icon": meteo_slug_wmo(code, true),
             "materialIcon": material_icon_wmo(code),
             "rainChance": om_round(om_num(drain.get(i).unwrap_or(&json!(0)))),
             "precip": precip,
@@ -428,35 +493,51 @@ fn augment_open_meteo(value: &mut Value, om: &Value) {
         obj.insert("forecast".into(), Value::Array(days.clone()));
         obj.insert("daily".into(), Value::Array(days));
     }
+
+    // Son 6 saat / gelecek 24 saat yağış toplamı
+    let last6: f64 = (start.saturating_sub(6)..start)
+        .map(|i| om_num(hprecip.get(i).unwrap_or(&json!(0))))
+        .sum();
+    let next24: f64 = (start..(start + 24).min(hprecip.len()))
+        .map(|i| om_num(hprecip.get(i).unwrap_or(&json!(0))))
+        .sum();
+    obj.insert("precipLast6h".into(), json!(last6));
+    obj.insert("precipLast6hText".into(), json!(mm_text(last6)));
+    obj.insert("precipNext24h".into(), json!(next24));
+    obj.insert("precipNext24hText".into(), json!(mm_text(next24)));
+
+    // Basınç eğilimi (3 saat sonrasıyla karşılaştırma)
+    let hpress = hourly
+        .get("pressure_msl")
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let p0 = om_num(hpress.get(start).unwrap_or(&json!(0)));
+    let p3 = om_num(hpress.get((start + 3).min(hpress.len().saturating_sub(1))).unwrap_or(&json!(0)));
+    let trend = if p3 - p0 > 0.4 {
+        "up"
+    } else if p0 - p3 > 0.4 {
+        "down"
+    } else {
+        "steady"
+    };
+    obj.insert("pressureTrend".into(), json!(trend));
 }
 
-// ---- harita: OSM taban + RainViewer radar karosu (merkez şehir) ----
+// ---- harita: seçili şehir merkezli OSM taban + RainViewer radar karoları ----
 fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
     let home = std::env::var("HOME").ok()?;
     let dir = PathBuf::from(home).join(".cache/qs-core/weather-map");
     let _ = std::fs::create_dir_all(&dir);
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(4))
+        .timeout(Duration::from_secs(5))
         .build();
-    let z = 5i32;
+    let z = 7i32;
     let n = (1u32 << z) as f64;
     let xf = (lon + 180.0) / 360.0 * n;
     let lat_rad = lat.to_radians();
     let yf = (1.0 - ((lat_rad.tan() + 1.0 / lat_rad.cos()).ln() / std::f64::consts::PI)) / 2.0
         * n;
-    let x = xf.floor() as i32;
-    let y = yf.floor() as i32;
-
-    let base_url = format!("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
-    let base_resp = agent
-        .get(&base_url)
-        .set("User-Agent", "qs-core-weather/0.1 (Quickshell weather popup)")
-        .call()
-        .ok()?;
-    let mut base_bytes = Vec::new();
-    base_resp.into_reader().read_to_end(&mut base_bytes).ok()?;
-    let base_path = dir.join(format!("base_{z}_{x}_{y}.png"));
-    std::fs::write(&base_path, &base_bytes).ok()?;
 
     let meta_body = agent
         .get("https://api.rainviewer.com/public/weather-maps.json")
@@ -470,22 +551,70 @@ fn fetch_map_layers(lat: f64, lon: f64) -> Option<Value> {
     let last = past.last()?;
     let path = last.get("path")?.as_str()?;
     let time = last.get("time")?.as_i64().unwrap_or(0);
-    let radar_url = format!("{host}{path}/256/{z}/{x}/{y}/2/1_1.png");
-    let radar_resp = agent.get(&radar_url).call().ok()?;
-    let mut radar_bytes = Vec::new();
-    radar_resp.into_reader().read_to_end(&mut radar_bytes).ok()?;
-    let radar_path = dir.join(format!("radar_{time}_{z}_{x}_{y}.png"));
-    std::fs::write(&radar_path, &radar_bytes).ok()?;
+
+    // Görünüm ~208×284 px; merkez işaretçinin çevresini kapsayan karolar.
+    let half_w = 150.0 / 256.0;
+    let half_h = 180.0 / 256.0;
+    let tx0 = (xf - half_w).floor() as i32;
+    let tx1 = (xf + half_w).floor() as i32;
+    let ty0 = (yf - half_h).floor() as i32;
+    let ty1 = (yf + half_h).floor() as i32;
+    let mut tiles = Vec::new();
+    for tx in tx0..=tx1 {
+        for ty in ty0..=ty1 {
+            if tx < 0 || ty < 0 || tx >= (1 << z) || ty >= (1 << z) {
+                continue;
+            }
+            let base_path = dir.join(format!("esri_{z}_{tx}_{ty}.jpg"));
+            if !base_path.exists() {
+                let url = format!("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{ty}/{tx}");
+                let Ok(resp) = agent
+                    .get(&url)
+                    .set("User-Agent", "qs-core-weather/0.1 (Quickshell weather popup)")
+                    .call()
+                else {
+                    continue;
+                };
+                let mut bytes = Vec::new();
+                if resp.into_reader().read_to_end(&mut bytes).is_err() {
+                    continue;
+                }
+                if std::fs::write(&base_path, &bytes).is_err() {
+                    continue;
+                }
+            }
+            let radar_path = dir.join(format!("radar7_{time}_{z}_{tx}_{ty}.png"));
+            if !radar_path.exists() {
+                let url = format!("{host}{path}/256/{z}/{tx}/{ty}/2/1_1.png");
+                let Ok(resp) = agent.get(&url).call() else {
+                    continue;
+                };
+                let mut bytes = Vec::new();
+                if resp.into_reader().read_to_end(&mut bytes).is_err() {
+                    continue;
+                }
+                if std::fs::write(&radar_path, &bytes).is_err() {
+                    continue;
+                }
+            }
+            tiles.push(json!({
+                "tx": tx,
+                "ty": ty,
+                "base": base_path.to_string_lossy(),
+                "radar": radar_path.to_string_lossy(),
+            }));
+        }
+    }
+    if tiles.is_empty() {
+        return None;
+    }
 
     Some(json!({
-        "mapBase": base_path.to_string_lossy(),
-        "mapRadar": radar_path.to_string_lossy(),
+        "mapTiles": tiles,
+        "mapCenterX": xf,
+        "mapCenterY": yf,
         "mapTileZ": z,
-        "mapTileX": x,
-        "mapTileY": y,
-        "mapMarkerX": xf - x as f64,
-        "mapMarkerY": yf - y as f64,
-        "mapAttribution": "© OpenStreetMap · RainViewer",
+        "mapAttribution": "© Esri · RainViewer",
     }))
 }
 
@@ -529,20 +658,7 @@ fn parse_weather(city: &str, data: &Value) -> Value {
         .map(|h| str_value(h, "DewPointC"))
         .unwrap_or_else(|| "0".into());
 
-    let desc = current
-        .get("lang_tr")
-        .and_then(|v| v.as_array())
-        .and_then(|a| a.first())
-        .map(|v| str_value(v, "value"))
-        .filter(|s| !s.is_empty())
-        .or_else(|| {
-            current
-                .get("weatherDesc")
-                .and_then(|v| v.as_array())
-                .and_then(|a| a.first())
-                .map(|v| str_value(v, "value"))
-        })
-        .unwrap_or_else(|| "Bilinmiyor".into());
+    let desc = wttr_desc_tr(&weather_code).to_string();
 
     let sunrise = str_value(&astro, "sunrise");
     let sunset = str_value(&astro, "sunset");
@@ -552,8 +668,23 @@ fn parse_weather(city: &str, data: &Value) -> Value {
     let moon_phase_lc = moon_phase.to_lowercase();
     let moon_phase_tr = moon_phase_tr(&moon_phase_lc);
     let moon_phase_image = moon_phase_image(&moon_phase_lc);
+    let moon_phase_slug = moon_phase_slug(&moon_phase_lc);
     let moon_illum = str_value(&astro, "moon_illumination");
+    let moonrise_raw = str_value(&astro, "moonrise");
+    let moonrise24 = if moonrise_raw.trim().is_empty()
+        || moonrise_raw.to_lowercase().contains("no moonrise")
+    {
+        "--:--".to_string()
+    } else {
+        format_time_24h(&moonrise_raw)
+    };
 
+    let latitude = data
+        .get("nearest_area")
+        .and_then(|v| v.as_array())
+        .and_then(|a| a.first())
+        .map(|a| str_value(a, "latitude").parse::<f64>().unwrap_or(0.0))
+        .unwrap_or(0.0);
     let longitude = data
         .get("nearest_area")
         .and_then(|v| v.as_array())
@@ -563,6 +694,7 @@ fn parse_weather(city: &str, data: &Value) -> Value {
 
     let (is_day, sun_progress, night_progress) =
         sun_state(&sunrise, &sunset, longitude);
+    let icon_slug = meteo_slug_wttr(&weather_code, is_day);
 
     let temp_formatted = format!("{temp}°");
     let feels_like_formatted = format!("{feels_like}°");
@@ -671,7 +803,7 @@ fn parse_weather(city: &str, data: &Value) -> Value {
                 "date": str_value(day, "date"),
                 "max": str_value(day, "maxtempC"),
                 "min": str_value(day, "mintempC"),
-                "icon": svg_icon(&code),
+                "icon": meteo_slug_wttr(&code, true),
                 "materialIcon": material_icon(&code),
             })
         })
@@ -683,8 +815,10 @@ fn parse_weather(city: &str, data: &Value) -> Value {
         "feelsLike": feels_like,
         "humidity": humidity,
         "desc": desc,
-        "icon": svg_icon(&weather_code),
+        "icon": icon_slug,
         "materialIcon": material_icon(&weather_code),
+        "latitude": latitude,
+        "longitude": longitude,
         "uvIndex": uv_index,
         "windSpeed": wind_speed,
         "windDir": wind_dir,
@@ -704,7 +838,9 @@ fn parse_weather(city: &str, data: &Value) -> Value {
         "moonPhase": moon_phase,
         "moonPhaseTR": moon_phase_tr,
         "moonPhaseImage": moon_phase_image,
+        "moonPhaseSlug": moon_phase_slug,
         "moonIllum": moon_illum,
+        "moonrise24h": moonrise24,
         "feelsLikeDesc": feels_like_desc,
         "uvLevel": uv_level,
         "uvDesc": uv_desc,
@@ -712,7 +848,6 @@ fn parse_weather(city: &str, data: &Value) -> Value {
         "rainLevel": rain_level,
         "rainDesc": rain_desc,
         "humidityDesc": humidity_desc,
-        "longitude": longitude,
         "sunProgress": sun_progress,
         "isDay": is_day,
         "nightProgress": night_progress,
@@ -839,23 +974,6 @@ fn translate_wind_dir(dir: &str) -> String {
     }
 }
 
-fn svg_icon(code: &str) -> String {
-    let name = match code {
-        "113" => "weather-sunny.svg",
-        "116" => "weather-partly-cloudy.svg",
-        "119" | "122" => "weather-cloudy.svg",
-        "143" | "248" | "260" => "weather-fog.svg",
-        "176" | "263" | "266" | "293" | "296" | "299" | "302" | "305" | "308"
-        | "353" | "356" | "359" | "362" | "365" | "368" | "371" => "weather-rainy.svg",
-        "179" | "182" | "185" | "227" | "230" | "323" | "326" | "329" | "332"
-        | "335" | "338" => "weather-snowy.svg",
-        "200" | "386" | "389" | "392" | "395" => "weather-lightning.svg",
-        "311" | "314" | "317" | "350" | "374" | "377" => "weather-snowy-rainy.svg",
-        _ => "weather-cloudy.svg",
-    };
-    name.to_string()
-}
-
 fn material_icon(code: &str) -> String {
     let name = match code {
         "113" => "clear_day",
@@ -901,6 +1019,20 @@ fn moon_phase_image(phase: &str) -> String {
         _ => "dolunay.png",
     }
     .to_string()
+}
+
+fn moon_phase_slug(phase: &str) -> &'static str {
+    match phase {
+        "new moon" => "moon-new",
+        "waxing crescent" => "moon-waxing-crescent",
+        "first quarter" => "moon-first-quarter",
+        "waxing gibbous" => "moon-waxing-gibbous",
+        "full moon" => "moon-full",
+        "waning gibbous" => "moon-waning-gibbous",
+        "last quarter" => "moon-last-quarter",
+        "waning crescent" => "moon-waning-crescent",
+        _ => "moon-full",
+    }
 }
 
 pub async fn handle(weather: &Arc<Weather>, cmd: &str, args: &Value) {
