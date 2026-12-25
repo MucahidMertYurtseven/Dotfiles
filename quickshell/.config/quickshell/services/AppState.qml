@@ -29,10 +29,10 @@ QtObject {
     function controlCenterPageHeight(page) {
         switch (page) {
             case "home": return 256
-            case "power": return 290
+            case "power": return 312
             case "battery": return 324
             case "brightness": return 244
-            case "volume": return 360
+            case "volume": return 356
             default: return 360
         }
     }

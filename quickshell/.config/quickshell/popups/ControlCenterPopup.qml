@@ -73,8 +73,6 @@ Item {
                 : (NetworkService.btEnabled ? NetworkService.btDevicesSorted : [])
             var n = list ? list.length : 0
             var base = 146 + Math.max(0, Math.min(n, 4)) * 52
-            if (n > 1)
-                base += (Math.min(n, 4) - 1) * 6
             if (key === "wifi" && root.wifiPasswordMode)
                 base += 38
             return Math.max(240, Math.min(360, base))
@@ -728,15 +726,14 @@ Item {
         property string action: ""
         property bool armed: false
         property bool danger: false
+        property bool showSeparator: false
         readonly property bool dangerHover: danger && prMouse.containsMouse && !armed
-        Layout.fillWidth: true
-        Layout.preferredHeight: 40
-        radius: 14
+        width: parent ? parent.width : 100
+        height: 40
+        radius: 0
         color: pr.armed ? root.accent
-            : (pr.dangerHover ? "#241719" : (prMouse.containsMouse ? root.hover : root.card))
-        border.color: pr.armed ? root.accent
-            : (pr.dangerHover ? "#66FF453A" : root.border)
-        border.width: 1
+            : (prMouse.containsMouse ? "#1D1D20" : "transparent")
+        border.width: 0
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 6
@@ -771,6 +768,14 @@ Item {
                 font.bold: true
                 font.family: root.fontFamily
             }
+        }
+        Rectangle {
+            visible: pr.showSeparator
+            anchors.bottom: parent.bottom
+            x: 40
+            width: Math.max(0, parent.width - 40 - 10)
+            height: 1
+            color: "#1F1F22"
         }
         MouseArea {
             id: prMouse
@@ -1221,15 +1226,21 @@ Item {
                 }
             }
 
-            Item {
+            Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                radius: 14
+                color: root.card
+                border.color: root.border
+                border.width: 1
+                clip: true
 
                 ListView {
                     id: wifiList
                     anchors.fill: parent
+                    anchors.margins: 1
                     clip: true
-                    spacing: 6
+                    spacing: 0
                     model: NetworkService.wifiNetworksSorted
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar {
@@ -1240,14 +1251,24 @@ Item {
                             color: root.mutedColor; opacity: 0.55
                         }
                     }
-                    delegate: Rectangle {
+                    delegate: Item {
                         id: wifiRow
                         width: wifiList.width
                         height: 52
-                        radius: 14
-                        color: wifiRowMouse.containsMouse ? root.hover : root.card
-                        border.color: root.border
-                        border.width: 1
+                        HoverHandler { id: wifiRowHover }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: wifiRowHover.hovered ? "#1D1D20" : "transparent"
+                        }
+                        Rectangle {
+                            x: 34
+                            anchors.bottom: parent.bottom
+                            width: Math.max(0, parent.width - 34 - 10)
+                            height: 1
+                            color: "#1F1F22"
+                            visible: index < wifiList.count - 1
+                        }
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 10
@@ -1279,18 +1300,25 @@ Item {
                                     font.family: root.fontFamily
                                 }
                             }
+                            TrashSlot {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 24
+                                Layout.alignment: Qt.AlignVCenter
+                                shown: modelData.known
+                                onClicked: NetworkService.forgetWifi(modelData)
+                            }
                             Rectangle {
                                 height: 24
                                 radius: 12
                                 width: wifiAction.implicitWidth + 16
-                                color: "#1E1E20"
-                                border.color: root.border
+                                color: "#1A1A1D"
+                                border.color: "#303033"
                                 border.width: 1
                                 Text {
                                     id: wifiAction
                                     anchors.centerIn: parent
                                     text: modelData.connected ? "Kes" : "Bağlan"
-                                    color: root.textColor
+                                    color: "#E6E6E6"
                                     font.pixelSize: 10
                                     font.family: root.fontFamily
                                 }
@@ -1304,13 +1332,6 @@ Item {
                                             root._wifiClick(modelData)
                                     }
                                 }
-                            }
-                            TrashSlot {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 24
-                                Layout.alignment: Qt.AlignVCenter
-                                shown: modelData.known
-                                onClicked: NetworkService.forgetWifi(modelData)
                             }
                         }
                         MouseArea {
@@ -1514,15 +1535,21 @@ Item {
                 }
             }
 
-            Item {
+            Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                radius: 14
+                color: root.card
+                border.color: root.border
+                border.width: 1
+                clip: true
 
                 ListView {
                     id: btList
                     anchors.fill: parent
+                    anchors.margins: 1
                     clip: true
-                    spacing: 6
+                    spacing: 0
                     model: NetworkService.btEnabled ? NetworkService.btDevicesSorted : []
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar {
@@ -1533,14 +1560,24 @@ Item {
                             color: root.mutedColor; opacity: 0.55
                         }
                     }
-                    delegate: Rectangle {
+                    delegate: Item {
                         id: btRow
                         width: btList.width
                         height: 52
-                        radius: 14
-                        color: btRowMouse.containsMouse ? root.hover : root.card
-                        border.color: root.border
-                        border.width: 1
+                        HoverHandler { id: btRowHover }
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: btRowHover.hovered ? "#1D1D20" : "transparent"
+                        }
+                        Rectangle {
+                            x: 34
+                            anchors.bottom: parent.bottom
+                            width: Math.max(0, parent.width - 34 - 10)
+                            height: 1
+                            color: "#1F1F22"
+                            visible: index < btList.count - 1
+                        }
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 10
@@ -1576,18 +1613,25 @@ Item {
                                     font.family: root.fontFamily
                                 }
                             }
+                            TrashSlot {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 24
+                                Layout.alignment: Qt.AlignVCenter
+                                shown: modelData.paired
+                                onClicked: NetworkService.forgetBt(modelData)
+                            }
                             Rectangle {
                                 height: 24
                                 radius: 12
                                 width: btAction.implicitWidth + 16
-                                color: "#1E1E20"
-                                border.color: root.border
+                                color: "#1A1A1D"
+                                border.color: "#303033"
                                 border.width: 1
                                 Text {
                                     id: btAction
                                     anchors.centerIn: parent
                                     text: modelData.connected ? "Kes" : "Bağlan"
-                                    color: root.textColor
+                                    color: "#E6E6E6"
                                     font.pixelSize: 10
                                     font.family: root.fontFamily
                                 }
@@ -1596,13 +1640,6 @@ Item {
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: NetworkService.connectBt(modelData)
                                 }
-                            }
-                            TrashSlot {
-                                Layout.preferredWidth: 20
-                                Layout.preferredHeight: 24
-                                Layout.alignment: Qt.AlignVCenter
-                                shown: modelData.paired
-                                onClicked: NetworkService.forgetBt(modelData)
                             }
                         }
                         MouseArea {
@@ -2059,9 +2096,12 @@ Item {
                 ListView {
                     id: appList
                     anchors.fill: parent
-                    anchors.margins: 8
+                    anchors.topMargin: 8
+                    anchors.bottomMargin: 8
+                    anchors.leftMargin: 8
+                    anchors.rightMargin: 8
                     clip: true
-                    spacing: 6
+                    spacing: 0
                     model: AudioService.appStreams
                     boundsBehavior: Flickable.StopAtBounds
                     ScrollBar.vertical: ScrollBar {
@@ -2075,7 +2115,7 @@ Item {
                     delegate: Item {
                         id: appRow
                         width: appList.width
-                        height: 42
+                        height: 48
                         readonly property bool appMuted: modelData && modelData.audio
                             ? modelData.audio.muted === true : false
                         readonly property real appVol: modelData && modelData.audio
@@ -2141,6 +2181,14 @@ Item {
                             maxValue: 1
                             value: appRow.appVol
                             onMoved: (v) => AudioService.setAppVolume(modelData, v)
+                        }
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 1
+                            color: "#1F1F22"
+                            visible: index < appList.count - 1
                         }
                     }
                 }
@@ -2647,36 +2695,87 @@ Item {
             anchors.rightMargin: 14
             anchors.topMargin: 54
             anchors.bottomMargin: 14
-            spacing: 5
+            spacing: 6
 
-            PowerRow {
-                iconFile: "system-lock-screen-symbolic.svg"
-                labelText: "Ekranı Kilitle"
-                action: "lock"
+            Text {
+                text: "OTURUM"
+                color: root.mutedColor
+                font.pixelSize: 9
+                font.bold: true
+                font.letterSpacing: 0.4
+                font.family: root.fontFamily
             }
-            PowerRow {
-                iconFile: "system-suspend-symbolic.svg"
-                labelText: "Uyku Modu"
-                action: "suspend"
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 120
+                radius: 14
+                color: root.card
+                border.color: root.border
+                border.width: 1
+                clip: true
+
+                Column {
+                    anchors.fill: parent
+                    spacing: 0
+
+                    PowerRow {
+                        iconFile: "system-lock-screen-symbolic.svg"
+                        labelText: "Ekranı Kilitle"
+                        action: "lock"
+                        showSeparator: true
+                    }
+                    PowerRow {
+                        iconFile: "system-suspend-symbolic.svg"
+                        labelText: "Uyku Modu"
+                        action: "suspend"
+                        showSeparator: true
+                    }
+                    PowerRow {
+                        iconFile: "system-log-out-symbolic.svg"
+                        labelText: "Oturumu Kapat"
+                        action: "logout"
+                        armed: root.armedAction === "logout"
+                    }
+                }
             }
-            PowerRow {
-                iconFile: "system-log-out-symbolic.svg"
-                labelText: "Oturumu Kapat"
-                action: "logout"
-                armed: root.armedAction === "logout"
+
+            Text {
+                text: "SİSTEM"
+                color: root.mutedColor
+                font.pixelSize: 9
+                font.bold: true
+                font.letterSpacing: 0.4
+                font.family: root.fontFamily
             }
-            PowerRow {
-                iconFile: "system-reboot-symbolic.svg"
-                labelText: "Yeniden Başlat"
-                action: "reboot"
-                armed: root.armedAction === "reboot"
-            }
-            PowerRow {
-                iconFile: "system-shutdown-symbolic.svg"
-                labelText: "Bilgisayarı Kapat"
-                action: "poweroff"
-                armed: root.armedAction === "poweroff"
-                danger: true
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 80
+                radius: 14
+                color: root.card
+                border.color: root.border
+                border.width: 1
+                clip: true
+
+                Column {
+                    anchors.fill: parent
+                    spacing: 0
+
+                    PowerRow {
+                        iconFile: "system-reboot-symbolic.svg"
+                        labelText: "Yeniden Başlat"
+                        action: "reboot"
+                        armed: root.armedAction === "reboot"
+                        danger: true
+                        showSeparator: true
+                    }
+                    PowerRow {
+                        iconFile: "system-shutdown-symbolic.svg"
+                        labelText: "Bilgisayarı Kapat"
+                        action: "poweroff"
+                        armed: root.armedAction === "poweroff"
+                        danger: true
+                    }
+                }
             }
         }
     }
