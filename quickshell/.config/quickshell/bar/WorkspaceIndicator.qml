@@ -25,7 +25,7 @@ Rectangle {
     }
 
     height: 32
-    width: wsRow.width + 28
+    width: wsRow.width + 20
     Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
     color: "#0A0A0C"
     radius: height / 2
@@ -36,35 +36,47 @@ Rectangle {
     Row {
         id: wsRow
         anchors.centerIn: parent
-        spacing: 10
+        spacing: 2
 
         Repeater {
             model: root.workspaces
 
-            Rectangle {
-                id: wsDot
+            Item {
+                id: wsItem
                 required property var modelData
                 property var ws: modelData
                 property bool isActive: ws ? ws.active : false
                 property bool isUrgent: ws ? ws.urgent : false
-                // Hepsi açık gri; sadece aktif workspace beyaz pill
-                width: isActive ? 28 : 10
-                height: 10
-                radius: 5
-                color: isUrgent
-                    ? (theme ? theme.warn : "#E6E6E6")
-                    : isActive
-                        ? (theme ? theme.accentBright : "#ffffff")
-                        : (theme ? theme.hover : "#1C1C1E")
+                // Görsel nokta aynı kalır; tıklama alanı kapsül yüksekliğinin
+                // tamamı ve noktanın iki yanındaki boşluğu kapsar.
+                width: wsDot.width + 8
+                height: 32
 
-                Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-                Behavior on color { ColorAnimation { duration: 200 } }
+                Rectangle {
+                    id: wsDot
+                    anchors.centerIn: parent
+                    width: wsItem.isActive ? 28 : 10
+                    height: 10
+                    radius: 5
+                    color: wsItem.isUrgent
+                        ? (theme ? theme.warn : "#E6E6E6")
+                        : wsItem.isActive
+                            ? (theme ? theme.accentBright : "#ffffff")
+                            : (wsMouse.containsMouse ? "#35353B" : (theme ? theme.hover : "#1C1C1E"))
+
+                    Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                    Behavior on color { ColorAnimation { duration: 200 } }
+                }
 
                 MouseArea {
+                    id: wsMouse
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
                     hoverEnabled: true
-                    onClicked: if (wsDot.ws) wsDot.ws.activate()
+                    onClicked: {
+                        if (wsItem.ws)
+                            wsItem.ws.activate()
+                    }
                 }
             }
         }
