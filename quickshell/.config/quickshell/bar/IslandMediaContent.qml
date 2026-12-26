@@ -547,21 +547,23 @@ Item {
             AlbumCover {
                 id: soloCover
                 x: (parent.width - width) / 2
-                y: root.wideMode ? 20 : 14
-                width: root.wideMode ? 406 : 196
-                height: root.wideMode ? 228 : 196
+                // Kare kapakta sözlü modun sol bloğuyla aynı dikey denge:
+                // tutamaç ile alt kontrol şeridi arasında ortalı durur.
+                y: root.wideMode ? 20 : 25
+                width: root.wideMode ? 406 : 212
+                height: root.wideMode ? 228 : 212
                 wide: root.wideMode
                 source: root.cover
             }
             Text {
                 x: 24
-                y: root.wideMode ? 258 : 224
+                y: root.wideMode ? 258 : 249
                 width: parent.width - 48
-                height: 26
+                height: root.wideMode ? 26 : 24
                 text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
                 color: "#FFFFFF"
                 font.family: root.theme ? root.theme.fontFamily : "Inter"
-                font.pixelSize: 17
+                font.pixelSize: root.wideMode ? 17 : 16
                 font.weight: Font.DemiBold
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -569,9 +571,9 @@ Item {
             }
             Text {
                 x: 24
-                y: root.wideMode ? 280 : 252
+                y: root.wideMode ? 280 : 275
                 width: parent.width - 48
-                height: 20
+                height: root.wideMode ? 20 : 18
                 text: root.hasPlayer
                     ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
                     : "Bir oynatıcı başlat"
