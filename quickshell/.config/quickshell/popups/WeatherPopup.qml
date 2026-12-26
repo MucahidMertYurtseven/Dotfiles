@@ -12,6 +12,7 @@ Item {
     property Item theme: null
     property bool open: false
     property bool islandMode: false
+    property bool islandVisible: true
     property alias islandPage: weatherIslandContent.page
 
     implicitWidth: popupItem.width
@@ -22,19 +23,21 @@ Item {
         width: root.islandMode ? 640 : 620
         implicitHeight: root.islandMode
             ? 360
-            : Math.min(650, mainLayout.implicitHeight + 0)
+            : Math.min(650, (mainLoader.item ? mainLoader.item.implicitHeight : 0))
         color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#0A0A0C")
         radius: root.islandMode ? 0 : (theme ? theme.popupRadius : 24)
         border.color: theme ? theme.border : "#262628"
         border.width: root.islandMode ? 0 : 1
         clip: true
 
-        RowLayout {
-            id: mainLayout
+        Loader {
+            id: mainLoader
             anchors.fill: parent
-            anchors.margins: 0
-            spacing: 0
-            visible: !root.islandMode
+            active: !root.islandMode
+            sourceComponent: RowLayout {
+                anchors.fill: parent
+                anchors.margins: 0
+                spacing: 0
 
             // ==========================================
             // SOL SÜTUN: Genel Durum ve Döngüler (%40)
@@ -103,12 +106,14 @@ Item {
                     Item { Layout.preferredHeight: 12 } // bottom margin equiv
                 }
             }
+            }
         }
 
         WeatherIslandContent {
             id: weatherIslandContent
             anchors.fill: parent
             visible: root.islandMode
+            islandVisible: root.islandVisible
             theme: root.theme
         }
     }

@@ -16,6 +16,7 @@ Item {
     id: root
     property Item theme: null
     property int page: 0
+    property bool islandVisible: true
     property int hourlyMode: 0   // 0 Durum, 1 Yağış, 2 Rüzgar
     readonly property real cardSize: 144
     readonly property real slotW: 78
@@ -1308,6 +1309,7 @@ Item {
                             width: 20; height: 20; radius: 10
                             color: "#55E4E4E8"
                             SequentialAnimation on opacity {
+                                running: root.islandVisible && root.pageVisible(1)
                                 loops: Animation.Infinite
                                 NumberAnimation { from: 0.55; to: 0.15; duration: 1400; easing.type: Easing.InOutQuad }
                                 NumberAnimation { from: 0.15; to: 0.55; duration: 1400; easing.type: Easing.InOutQuad }

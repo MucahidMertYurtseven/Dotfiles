@@ -33,6 +33,13 @@ Item {
     property int _mainDir: 1
     property bool _mainAnimating: false
     property int _pendingMainDir: 0
+    property int _pendingMainDelta: 0
+    property bool _preloadWeather: false
+    property bool _preloadCalendar: false
+    property bool _preloadMedia: false
+    property bool _preloadReady: false
+    property bool _keepWeather: false
+    property bool _keepCalendar: false
 
     readonly property string activeName: isPopupScreen ? AppState.activePopup : ""
     readonly property bool expanded: activeName === "calendar"
@@ -126,14 +133,61 @@ Item {
         if (name === "island-media") return 2
         return -1
     }
+    function _islandPageName(index) {
+        if (index === 0) return "island-weather"
+        if (index === 1) return "calendar"
+        if (index === 2) return "island-media"
+        return ""
+    }
     function _navigateIslandPage(delta) {
         var idx = root._islandOrderIndex(root.activeName)
         if (idx < 0) return
+        // Geçiş sürerken ara durumdan sıçramamak için isteği sıraya al.
+        if (root._mainAnimating) {
+            root._pendingMainDelta = delta
+            return
+        }
         var next = (idx + delta + 3) % 3
         root._pendingMainDir = delta
         if (next === 0) root.weatherClicked()
         else if (next === 1) root.clockClicked()
         else root.mediaClicked()
+    }
+    function _preloadPage(name) {
+        if (name === "island-weather") root._preloadWeather = true
+        else if (name === "calendar") root._preloadCalendar = true
+        else if (name === "island-media") root._preloadMedia = true
+    }
+    function _startPreload() {
+        var idx = root._islandOrderIndex(root.activeName)
+        if (!root.expanded || idx < 0) return
+        // Görünen sayfa zaten yüklü; diğerleri açılış animasyonu bitince
+        // boşta hazırlanır (geçişlerde bileşen yaratma donması olmasın).
+        root._preloadPage(root.activeName)
+        if (!root._preloadReady && !preloadDelay.running)
+            preloadDelay.restart()
+    }
+    function _preloadNextMissing() {
+        if (!root._preloadWeather) root._preloadWeather = true
+        else if (!root._preloadCalendar) root._preloadCalendar = true
+        else if (!root._preloadMedia) root._preloadMedia = true
+    }
+    Timer {
+        id: preloadDelay
+        interval: 420
+        repeat: false
+        onTriggered: {
+            if (root.expanded)
+                root._preloadReady = true
+        }
+    }
+    Timer {
+        id: preloadTimer
+        interval: 90
+        repeat: true
+        running: root.expanded && root._preloadReady && !root._mainAnimating
+            && !(root._preloadWeather && root._preloadCalendar && root._preloadMedia)
+        onTriggered: root._preloadNextMissing()
     }
     function _mainX(key) {
         if (!root._mainAnimating)
@@ -169,6 +223,11 @@ Item {
             root._mainFrom = ""
             root._mainProgress = 1
             root._mainAnimating = false
+            if (root._pendingMainDelta !== 0) {
+                var delta = root._pendingMainDelta
+                root._pendingMainDelta = 0
+                Qt.callLater(function() { root._navigateIslandPage(delta) })
+            }
         }
     }
     function _navigateIslandSubpage(delta) {
@@ -226,9 +285,16 @@ Item {
     onExpandedChanged: {
         if (expanded) {
             contentDelay.restart()
+            _startPreload()
         } else {
             contentDelay.stop()
             _contentVisible = false
+            preloadDelay.stop()
+            _preloadReady = false
+            _preloadWeather = false
+            _preloadCalendar = false
+            _preloadMedia = false
+            _pendingMainDelta = 0
         }
     }
 
@@ -495,12 +561,15 @@ Item {
                         x: root._mainX("calendar")
                         opacity: root._mainOpacity("calendar")
                         visible: root._mainVisible("calendar")
-                        active: root.expanded && (root.activeName === "calendar"
-                            || (root._mainAnimating && root._mainFrom === "calendar"))
+                        active: (root.expanded && (root.activeName === "calendar"
+                            || root._preloadCalendar
+                            || (root._mainAnimating && root._mainFrom === "calendar")))
+                            || (root.isPopupScreen && root._keepCalendar)
                         sourceComponent: CalendarPopup {
                             theme: root.theme
                             open: true
                         }
+                        onLoaded: root._keepCalendar = true
                     }
 
                     Loader {
@@ -512,6 +581,7 @@ Item {
                         opacity: root._mainOpacity("island-media")
                         visible: root._mainVisible("island-media")
                         active: root.expanded && (root.activeName === "island-media"
+                            || root._preloadMedia
                             || (root._mainAnimating && root._mainFrom === "island-media"))
                         sourceComponent: IslandMediaContent {
                             theme: root.theme
@@ -528,13 +598,18 @@ Item {
                         x: root._mainX("island-weather")
                         opacity: root._mainOpacity("island-weather")
                         visible: root._mainVisible("island-weather")
-                        active: root.expanded && (root.activeName === "island-weather"
-                            || (root._mainAnimating && root._mainFrom === "island-weather"))
+                        active: (root.expanded && (root.activeName === "island-weather"
+                            || root._preloadWeather
+                            || (root._mainAnimating && root._mainFrom === "island-weather")))
+                            || (root.isPopupScreen && root._keepWeather)
                         sourceComponent: WeatherPopup {
                             theme: root.theme
                             open: true
                             islandMode: true
+                            islandVisible: root.expanded && (root.activeName === "island-weather"
+                                || (root._mainAnimating && root._mainFrom === "island-weather"))
                         }
+                        onLoaded: root._keepWeather = true
                     }
                 }
 
@@ -674,6 +749,10 @@ Item {
         else if (activeName === "calendar") face = 0
         else if (activeName === "island-weather") face = 2
         if (root.expanded) {
+            if (root._islandOrderIndex(activeName) >= 0)
+                root._startPreload()
+            if (!root._mainAnimating)
+                root._pendingMainDelta = 0
             root.faceSelected(root.face)
             if (activeName === "island-weather" || activeName === "island-media"
                     || activeName === "calendar") {
