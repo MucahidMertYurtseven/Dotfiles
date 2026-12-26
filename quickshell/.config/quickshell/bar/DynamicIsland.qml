@@ -567,7 +567,8 @@ Item {
                             || (root.isPopupScreen && root._keepCalendar)
                         sourceComponent: CalendarPopup {
                             theme: root.theme
-                            open: true
+                            open: root.expanded && (root.activeName === "calendar"
+                                || (root._mainAnimating && root._mainFrom === "calendar"))
                         }
                         onLoaded: root._keepCalendar = true
                     }

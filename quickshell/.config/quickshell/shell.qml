@@ -92,6 +92,8 @@ ShellRoot {
             target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
         if (!target && Quickshell.screens.length > 0)
             target = Quickshell.screens[0].name
+        if (name === "controlcenter")
+            root._controlCenterScreen = target
         if (AppState.activePopup === name && AppState.popupScreen === target) {
             AppState.activePopup = ""
             return
@@ -151,6 +153,8 @@ ShellRoot {
 
     // Ada kapalıyken hangi ana sayfanın açılacağını ekran başına hatırla.
     property var _islandFaces: ({})
+    // Kontrol Merkezi yalnızca açıldığı ekranda (tek kopya) yüklü tutulur.
+    property string _controlCenterScreen: ""
     readonly property var _islandPopups: ["calendar", "island-media", "island-weather", "launcher", "wallpaper", "clipboard"]
     function _isIslandPopup(name) {
         for (var i = 0; i < root._islandPopups.length; i++)
@@ -839,7 +843,8 @@ ShellRoot {
                 Loader {
                     id: controlCenterLoader
                     anchors.fill: parent
-                    active: true
+                    active: root._controlCenterScreen !== ""
+                        && root._controlCenterScreen === modelData.name
                     sourceComponent: ControlCenterPopup {
                         visible: AppState.activePopup === "controlcenter" && AppState.popupScreen === modelData.name
                         theme: glassTheme

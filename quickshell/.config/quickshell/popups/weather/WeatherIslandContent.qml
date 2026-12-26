@@ -17,6 +17,8 @@ Item {
     property Item theme: null
     property int page: 0
     property bool islandVisible: true
+    property bool _weekLoaded: false
+    property bool _detailsLoaded: false
     property int hourlyMode: 0   // 0 Durum, 1 Yağış, 2 Rüzgar
     readonly property real cardSize: 144
     readonly property real slotW: 78
@@ -236,8 +238,9 @@ Item {
         var wx = (lon + 180) / 360 * n
         var latr = lat * Math.PI / 180
         var wy = (1 - Math.log(Math.tan(latr) + 1 / Math.cos(latr)) / Math.PI) / 2 * n
-        var mw = mapClip ? mapClip.width : 294
-        var mh = mapClip ? mapClip.height : 352
+        // Harita alanı sabit 282×300 (pageWeek içindeki mapClip ile aynı).
+        var mw = 282
+        var mh = 300
         return {
             x: mw / 2 + (wx - WeatherService.mapCenterX) * 256,
             y: mh / 2 + (wy - WeatherService.mapCenterY) * 256
@@ -1047,14 +1050,20 @@ Item {
         }
 
         // ================= SAYFA 1: 7 GÜN + HARİTA =================
-        Item {
-            id: pageWeek
+        Loader {
+            id: pageWeekLoader
             width: parent.width; height: parent.height; y: 0
             visible: root.pageVisible(1)
             enabled: root.page === 1
             opacity: root.pageOpacity(1)
             x: root.pageX(1)
             z: (root.pageAnimating && root.page === 1) ? 1 : 0
+            active: root._weekLoaded || root.pageVisible(1) || root.page === 1
+            onLoaded: Qt.callLater(function() { root._weekLoaded = true })
+            sourceComponent: Item {
+                id: pageWeek
+                width: parent ? parent.width : 640
+                height: parent ? parent.height : root.contentBottomY
 
             // 7 günlük tahmin
             Rectangle {
@@ -1415,17 +1424,25 @@ Item {
                     font.family: root._font
                 }
             }
+
+            }
         }
 
         // ================= SAYFA 2: 4×2 KARE DETAY KARTLARI =================
-        Item {
-            id: pageDetails
+        Loader {
+            id: pageDetailsLoader
             width: parent.width; height: parent.height; y: 0
             visible: root.pageVisible(2)
             enabled: root.page === 2
             opacity: root.pageOpacity(2)
             x: root.pageX(2)
             z: (root.pageAnimating && root.page === 2) ? 1 : 0
+            active: root._detailsLoaded || root.pageVisible(2) || root.page === 2
+            onLoaded: Qt.callLater(function() { root._detailsLoaded = true })
+            sourceComponent: Item {
+                id: pageDetails
+                width: parent ? parent.width : 640
+                height: parent ? parent.height : root.contentBottomY
 
             Grid {
                 x: root.sideMargin
@@ -2016,6 +2033,8 @@ Item {
                     showBar: true
                     barProgress: Math.max(0, Math.min(1, (parseFloat(WeatherService.visibility) || 0) / 10))
                 }
+            }
+
             }
         }
     }

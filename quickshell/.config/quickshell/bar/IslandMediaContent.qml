@@ -37,6 +37,10 @@ Item {
     readonly property bool plainMode: LyricsService.found && !LyricsService.synced
         && LyricsService.lines.length > 0
     readonly property bool hasLyricsView: syncedMode || plainMode
+    // Söz arayüzü ilk kez gerektiğinde yüklenir; bir kez kurulduktan sonra
+    // şarkı değişimlerinde yeniden yaratılmaz.
+    property bool _lyricsUiLoaded: false
+    property bool _soloLoaded: false
     readonly property real playRate: hasPlayer ? Math.max(0.1, player.rate || 1) : 1
 
     // Kapak gerçek oranı (yüklenen görselden); sözsüz geniş video algısı için
@@ -493,12 +497,16 @@ Item {
         width: 640; height: 300
 
         // ---- sözlü mod: sol blok (50/50, kare kapak + parça bilgisi) ----
-        Item {
-            id: leftBlock
-            visible: root.hasLyricsView
+        Loader {
+            id: leftBlockLoader
+            active: root.hasLyricsView || root._lyricsUiLoaded
             x: 16; y: 20
             width: 296; height: 278
             opacity: root.hasLyricsView ? 1 : 0
+            visible: opacity > 0
+            sourceComponent: Item {
+                width: parent ? parent.width : 296
+                height: parent ? parent.height : 278
 
             Item {
                 anchors.centerIn: parent
@@ -535,14 +543,21 @@ Item {
                     elide: Text.ElideRight
                 }
             }
+
+            }
         }
 
         // ---- sözsüz mod: geniş video (16:9) veya kare kapak ortada ----
-        Item {
-            id: soloStage
+        Loader {
+            id: soloStageLoader
             anchors.fill: parent
-            visible: !root.hasLyricsView
+            active: !root.hasLyricsView || root._soloLoaded
             opacity: root.hasLyricsView ? 0 : 1
+            visible: opacity > 0
+            onLoaded: Qt.callLater(function() { root._soloLoaded = true })
+            sourceComponent: Item {
+                width: parent ? parent.width : 640
+                height: parent ? parent.height : 300
 
             AlbumCover {
                 id: soloCover
@@ -584,17 +599,25 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }
+
+            }
         }
 
         // ---- sağ blok: kelime karaoke ----
-        Item {
-            id: lyricsContainer
+        Loader {
+            id: lyricsLoader
+            active: root.hasLyricsView || root._lyricsUiLoaded
+            onLoaded: Qt.callLater(function() { root._lyricsUiLoaded = true })
             x: 328; y: 20
             width: 296; height: 278
             opacity: root.hasLyricsView ? 1 : 0
             visible: opacity > 0
             enabled: root.hasLyricsView
             Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+            sourceComponent: Item {
+                id: lyricsContainer
+                width: parent ? parent.width : 296
+                height: parent ? parent.height : 278
 
             // Saf native metin; yumuşak alpha OpacityMask ile üst/alt 68 px fade
             Item {
@@ -1017,6 +1040,8 @@ Item {
             }
 
 
+
+            }
         }
     }
 

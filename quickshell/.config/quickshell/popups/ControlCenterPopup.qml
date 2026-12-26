@@ -142,6 +142,22 @@ Item {
             armedAction = ""
         _maybeScan()
     }
+    // Loader ilk kez oluşturulduğunda visible zaten true başlarsa
+    // onVisibleChanged sinyali gelmez; açılış akışını burada başlat.
+    Component.onCompleted: Qt.callLater(function() {
+        if (root.visible && !capsuleOpenAnim.running && !contentOpenAnim.running) {
+            root._opening = true
+            root._frameTransition = false
+            AppState.controlCenterKeyboard = false
+            BrightnessService.detectExternal()
+            root._gotoPage(root.targetSection || "home")
+            root._opening = false
+            AppState.controlCenterHeight = root.pageHeight
+            root._maybeScan()
+            root._animateOpen()
+        }
+    })
+
     onVisibleChanged: {
         if (visible) {
             _opening = true
