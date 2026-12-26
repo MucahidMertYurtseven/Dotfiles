@@ -26,6 +26,14 @@ Item {
     signal closeRequested()
     signal faceSelected(int face)
 
+    // Ana ada sayfaları arası (Hava ↔ Medya ↔ Takvim) yatay geçiş durumu
+    property string _prevActiveName: ""
+    property string _mainFrom: ""
+    property real _mainProgress: 1
+    property int _mainDir: 1
+    property bool _mainAnimating: false
+    property int _pendingMainDir: 0
+
     readonly property string activeName: isPopupScreen ? AppState.activePopup : ""
     readonly property bool expanded: activeName === "calendar"
         || activeName === "island-media"
@@ -112,18 +120,56 @@ Item {
         }
     }
     function _islandOrderIndex(name) {
+        // Yerleşim: solda Hava, ortada Takvim/Saat, sağda Medya.
         if (name === "island-weather") return 0
-        if (name === "island-media") return 1
-        if (name === "calendar") return 2
+        if (name === "calendar") return 1
+        if (name === "island-media") return 2
         return -1
     }
     function _navigateIslandPage(delta) {
         var idx = root._islandOrderIndex(root.activeName)
         if (idx < 0) return
         var next = (idx + delta + 3) % 3
+        root._pendingMainDir = delta
         if (next === 0) root.weatherClicked()
-        else if (next === 1) root.mediaClicked()
-        else root.clockClicked()
+        else if (next === 1) root.clockClicked()
+        else root.mediaClicked()
+    }
+    function _mainX(key) {
+        if (!root._mainAnimating)
+            return key === root.activeName ? 0 : root._mainDir * root.width
+        if (key === root.activeName)
+            return root._mainDir * root.width * (1 - root._mainProgress)
+        if (key === root._mainFrom)
+            return -root._mainDir * root.width * root._mainProgress
+        return root._mainDir * root.width
+    }
+    function _mainOpacity(key) {
+        if (!root._mainAnimating)
+            return key === root.activeName ? 1 : 0
+        var p = Math.max(0, Math.min(1, root._mainProgress))
+        if (key === root.activeName) return 0.55 + 0.45 * p
+        if (key === root._mainFrom) return 1.0 - 0.45 * p
+        return 0
+    }
+    function _mainVisible(key) {
+        if (root._mainAnimating)
+            return key === root.activeName || key === root._mainFrom
+        return key === root.activeName
+    }
+    NumberAnimation {
+        id: mainPageAnim
+        target: root
+        property: "_mainProgress"
+        from: 0; to: 1
+        duration: 420
+        easing.type: Easing.OutBack
+        easing.overshoot: 0.45
+        onFinished: {
+            root._mainFrom = ""
+            root._mainProgress = 1
+            root._mainAnimating = false
+        }
     }
     function _navigateIslandSubpage(delta) {
         if (root.activeName === "island-weather" && weatherIslandLoader.item) {
@@ -198,20 +244,28 @@ Item {
             + String(d.getSeconds()).padStart(2, "0")
     }
     Timer {
+        id: clockTimer
         interval: 1000
-        running: true
+        // Saniyeli saat yalnızca saat yüzü kapalıyken görünür; diğer yüzlerde
+        // ve açık adadayken boşuna tetiklenmesin.
+        running: !root.expanded && root.face === 0
         repeat: true
         triggeredOnStart: true
         onTriggered: root._tickClock()
     }
 
+
     // ---- kapalı medya mini ekolayzırı -----------------------------
     property var _bars: [3, 5, 8, 5, 3]
     property int _eqTick: 0
     Timer {
+        id: eqTimer
         interval: 120
-        running: !root.expanded && root.face === 1
+        // Sessizken/duraklatılmışken 8 Hz'lik görselleştirici çizimi yapma.
+        running: !root.expanded && root.face === 1 && root.playing
+            && Math.max(AudioLevelService.peakLeft || 0, AudioLevelService.peakRight || 0) > 0.02
         repeat: true
+        onRunningChanged: if (!running) root._bars = [3, 3, 3, 3, 3]
         onTriggered: {
             root._eqTick++
             var arr = []
@@ -428,24 +482,59 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: 200 } }
                 visible: root.expanded || opacity > 0
 
-                Loader {
-                    id: calendarLoader
+                Item {
+                    id: mainPages
                     anchors.fill: parent
-                    active: root.expanded && root.activeName === "calendar"
-                    sourceComponent: CalendarPopup {
-                        theme: root.theme
-                        open: true
-                    }
-                }
+                    clip: true
 
-                Loader {
-                    id: mediaLoader
-                    anchors.fill: parent
-                    active: root.expanded && root.activeName === "island-media"
-                    sourceComponent: IslandMediaContent {
-                        theme: root.theme
-                        expanded: root.expanded && root.activeName === "island-media"
-                        onCloseRequested: root.closeRequested()
+                    Loader {
+                        id: calendarLoader
+                        width: parent.width
+                        height: parent.height
+                        y: 0
+                        x: root._mainX("calendar")
+                        opacity: root._mainOpacity("calendar")
+                        visible: root._mainVisible("calendar")
+                        active: root.expanded && (root.activeName === "calendar"
+                            || (root._mainAnimating && root._mainFrom === "calendar"))
+                        sourceComponent: CalendarPopup {
+                            theme: root.theme
+                            open: true
+                        }
+                    }
+
+                    Loader {
+                        id: mediaLoader
+                        width: parent.width
+                        height: parent.height
+                        y: 0
+                        x: root._mainX("island-media")
+                        opacity: root._mainOpacity("island-media")
+                        visible: root._mainVisible("island-media")
+                        active: root.expanded && (root.activeName === "island-media"
+                            || (root._mainAnimating && root._mainFrom === "island-media"))
+                        sourceComponent: IslandMediaContent {
+                            theme: root.theme
+                            expanded: root.expanded
+                            onCloseRequested: root.closeRequested()
+                        }
+                    }
+
+                    Loader {
+                        id: weatherIslandLoader
+                        width: parent.width
+                        height: parent.height
+                        y: 0
+                        x: root._mainX("island-weather")
+                        opacity: root._mainOpacity("island-weather")
+                        visible: root._mainVisible("island-weather")
+                        active: root.expanded && (root.activeName === "island-weather"
+                            || (root._mainAnimating && root._mainFrom === "island-weather"))
+                        sourceComponent: WeatherPopup {
+                            theme: root.theme
+                            open: true
+                            islandMode: true
+                        }
                     }
                 }
 
@@ -458,17 +547,6 @@ Item {
                         open: true
                     }
                     onLoaded: launcherFocusTimer.restart()
-                }
-
-                Loader {
-                    id: weatherIslandLoader
-                    anchors.fill: parent
-                    active: root.expanded && root.activeName === "island-weather"
-                    sourceComponent: WeatherPopup {
-                        theme: root.theme
-                        open: true
-                        islandMode: true
-                    }
                 }
 
                 Loader {
@@ -566,10 +644,32 @@ Item {
 
     // Açıkken medya tıklamasında yüz medya kalsın
     onFaceChanged: {
+        if (root.face === 0) root._tickClock()
         if (!root.expanded)
             root.faceSelected(root.face)
     }
     onActiveNameChanged: {
+        var oldActive = root._prevActiveName
+        root._prevActiveName = activeName
+        var oldIndex = root._islandOrderIndex(oldActive)
+        var newIndex = root._islandOrderIndex(activeName)
+        if (root.expanded && oldIndex >= 0 && newIndex >= 0 && oldActive !== activeName) {
+            var dir = root._pendingMainDir
+            if (dir === 0)
+                dir = newIndex === (oldIndex + 1) % 3 ? 1 : -1
+            root._pendingMainDir = 0
+            root._mainFrom = oldActive
+            root._mainDir = dir
+            root._mainProgress = 0
+            root._mainAnimating = true
+            mainPageAnim.restart()
+        } else {
+            root._pendingMainDir = 0
+            mainPageAnim.stop()
+            root._mainFrom = ""
+            root._mainProgress = 1
+            root._mainAnimating = false
+        }
         if (activeName === "island-media") face = 1
         else if (activeName === "calendar") face = 0
         else if (activeName === "island-weather") face = 2
