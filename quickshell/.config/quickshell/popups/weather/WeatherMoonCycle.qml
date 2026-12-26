@@ -17,7 +17,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 125
         radius: 16
-        color: theme ? theme.bgPopup : "#0A0A0C"
+        color: theme ? theme.bgPopup : "#000000"
         border.color: theme ? theme.border : "#262628"; border.width: 1
         clip: true
 

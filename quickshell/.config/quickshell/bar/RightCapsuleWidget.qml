@@ -123,7 +123,7 @@ Item {
     Rectangle {
         id: capsule
         anchors.fill: parent
-        color: "#0A0A0C"
+        color: "#000000"
         radius: height / 2
         border.color: "#2a2a2e"
         border.width: 1

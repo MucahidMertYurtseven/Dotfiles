@@ -241,10 +241,10 @@ fn default_palette() -> HashMap<String, String> {
 /// Duvar kağıdı rengi buraya asla karışmaz.
 fn mono_palette() -> HashMap<String, String> {
     [
-        ("bgDark", "#0A0A0C"),
-        ("bgBar", "#0A0A0C"),
-        ("bgPopup", "#0A0A0C"),
-        ("bgPopupBlur", "#0A0A0C"),
+        ("bgDark", "#000000"),
+        ("bgBar", "#000000"),
+        ("bgPopup", "#000000"),
+        ("bgPopupBlur", "#000000"),
         ("text", "#D4D4D4"),
         ("textBright", "#F2F2F2"),
         ("textMuted", "#909092"),

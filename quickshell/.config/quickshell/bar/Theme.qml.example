@@ -4,10 +4,10 @@
 import QtQuick
 
 QtObject {
-    readonly property color bgDark:      "#0A0A0C"
-    readonly property color bgBar:       "#0A0A0C"
-    readonly property color bgPopup:     "#0A0A0C"
-    readonly property color bgPopupBlur: "#0A0A0C"
+    readonly property color bgDark:      "#000000"
+    readonly property color bgBar:       "#000000"
+    readonly property color bgPopup:     "#000000"
+    readonly property color bgPopupBlur: "#000000"
     readonly property color text:        "#D4D4D4"
     readonly property color textBright:  "#F2F2F2"
     readonly property color textMuted:   "#909092"
@@ -22,8 +22,8 @@ QtObject {
     readonly property color green:       "#E6E6E6"
 
     // Wallpaper picker semantic aliases
-    readonly property color base:     "#0A0A0C"
-    readonly property color mantle:   "#0A0A0C"
+    readonly property color base:     "#000000"
+    readonly property color mantle:   "#000000"
     readonly property color surface1: "#131315"
     readonly property color surface2: "#1C1C1E"
 

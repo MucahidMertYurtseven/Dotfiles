@@ -36,7 +36,7 @@ Item {
     readonly property color brightColor: theme ? theme.textBright : "#FFFFFF"
     readonly property color mutedColor: theme ? theme.textMuted : "#9A9AA4"
     readonly property color accentColor: theme ? theme.accentBright : "#FFFFFF"
-    readonly property color bgColor: theme ? theme.bgDark : "#0A0A0C"
+    readonly property color bgColor: theme ? theme.bgDark : "#000000"
     readonly property string fontFamily: theme ? theme.fontFamily : "Inter"
 
     onActiveChanged: {

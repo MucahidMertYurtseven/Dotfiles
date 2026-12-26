@@ -24,7 +24,7 @@ Item {
         implicitHeight: root.islandMode
             ? 360
             : Math.min(650, (mainLoader.item ? mainLoader.item.implicitHeight : 0))
-        color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#0A0A0C")
+        color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#000000")
         radius: root.islandMode ? 0 : (theme ? theme.popupRadius : 24)
         border.color: theme ? theme.border : "#262628"
         border.width: root.islandMode ? 0 : 1

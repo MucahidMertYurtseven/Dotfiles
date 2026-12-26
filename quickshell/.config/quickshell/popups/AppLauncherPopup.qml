@@ -19,7 +19,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: theme ? theme.bgPopupBlur : "#0A0A0C"
+        color: theme ? theme.bgPopupBlur : "#000000"
         radius: theme ? theme.popupRadius : 12
         border.color: theme ? theme.border : "#262628"
         border.width: 1

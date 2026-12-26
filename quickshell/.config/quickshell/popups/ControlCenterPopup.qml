@@ -880,7 +880,7 @@ Item {
             width: parent.width
             height: root.pageHeight
             radius: 20
-            color: "#0A0A0C"
+            color: "#000000"
             border.color: root.border
             border.width: 1
             clip: true

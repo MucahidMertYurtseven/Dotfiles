@@ -353,7 +353,7 @@ Item {
         id: bg
         anchors.fill: parent
         radius: root.cornerRadius
-        color: "#0A0A0C"
+        color: "#000000"
         border.color: root.expanded ? "#222226" : "#2a2a2e"
         border.width: 1
         clip: true

@@ -70,7 +70,7 @@ Item {
         summary: root.summary
         body: root.body
         urgency: root.urgency
-        cardColor: root.theme ? root.theme.bgPopupBlur : "#0A0A0C"
+        cardColor: root.theme ? root.theme.bgPopupBlur : "#000000"
         cornerRadius: 12
         hoverHighlight: false
         bodyMaxLines: 1

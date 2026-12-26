@@ -34,10 +34,10 @@ ShellRoot {
         id: glassTheme
         visible: false
 
-        readonly property color bgDark: "#0A0A0C"
-        readonly property color bgBar: "#0A0A0C"
-        readonly property color bgPopup: "#0A0A0C"
-        readonly property color bgPopupBlur: "#0A0A0C"
+        readonly property color bgDark: "#000000"
+        readonly property color bgBar: "#000000"
+        readonly property color bgPopup: "#000000"
+        readonly property color bgPopupBlur: "#000000"
         readonly property color text: "#D4D4D4"
         readonly property color textBright: "#F2F2F2"
         readonly property color textMuted: "#909092"

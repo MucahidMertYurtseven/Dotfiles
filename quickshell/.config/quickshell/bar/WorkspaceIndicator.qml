@@ -27,7 +27,7 @@ Rectangle {
     height: 32
     width: wsRow.width + 20
     Behavior on width { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
-    color: "#0A0A0C"
+    color: "#000000"
     radius: height / 2
     border.color: "#2a2a2e"
     border.width: 1
