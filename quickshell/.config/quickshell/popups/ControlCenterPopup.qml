@@ -368,9 +368,8 @@ Item {
         target: root
         property: "_pageProgress"
         from: 0; to: 1
-        duration: 420
-        easing.type: Easing.OutBack
-        easing.overshoot: 0.45
+        duration: 380
+        easing.type: Easing.OutQuint
         onFinished: {
             root._pageFrom = root.page
             root._pageAnimating = false
@@ -887,8 +886,8 @@ Item {
 
             Behavior on height {
                 NumberAnimation {
-                    duration: root._frameTransition ? 420 : 400
-                    easing.type: Easing.OutBack
+                    duration: root._frameTransition ? 380 : 400
+                    easing.type: root._frameTransition ? Easing.OutQuint : Easing.OutBack
                     easing.overshoot: root._frameTransition ? 0.45 : 1.4
                 }
             }

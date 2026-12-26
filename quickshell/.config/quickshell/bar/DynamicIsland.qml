@@ -162,9 +162,8 @@ Item {
         target: root
         property: "_mainProgress"
         from: 0; to: 1
-        duration: 420
-        easing.type: Easing.OutBack
-        easing.overshoot: 0.45
+        duration: 380
+        easing.type: Easing.OutQuint
         onFinished: {
             root._mainFrom = ""
             root._mainProgress = 1
