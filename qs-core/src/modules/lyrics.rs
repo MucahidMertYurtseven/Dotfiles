@@ -91,6 +91,7 @@ pub struct Lyrics {
     pub art_dir: PathBuf,
     mem: Arc<Mutex<HashMap<String, LyricsData>>>,
     inflight: Arc<Mutex<HashSet<String>>>,
+    prefetch_last: Arc<Mutex<String>>,
 }
 
 impl Lyrics {
@@ -104,6 +105,7 @@ impl Lyrics {
             art_dir,
             mem: Arc::new(Mutex::new(HashMap::new())),
             inflight: Arc::new(Mutex::new(HashSet::new())),
+            prefetch_last: Arc::new(Mutex::new(String::new())),
         }
     }
 }
@@ -129,6 +131,10 @@ pub async fn handle(hub: &Hub, state: &Arc<Lyrics>, cmd: &str, args: &Value) {
         .unwrap_or("")
         .to_lowercase();
     let ytm_active = player_app.contains("ytm");
+    if ytm_active {
+        // Sıradaki birkaç parçanın kapaklarını arka planda önceden indir.
+        spawn_ytm_cover_prefetch(state);
+    }
     let key = track_key(title, artist, album, duration, art_url, video_id.as_deref());
 
     // Önbellekteki plain sonucu, ytm-rs cache'inde artık synced söz varsa yükselt.
@@ -1080,12 +1086,7 @@ fn fetch_ytm_local(
     }
 }
 
-fn ytm_current_video_id(
-    home: &Path,
-    title: &str,
-    artist: &str,
-    duration: f64,
-) -> Option<String> {
+fn ytm_session(home: &Path) -> Option<Value> {
     let raw = fs::read_to_string(home.join(".local/share/ytm-rs/app.ron")).ok()?;
     let key = raw.find("\"session\"")?;
     let colon = key + raw[key..].find(':')?;
@@ -1105,7 +1106,102 @@ fn ytm_current_video_id(
     }
     let quoted = &raw[quote..=end?];
     let decoded = decode_ron_string(&quoted[1..quoted.len() - 1])?;
-    let session: Value = serde_json::from_str(&decoded).ok()?;
+    serde_json::from_str(&decoded).ok()
+}
+
+fn ytm_queue_current_id(session: &Value) -> Option<String> {
+    let queue = session.get("queue")?.as_array()?;
+    let index = session
+        .get("index")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as usize;
+    queue
+        .get(index)
+        .and_then(|item| item.get("id"))
+        .and_then(|v| v.as_str())
+        .map(|s| s.to_string())
+}
+
+fn ytm_next_cover_urls(session: &Value, count: usize) -> Vec<String> {
+    let Some(queue) = session.get("queue").and_then(|v| v.as_array()) else {
+        return Vec::new();
+    };
+    let index = session
+        .get("index")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0) as usize;
+    let mut urls = Vec::new();
+    for item in queue.iter().skip(index + 1).take(count) {
+        let best = item
+            .get("thumbs")
+            .and_then(|v| v.as_array())
+            .and_then(|thumbs| {
+                thumbs
+                    .iter()
+                    .filter_map(|t| {
+                        let url = t.get("url")?.as_str()?;
+                        if url.is_empty() {
+                            return None;
+                        }
+                        let width = t.get("width").and_then(|v| v.as_u64()).unwrap_or(0);
+                        Some((width, url))
+                    })
+                    .max_by_key(|(width, _)| *width)
+                    .map(|(_, url)| url.to_string())
+            });
+        if let Some(url) = best {
+            urls.push(url);
+        }
+    }
+    urls
+}
+
+fn spawn_ytm_cover_prefetch(state: &Arc<Lyrics>) {
+    let state = state.clone();
+    tokio::spawn(async move {
+        let Some(home) = std::env::var("HOME").ok().map(PathBuf::from) else {
+            return;
+        };
+        let art_dir = state.art_dir.clone();
+        let last_slot = state.prefetch_last.clone();
+        let urls = tokio::task::spawn_blocking(move || {
+            let session = ytm_session(&home)?;
+            let current = ytm_queue_current_id(&session).unwrap_or_default();
+            if !current.is_empty() {
+                let mut last = last_slot.lock().unwrap();
+                if *last == current {
+                    return None;
+                }
+                *last = current;
+            }
+            let urls = ytm_next_cover_urls(&session, 3);
+            if urls.is_empty() {
+                None
+            } else {
+                Some(urls)
+            }
+        })
+        .await
+        .ok()
+        .flatten();
+        if let Some(urls) = urls {
+            for url in urls {
+                let dir = art_dir.clone();
+                tokio::spawn(async move {
+                    let _ = tokio::task::spawn_blocking(move || cache_art(&dir, &url)).await;
+                });
+            }
+        }
+    });
+}
+
+fn ytm_current_video_id(
+    home: &Path,
+    title: &str,
+    artist: &str,
+    duration: f64,
+) -> Option<String> {
+    let session = ytm_session(home)?;
     let queue = session.get("queue")?.as_array()?;
     let index = session
         .get("index")
@@ -2389,5 +2485,27 @@ mod tests {
         assert!(cache_art(&cache_dir, &url).is_some());
         assert!(valid_cached_art(&out));
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn ytm_prefetch_picks_largest_thumbs_of_next_tracks() {
+        let session = json!({
+            "index": 1,
+            "queue": [
+                {"id": "cur", "thumbs": [{"width": 60, "url": "cur-60"}]},
+                {"id": "a", "thumbs": [
+                    {"width": 60, "url": "a-60"},
+                    {"width": 544, "url": "a-544"}
+                ]},
+                {"id": "b", "thumbs": [{"width": 336, "url": "b-336"}]},
+                {"id": "c", "thumbs": [{"width": 120, "url": "c-120"}]},
+                {"id": "d", "thumbs": [{"width": 544, "url": "d-544"}]}
+            ]
+        });
+        assert_eq!(ytm_queue_current_id(&session).as_deref(), Some("a"));
+        assert_eq!(
+            ytm_next_cover_urls(&session, 3),
+            vec!["b-336".to_string(), "c-120".to_string(), "d-544".to_string()]
+        );
     }
 }
