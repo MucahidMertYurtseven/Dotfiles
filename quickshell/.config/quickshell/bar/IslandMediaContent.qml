@@ -463,6 +463,8 @@ Item {
     }
 
     // Quickshell ClippingRectangle (shader tabanlı AA) ile pürüzsüz yuvarlak kapak.
+    // İki katmanlı kapak: eski kapak altta sabit kalır, yeni kapak hazır olunca
+    // üstte 280 ms'de belirir. Böylece geçişte siyah boşluk/kesik atlama olmaz.
     component AlbumCover: Item {
         id: coverRoot
         property string source: ""
@@ -471,6 +473,123 @@ Item {
         readonly property real coverRadius: wide ? 14 : 16
         width: 172; height: 172
 
+        property string _slotA: ""
+        property string _slotB: ""
+        property string _wantedSource: ""
+        property int _frontSlot: 0
+        property int _fadingSlot: -1
+        property int _retryCount: 0
+        property int _retrySlot: -1
+
+        function _slotSource(slot) {
+            return slot === 0 ? coverRoot._slotA : coverRoot._slotB
+        }
+        function _assignSlot(slot, s) {
+            if (slot === 0) coverRoot._slotA = s
+            else coverRoot._slotB = s
+        }
+        function _applySource() {
+            var s = coverRoot.source
+            if (s === "" || s === coverRoot._wantedSource) return
+            coverRoot._retryCount = 0
+            coverRoot._wantedSource = s
+            if (fadeAnim.running) {
+                // Yarıda kalan geçişi iptal et; eski ön katman görünür kalsın.
+                fadeAnim.stop()
+                var inc = coverRoot._fadingSlot === 0 ? imgA : imgB
+                var out = coverRoot._fadingSlot === 0 ? imgB : imgA
+                inc.opacity = 0
+                out.opacity = 1
+                coverRoot._fadingSlot = -1
+            }
+            if (coverRoot._slotA === "" && coverRoot._slotB === "") {
+                coverRoot._frontSlot = 0
+                coverRoot._assignSlot(0, s)
+                imgA.opacity = 1
+                imgB.opacity = 0
+            } else {
+                var back = coverRoot._frontSlot === 0 ? 1 : 0
+                coverRoot._assignSlot(back, s)
+                var backImg = back === 0 ? imgA : imgB
+                backImg.opacity = 0
+            }
+        }
+        function _slotReady(slot) {
+            var s = coverRoot._slotSource(slot)
+            if (s !== coverRoot._wantedSource) return
+            coverRoot._retryCount = 0
+            if (slot === coverRoot._frontSlot) {
+                coverRoot._hasLoaded = true
+                return
+            }
+            if (fadeAnim.running) return
+            coverRoot._fadingSlot = slot
+            var incoming = slot === 0 ? imgA : imgB
+            var outgoing = slot === 0 ? imgB : imgA
+            incoming.z = 2
+            outgoing.z = 1
+            incoming.opacity = 0
+            fadeAnim.target = incoming
+            fadeAnim.restart()
+        }
+        function _slotFailed(slot) {
+            var s = coverRoot._slotSource(slot)
+            if (s === "" || s !== coverRoot._wantedSource) return
+            if (coverRoot._retryCount < 3) {
+                coverRoot._retryCount += 1
+                coverRoot._retrySlot = slot
+                retryTimer.restart()
+            } else {
+                var fb = root.icons + "default_art.jpg"
+                if (s !== fb) {
+                    coverRoot._wantedSource = fb
+                    coverRoot._assignSlot(slot, fb)
+                }
+            }
+        }
+        function _finishFade() {
+            if (coverRoot._fadingSlot < 0) return
+            var inc = coverRoot._fadingSlot === 0 ? imgA : imgB
+            var out = coverRoot._fadingSlot === 0 ? imgB : imgA
+            out.opacity = 0
+            inc.opacity = 1
+            inc.z = 1
+            out.z = 0
+            coverRoot._frontSlot = coverRoot._fadingSlot
+            coverRoot._fadingSlot = -1
+            coverRoot._hasLoaded = true
+        }
+
+        NumberAnimation {
+            id: fadeAnim
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: 280
+            easing.type: Easing.OutCubic
+            onFinished: coverRoot._finishFade()
+        }
+        Timer {
+            id: retryTimer
+            interval: 160
+            repeat: false
+            onTriggered: {
+                var slot = coverRoot._retrySlot
+                if (slot < 0) return
+                var s = coverRoot._wantedSource
+                coverRoot._assignSlot(slot, "")
+                Qt.callLater(function() {
+                    if (coverRoot._wantedSource === s)
+                        coverRoot._assignSlot(slot, s)
+                })
+            }
+        }
+        Component.onCompleted: _applySource()
+        Connections {
+            target: coverRoot
+            function onSourceChanged() { coverRoot._applySource() }
+        }
+
         ClippingRectangle {
             anchors.fill: parent
             radius: coverRoot.coverRadius
@@ -478,52 +597,39 @@ Item {
             color: "#121214"
 
             Image {
-                id: coverImage
+                id: imgA
                 anchors.fill: parent
-                source: coverRoot.source
+                source: coverRoot._slotA
                 sourceSize.width: Math.max(720, Math.round(coverRoot.width * 2))
                 sourceSize.height: Math.max(720, Math.round(coverRoot.height * 2))
                 fillMode: coverRoot.wide ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                 asynchronous: true
                 cache: false
-                retainWhileLoading: true
                 smooth: true
                 mipmap: true
-                visible: coverImage.status === Image.Ready || coverRoot._hasLoaded
-                property int _retryCount: 0
+                opacity: 1
+                z: 1
                 onStatusChanged: {
-                    if (status === Image.Ready) {
-                        coverRoot._hasLoaded = true
-                        _retryCount = 0
-                    } else if (status === Image.Error) {
-                        if (_retryCount < 3 && coverRoot.source !== "") {
-                            // qs-core yeni dosyayı atomik yazarken nadiren eski/bozuk
-                            // dosyayı yakalarsak kısa gecikmeyle yeniden dene.
-                            _retryCount += 1
-                            coverRetryTimer.restart()
-                        } else {
-                            coverRoot._hasLoaded = false
-                            var fallback = root.icons + "default_art.jpg"
-                            if (coverImage.source !== fallback)
-                                coverImage.source = fallback
-                        }
-                    }
+                    if (status === Image.Ready) coverRoot._slotReady(0)
+                    else if (status === Image.Error) coverRoot._slotFailed(0)
                 }
-                Timer {
-                    id: coverRetryTimer
-                    interval: 160
-                    repeat: false
-                    onTriggered: {
-                        coverImage.source = ""
-                        Qt.callLater(function() { coverImage.source = coverRoot.source })
-                    }
-                }
-                Connections {
-                    target: coverRoot
-                    function onSourceChanged() {
-                        coverImage._retryCount = 0
-                        coverImage.source = coverRoot.source
-                    }
+            }
+            Image {
+                id: imgB
+                anchors.fill: parent
+                source: coverRoot._slotB
+                sourceSize.width: Math.max(720, Math.round(coverRoot.width * 2))
+                sourceSize.height: Math.max(720, Math.round(coverRoot.height * 2))
+                fillMode: coverRoot.wide ? Image.PreserveAspectFit : Image.PreserveAspectCrop
+                asynchronous: true
+                cache: false
+                smooth: true
+                mipmap: true
+                opacity: 0
+                z: 1
+                onStatusChanged: {
+                    if (status === Image.Ready) coverRoot._slotReady(1)
+                    else if (status === Image.Error) coverRoot._slotFailed(1)
                 }
             }
         }
@@ -532,7 +638,8 @@ Item {
             source: root.icons + "music-note-symbolic.svg"
             iconSize: 34
             iconColor: "#575759"
-            visible: coverImage.status === Image.Error
+            visible: !coverRoot._hasLoaded
+                && (imgA.status === Image.Error || imgB.status === Image.Error)
         }
     }
 
