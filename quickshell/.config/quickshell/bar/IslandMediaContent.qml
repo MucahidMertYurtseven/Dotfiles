@@ -651,129 +651,78 @@ Item {
     // ============================================================
     // ÜST SAHNE — 640x300
     // ============================================================
+    // Tek sahne: kapak + başlık/sanatçı. Sözler gelene kadar kapak ortada
+    // (kare veya geniş); sözler gelince kapak yumuşakça sola kayar ve söz
+    // paneli sağda fade ile belirir.
     Item {
         id: topStage
         x: 0; y: 0
         width: 640; height: 300
 
-        // ---- sözlü mod: sol blok (50/50, kare kapak + parça bilgisi) ----
-        Loader {
-            id: leftBlockLoader
-            active: root.hasLyricsView || root._lyricsUiLoaded
-            x: 16; y: 20
-            width: 296; height: 278
-            opacity: root.hasLyricsView ? 1 : 0
-            visible: opacity > 0
-            sourceComponent: Item {
-                width: parent ? parent.width : 296
-                height: parent ? parent.height : 278
-
-            Item {
-                anchors.centerIn: parent
-                width: parent.width
-                height: 212 + 12 + 24 + 2 + 18
-
-                AlbumCover {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    y: 0
-                    width: 212; height: 212
-                    source: root.cover
-                }
-                Text {
-                    x: 12; y: 224; width: parent.width - 24; height: 24
-                    text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
-                    color: "#FFFFFF"
-                    font.family: root.theme ? root.theme.fontFamily : "Inter"
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
-                Text {
-                    x: 12; y: 250; width: parent.width - 24; height: 18
-                    text: root.hasPlayer
-                        ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
-                        : "Bir oynatıcı başlat"
-                    color: root.text2
-                    font.family: root.theme ? root.theme.fontFamily : "Inter"
-                    font.pixelSize: 13
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
-            }
-
-            }
+        AlbumCover {
+            id: stageCover
+            x: root.hasLyricsView ? 58 : (root.wideMode ? 117 : 214)
+            y: root.hasLyricsView ? 25 : (root.wideMode ? 20 : 25)
+            width: root.hasLyricsView ? 212 : (root.wideMode ? 406 : 212)
+            height: root.hasLyricsView ? 212 : (root.wideMode ? 228 : 212)
+            wide: !root.hasLyricsView && root.wideMode
+            source: root.cover
+            Behavior on x { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on height { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
         }
-
-        // ---- sözsüz mod: geniş video (16:9) veya kare kapak ortada ----
-        Loader {
-            id: soloStageLoader
-            anchors.fill: parent
-            active: !root.hasLyricsView || root._soloLoaded
-            opacity: root.hasLyricsView ? 0 : 1
-            visible: opacity > 0
-            onLoaded: Qt.callLater(function() { root._soloLoaded = true })
-            sourceComponent: Item {
-                width: parent ? parent.width : 640
-                height: parent ? parent.height : 300
-
-            AlbumCover {
-                id: soloCover
-                x: (parent.width - width) / 2
-                // Kare kapakta sözlü modun sol bloğuyla aynı dikey denge:
-                // tutamaç ile alt kontrol şeridi arasında ortalı durur.
-                y: root.wideMode ? 20 : 25
-                width: root.wideMode ? 406 : 212
-                height: root.wideMode ? 228 : 212
-                wide: root.wideMode
-                source: root.cover
-            }
-            Text {
-                x: 24
-                y: root.wideMode ? 258 : 249
-                width: parent.width - 48
-                height: root.wideMode ? 26 : 24
-                text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
-                color: "#FFFFFF"
-                font.family: root.theme ? root.theme.fontFamily : "Inter"
-                font.pixelSize: root.wideMode ? 17 : 16
-                font.weight: Font.DemiBold
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-            Text {
-                x: 24
-                y: root.wideMode ? 280 : 275
-                width: parent.width - 48
-                height: root.wideMode ? 20 : 18
-                text: root.hasPlayer
-                    ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
-                    : "Bir oynatıcı başlat"
-                color: root.text2
-                font.family: root.theme ? root.theme.fontFamily : "Inter"
-                font.pixelSize: 13
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
-            }
-
-            }
+        Text {
+            id: stageTitle
+            x: root.hasLyricsView ? 28 : 24
+            y: root.hasLyricsView ? 249 : (root.wideMode ? 258 : 249)
+            width: root.hasLyricsView ? 272 : parent.width - 48
+            height: root.hasLyricsView ? 24 : (root.wideMode ? 26 : 24)
+            text: root.hasPlayer ? (root.title !== "" ? root.title : "Bilinmeyen parça") : "Medya yok"
+            color: "#FFFFFF"
+            font.family: root.theme ? root.theme.fontFamily : "Inter"
+            font.pixelSize: root.hasLyricsView ? 16 : (root.wideMode ? 17 : 16)
+            font.weight: Font.DemiBold
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            Behavior on x { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on height { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+        }
+        Text {
+            id: stageArtist
+            x: root.hasLyricsView ? 28 : 24
+            y: root.hasLyricsView ? 275 : (root.wideMode ? 280 : 275)
+            width: root.hasLyricsView ? 272 : parent.width - 48
+            height: root.hasLyricsView ? 18 : (root.wideMode ? 20 : 18)
+            text: root.hasPlayer
+                ? (root.artist !== "" ? root.artist : "Bilinmeyen sanatçı")
+                : "Bir oynatıcı başlat"
+            color: root.text2
+            font.family: root.theme ? root.theme.fontFamily : "Inter"
+            font.pixelSize: 13
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+            Behavior on x { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on width { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
+            Behavior on height { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } }
         }
 
         // ---- sağ blok: kelime karaoke ----
         Loader {
             id: lyricsLoader
-            active: root.hasLyricsView || root._lyricsUiLoaded
+            active: true
             onLoaded: Qt.callLater(function() { root._lyricsUiLoaded = true })
             x: 328; y: 20
             width: 296; height: 278
             opacity: root.hasLyricsView ? 1 : 0
-            visible: opacity > 0
+            visible: root.hasLyricsView || opacity > 0
             enabled: root.hasLyricsView
-            Behavior on opacity { NumberAnimation { duration: 280; easing.type: Easing.OutCubic } }
+            Behavior on opacity { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
             sourceComponent: Item {
                 id: lyricsContainer
                 width: parent ? parent.width : 296
