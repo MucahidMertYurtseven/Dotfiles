@@ -13,6 +13,11 @@ use std::time::{Duration, SystemTime};
 // Aynı kapak URL'si için eşzamanlı cache_art çağrıları (lyrics_fetch + art_cache)
 // aynı geçici dosyaya yazmasın diye her yazmaya benzersiz sıra numarası verilir.
 static ART_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
+static ART_ACCESS_SEQ: AtomicU64 = AtomicU64::new(0);
+static ART_PRUNE_LOCK: Mutex<()> = Mutex::new(());
+const ART_CACHE_MAX_FILES: usize = 250;
+const ART_CACHE_MAX_BYTES: u64 = 120 * 1024 * 1024;
+const ART_STALE_TMP_AGE: Duration = Duration::from_secs(60 * 60);
 
 // Ekran görüntüsündeki ytm-rs kaynak sırası; NetEase varsayılan olarak kapalı.
 const YTM_PROVIDER_ORDER: &[(&str, bool)] = &[
@@ -1987,6 +1992,10 @@ fn cache_art(dir: &Path, art_url: &str) -> Option<String> {
     // Sadece başlık boyutuna değil, tam decode'a bak: yarım kalmış/bozuk
     // PNG'yi geçerli sanıp QML'e "Unsupported image format" aldırmayalım.
     if valid_cached_art(&out) {
+        touch_art_file(&out);
+        if ART_ACCESS_SEQ.fetch_add(1, Ordering::Relaxed) % 32 == 0 {
+            prune_art_cache(dir);
+        }
         return Some(file_url(&out));
     }
     let bytes = if let Some(path) = art_url.strip_prefix("file://") {
@@ -2037,13 +2046,78 @@ fn cache_art(dir: &Path, art_url: &str) -> Option<String> {
     if !valid_cached_art(&out) {
         return None;
     }
+    touch_art_file(&out);
+    prune_art_cache(dir);
     Some(file_url(&out))
+}
+
+fn touch_art_file(path: &Path) {
+    if let Ok(file) = fs::OpenOptions::new().write(true).open(path) {
+        let _ = file.set_modified(SystemTime::now());
+    }
 }
 
 fn valid_cached_art(path: &Path) -> bool {
     match fs::metadata(path) {
         Ok(meta) if meta.len() > 0 => image::open(path).is_ok(),
         _ => false,
+    }
+}
+
+// Kapak cache'ini dosya sayısı + toplam boyut sınırında tut: en eski
+// kullanılan kapaklardan başlayarak siler (LRU yaklaşımı, mtime güncellenir).
+fn prune_art_cache(dir: &Path) {
+    let _guard = ART_PRUNE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    prune_art_cache_locked(dir, ART_CACHE_MAX_FILES, ART_CACHE_MAX_BYTES);
+}
+
+fn prune_art_cache_locked(dir: &Path, max_files: usize, max_bytes: u64) {
+    let Ok(read_dir) = fs::read_dir(dir) else {
+        return;
+    };
+    let now = SystemTime::now();
+    let mut entries: Vec<(SystemTime, u64, PathBuf)> = Vec::new();
+    for entry in read_dir.flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if !meta.is_file() {
+            continue;
+        }
+        let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+        if name.contains(".tmp.") {
+            if now
+                .duration_since(modified)
+                .map(|age| age > ART_STALE_TMP_AGE)
+                .unwrap_or(false)
+            {
+                let _ = fs::remove_file(&path);
+            }
+            continue;
+        }
+        if !name.ends_with(".png") {
+            continue;
+        }
+        entries.push((modified, meta.len(), path));
+    }
+    let mut total_files = entries.len();
+    let mut total_bytes: u64 = entries.iter().map(|(_, len, _)| *len).sum();
+    if total_files <= max_files && total_bytes <= max_bytes {
+        return;
+    }
+    entries.sort_by_key(|(modified, _, _)| *modified);
+    for (_, len, path) in entries {
+        if total_files <= max_files && total_bytes <= max_bytes {
+            break;
+        }
+        if fs::remove_file(&path).is_ok() {
+            total_files = total_files.saturating_sub(1);
+            total_bytes = total_bytes.saturating_sub(len);
+        }
     }
 }
 
@@ -2485,6 +2559,40 @@ mod tests {
         assert!(cache_art(&cache_dir, &url).is_some());
         assert!(valid_cached_art(&out));
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn art_cache_prune_removes_oldest_files() {
+        let dir = std::env::temp_dir().join(format!("qs-core-prune-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let base = SystemTime::now()
+            .checked_sub(Duration::from_secs(1000))
+            .unwrap();
+        for i in 0..6u64 {
+            let p = dir.join(format!("f{i}.png"));
+            fs::write(&p, vec![i as u8; 100]).unwrap();
+            let f = fs::OpenOptions::new().write(true).open(&p).unwrap();
+            f.set_modified(base + Duration::from_secs(i * 10)).unwrap();
+        }
+        prune_art_cache_locked(&dir, 3, 1024 * 1024);
+        let mut names: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        assert_eq!(names, vec!["f3.png", "f4.png", "f5.png"]);
+
+        prune_art_cache_locked(&dir, 10, 250);
+        let mut names: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().to_string())
+            .collect();
+        names.sort();
+        assert_eq!(names, vec!["f4.png", "f5.png"]);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
