@@ -6,8 +6,13 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
+
+// Aynı kapak URL'si için eşzamanlı cache_art çağrıları (lyrics_fetch + art_cache)
+// aynı geçici dosyaya yazmasın diye her yazmaya benzersiz sıra numarası verilir.
+static ART_TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 
 // Ekran görüntüsündeki ytm-rs kaynak sırası; NetEase varsayılan olarak kapalı.
 const YTM_PROVIDER_ORDER: &[(&str, bool)] = &[
@@ -1883,10 +1888,10 @@ fn cache_art(dir: &Path, art_url: &str) -> Option<String> {
     let _ = fs::create_dir_all(dir);
     let hash = hash_hex(art_url);
     let out = dir.join(format!("{hash}.png"));
-    if let Ok(meta) = fs::metadata(&out) {
-        if meta.len() > 0 && image::image_dimensions(&out).is_ok() {
-            return Some(file_url(&out));
-        }
+    // Sadece başlık boyutuna değil, tam decode'a bak: yarım kalmış/bozuk
+    // PNG'yi geçerli sanıp QML'e "Unsupported image format" aldırmayalım.
+    if valid_cached_art(&out) {
+        return Some(file_url(&out));
     }
     let bytes = if let Some(path) = art_url.strip_prefix("file://") {
         read_limited(Path::new(&percent_decode(path)))?
@@ -1914,10 +1919,36 @@ fn cache_art(dir: &Path, art_url: &str) -> Option<String> {
     };
     let image = image::load_from_memory(&bytes).ok()?;
     let rgba = image.to_rgba8();
-    let tmp = dir.join(format!("{hash}.{}.tmp.png", std::process::id()));
-    rgba.save(&tmp).ok()?;
-    fs::rename(&tmp, &out).ok()?;
+    let seq = ART_TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let nanos = SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let tmp = dir.join(format!(
+        "{hash}.{}.{seq}.{nanos}.tmp.png",
+        std::process::id()
+    ));
+    if rgba.save(&tmp).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return None;
+    }
+    // Rename aynı dosya sisteminde atomiktir; okuyucular ya eski tam dosyayı
+    // ya da yeni tam dosyayı görür, yarım PNG görmez.
+    if fs::rename(&tmp, &out).is_err() {
+        let _ = fs::remove_file(&tmp);
+        return None;
+    }
+    if !valid_cached_art(&out) {
+        return None;
+    }
     Some(file_url(&out))
+}
+
+fn valid_cached_art(path: &Path) -> bool {
+    match fs::metadata(path) {
+        Ok(meta) if meta.len() > 0 => image::open(path).is_ok(),
+        _ => false,
+    }
 }
 
 fn file_url(path: &Path) -> String {
@@ -2321,5 +2352,42 @@ mod tests {
         assert_eq!(texts, vec!["It", "was", "coming", "to", "an", "end"]);
         assert_eq!(words[2].start_ms, 1500);
         assert_eq!(words[2].end_ms, 1750);
+    }
+
+    #[test]
+    fn cache_art_concurrent_writes_stay_valid() {
+        let base = std::env::temp_dir().join(format!("qs-core-art-test-{}", std::process::id()));
+        let src_dir = base.join("src");
+        let cache_dir = base.join("cache");
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&src_dir).unwrap();
+        let src = src_dir.join("cover.png");
+        let img = image::RgbaImage::from_pixel(64, 64, image::Rgba([20, 120, 220, 255]));
+        img.save(&src).unwrap();
+        let url = file_url(&src);
+
+        let mut handles = Vec::new();
+        for _ in 0..8 {
+            let cache = cache_dir.clone();
+            let u = url.clone();
+            handles.push(std::thread::spawn(move || cache_art(&cache, &u)));
+        }
+        for h in handles {
+            let result = h.join().unwrap().expect("cache_art sonucu");
+            let path = result.strip_prefix("file://").unwrap();
+            assert!(image::open(path).is_ok(), "cache görseli decode edilebilmeli");
+        }
+        let out = cache_dir.join(format!("{}.png", hash_hex(&url)));
+        assert!(valid_cached_art(&out));
+        assert!(!fs::read_dir(&cache_dir)
+            .unwrap()
+            .flatten()
+            .any(|e| e.file_name().to_string_lossy().contains(".tmp.")));
+
+        // Bozuk/yarım kalmış cache dosyası bir sonraki istekte onarılmalı.
+        fs::write(&out, b"yarim png").unwrap();
+        assert!(cache_art(&cache_dir, &url).is_some());
+        assert!(valid_cached_art(&out));
+        let _ = fs::remove_dir_all(&base);
     }
 }

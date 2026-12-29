@@ -182,11 +182,35 @@ Item {
         asynchronous: true
         visible: false
         smooth: true
+        property int _retryCount: 0
         onStatusChanged: {
-            if (status === Image.Ready && paintedHeight > 0)
-                root.sourceAspect = paintedWidth / paintedHeight
-            else if (status === Image.Error)
+            if (status === Image.Ready) {
+                _retryCount = 0
+                if (paintedHeight > 0)
+                    root.sourceAspect = paintedWidth / paintedHeight
+            } else if (status === Image.Error) {
                 root.sourceAspect = 1.0
+                if (_retryCount < 3 && root.cover !== "") {
+                    _retryCount += 1
+                    aspectRetryTimer.restart()
+                }
+            }
+        }
+        Timer {
+            id: aspectRetryTimer
+            interval: 160
+            repeat: false
+            onTriggered: {
+                aspectProbe.source = ""
+                Qt.callLater(function() { aspectProbe.source = root.cover })
+            }
+        }
+        Connections {
+            target: root
+            function onCoverChanged() {
+                aspectProbe._retryCount = 0
+                aspectProbe.source = root.cover
+            }
         }
     }
 
@@ -466,11 +490,40 @@ Item {
                 smooth: true
                 mipmap: true
                 visible: coverImage.status === Image.Ready || coverRoot._hasLoaded
+                property int _retryCount: 0
                 onStatusChanged: {
-                    if (status === Image.Ready)
+                    if (status === Image.Ready) {
                         coverRoot._hasLoaded = true
-                    else if (status === Image.Error)
-                        coverRoot._hasLoaded = false
+                        _retryCount = 0
+                    } else if (status === Image.Error) {
+                        if (_retryCount < 3 && coverRoot.source !== "") {
+                            // qs-core yeni dosyayı atomik yazarken nadiren eski/bozuk
+                            // dosyayı yakalarsak kısa gecikmeyle yeniden dene.
+                            _retryCount += 1
+                            coverRetryTimer.restart()
+                        } else {
+                            coverRoot._hasLoaded = false
+                            var fallback = root.icons + "default_art.jpg"
+                            if (coverImage.source !== fallback)
+                                coverImage.source = fallback
+                        }
+                    }
+                }
+                Timer {
+                    id: coverRetryTimer
+                    interval: 160
+                    repeat: false
+                    onTriggered: {
+                        coverImage.source = ""
+                        Qt.callLater(function() { coverImage.source = coverRoot.source })
+                    }
+                }
+                Connections {
+                    target: coverRoot
+                    function onSourceChanged() {
+                        coverImage._retryCount = 0
+                        coverImage.source = coverRoot.source
+                    }
                 }
             }
         }
