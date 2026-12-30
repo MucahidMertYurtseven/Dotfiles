@@ -1,4 +1,5 @@
 use crate::hub::Hub;
+use crate::settings::Settings;
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -22,6 +23,7 @@ pub struct Battery {
 #[derive(Clone)]
 pub struct Power {
     pub hub: Hub,
+    pub settings: Arc<Settings>,
     pub home: PathBuf,
     pub battery_path: String,
     pub charge_end: PathBuf,
@@ -36,24 +38,21 @@ pub struct Power {
     pub last_error: Arc<RwLock<String>>,
     pub on_battery: Arc<AtomicBool>,
     pub auto_battery: Arc<AtomicBool>,
-    ac_profile: Arc<RwLock<String>>,
     // Yerel profil yazımından sonra PPD'nin gecikmeli/eski
     // PropertiesChanged yayınlarını yok saymak için.
     profile_set_at: Arc<AtomicU64>,
 }
 
 impl Power {
-    pub fn new(hub: Hub, home: PathBuf) -> Self {
-        let sleep_minutes = fs::read_to_string(home.join(".cache/quickshell/idle_minutes"))
-            .ok()
-            .and_then(|s| s.trim().parse::<u32>().ok())
-            .unwrap_or(10);
-        let auto_battery = fs::read_to_string(home.join(".cache/quickshell/auto_battery"))
-            .ok()
-            .map(|s| s.trim() != "0")
-            .unwrap_or(true);
+    pub fn new(hub: Hub, home: PathBuf, settings: Arc<Settings>) -> Self {
+        // Tek kaynak settings.json (power.auto_battery_saver / sleep_minutes).
+        // Eski cache dosyaları yalnızca Settings::init içinde tek seferlik migrate edildi.
+        let prefs = settings.power_prefs_sync();
+        let sleep_minutes = prefs.sleep_minutes;
+        let auto_battery = prefs.auto_battery_saver;
         Self {
             hub,
+            settings,
             home: home.clone(),
             battery_path: "/org/freedesktop/UPower/devices/battery_BAT0".into(),
             charge_end: PathBuf::from(
@@ -72,7 +71,6 @@ impl Power {
             last_error: Arc::new(RwLock::new(String::new())),
             on_battery: Arc::new(AtomicBool::new(false)),
             auto_battery: Arc::new(AtomicBool::new(auto_battery)),
-            ac_profile: Arc::new(RwLock::new("Balanced".into())),
             profile_set_at: Arc::new(AtomicU64::new(0)),
         }
     }
@@ -86,6 +84,10 @@ impl Power {
             if let Err(e) = me.read_upower().await {
                 eprintln!("upower initial: {e}");
             }
+            // Açılışta priz/batarya durumuna göre monitör güç kuralı (HDMI 100/60).
+            me.settings
+                .apply_power_monitor(me.on_battery.load(Ordering::SeqCst))
+                .await;
             me.listen_upower().await;
         });
 
@@ -290,28 +292,41 @@ impl Power {
     }
 
     async fn apply_power_source(&self, on_battery: bool) {
-        if !self.auto_battery.load(Ordering::SeqCst) {
+        // Monitör güç kuralı (HDMI prizde 100 Hz / bataryada 60 Hz) PPD
+        // otomasyonundan bağımsızdır; OnBattery sinyaliyla buradan uygulanır.
+        self.settings.apply_power_monitor(on_battery).await;
+        let prefs = self.settings.power_prefs_sync();
+        if !prefs.auto_battery_saver || !self.auto_battery.load(Ordering::SeqCst) {
             self.publish().await;
             return;
         }
-        if on_battery {
-            let current = self.mode.read().await.clone();
-            if current != "Power Saver" {
-                *self.ac_profile.write().await = current;
-                let _ = self.set_profile("Power Saver").await;
-            }
-            write_epp("power");
-        } else {
-            let restore = self.ac_profile.read().await.clone();
-            let target = if restore == "Power Saver" { "Balanced" } else { restore.as_str() };
+        let target = if on_battery { prefs.battery_profile.as_str() } else { prefs.ac_profile.as_str() };
+        let current = self.mode.read().await.clone();
+        if current != pretty_profile(target) {
             let _ = self.set_profile(target).await;
-            write_epp("balance_performance");
         }
+        write_epp(epp_for_profile(target));
         self.publish().await;
+    }
+
+    /// settings_patch sonrası: PPD profilleri/sleep/auto değerlerini tazele.
+    pub async fn reload_from_settings(&self) {
+        let prefs = self.settings.power_prefs_sync();
+        *self.sleep_minutes.write().await = prefs.sleep_minutes;
+        self.auto_battery.store(prefs.auto_battery_saver, Ordering::SeqCst);
+        if prefs.auto_battery_saver {
+            self.apply_power_source(self.on_battery.load(Ordering::SeqCst)).await;
+        } else {
+            self.publish().await;
+        }
     }
 
     pub async fn set_auto_battery(&self, enabled: bool) {
         self.auto_battery.store(enabled, Ordering::SeqCst);
+        // settings.json tek kaynak; eski cache yalnızca geriye uyumluluk kopyası.
+        if let Err(e) = self.settings.patch(&json!({"power": {"auto_battery_saver": enabled}})).await {
+            eprintln!("power: auto_battery_saver ayarı yazılamadı: {e}");
+        }
         let path = self.home.join(".cache/quickshell/auto_battery");
         if let Some(d) = path.parent() { let _ = fs::create_dir_all(d); }
         let _ = fs::write(path, if enabled { "1\n" } else { "0\n" });
@@ -396,9 +411,15 @@ impl Power {
 
     pub async fn idle_set(&self, minutes: u32) -> Result<(), String> {
         let minutes = minutes.min(240);
-        let cache = self.idle_minutes.parent().ok_or("cache dizini yok")?;
-        fs::create_dir_all(cache).map_err(|e| e.to_string())?;
-        fs::write(&self.idle_minutes, format!("{minutes}\n")).map_err(|e| e.to_string())?;
+        // settings.json tek kaynak; eski cache geriye uyumluluk için senkron tutulur.
+        self.settings
+            .patch(&json!({"power": {"sleep_minutes": minutes}}))
+            .await
+            .map_err(|e| format!("settings: {e}"))?;
+        if let Some(cache) = self.idle_minutes.parent() {
+            let _ = fs::create_dir_all(cache);
+        }
+        let _ = fs::write(&self.idle_minutes, format!("{minutes}\n"));
         *self.sleep_minutes.write().await = minutes;
         self.publish().await;
         Ok(())
@@ -415,6 +436,14 @@ impl Power {
         self.read_charge().await;
         let _ = self.read_upower().await;
         self.publish().await;
+    }
+}
+
+pub fn epp_for_profile(profile: &str) -> &'static str {
+    match profile {
+        "power-saver" => "power",
+        "performance" => "performance",
+        _ => "balance_performance",
     }
 }
 
@@ -488,3 +517,20 @@ pub async fn handle(p: &Arc<Power>, cmd: &str, args: &Value) {
     }
 }
 
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn epp_mapping_matches_ppd_profiles() {
+        assert_eq!(epp_for_profile("power-saver"), "power");
+        assert_eq!(epp_for_profile("balanced"), "balance_performance");
+        assert_eq!(epp_for_profile("performance"), "performance");
+        assert_eq!(epp_for_profile("bilinmeyen"), "balance_performance");
+        assert_eq!(pretty_profile("power-saver"), "Power Saver");
+        assert_eq!(pretty_profile("performance"), "Performance");
+        assert_eq!(pretty_profile("balanced"), "Balanced");
+    }
+}

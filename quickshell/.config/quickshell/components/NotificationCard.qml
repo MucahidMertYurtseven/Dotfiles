@@ -13,6 +13,7 @@ Item {
     property int urgency: 0
     property color cardColor: theme ? theme.empty : "#131315"
     property int cornerRadius: 16
+    property bool shellOutline: false
     property bool hoverHighlight: false
     property int bodyMaxLines: 2
     property bool closeAlwaysVisible: true
@@ -31,8 +32,13 @@ Item {
         color: card.hoverHighlight && card.hovered
             ? (card.theme ? card.theme.hover : "#1C1C1E")
             : card.cardColor
-        border.color: card.theme ? card.theme.border : "#262628"
-        border.width: 1
+        border.color: card.shellOutline
+            ? (card.theme && card.theme.shellBorderColor !== undefined ? card.theme.shellBorderColor : "#202024")
+            : "transparent"
+        border.width: card.shellOutline
+            ? (card.theme && card.theme.shellBorderWidth !== undefined ? card.theme.shellBorderWidth : 1)
+            : 0
+        antialiasing: true
     }
 
     MouseArea {

@@ -21,9 +21,10 @@ Item {
 
     readonly property bool hasLyrics: found && lines.length > 0
     readonly property bool hasPlayer: PlayerService.hasPlayer
+    readonly property bool mediaEnabled: SettingsService.loaded && SettingsService.modules.media !== false
 
     function _signature() {
-        if (!PlayerService.hasPlayer) return ""
+        if (!root.mediaEnabled || !PlayerService.hasPlayer) return ""
         var title = String(PlayerService.trackTitle || "")
         if (title === "") return ""
         return title + "\u0001" + String(PlayerService.trackArtist || "")
@@ -43,6 +44,8 @@ Item {
     }
 
     // Şarkı geçişinde eski sözleri beklemeden bırak; uçuştaki cevabı geçersiz kıl.
+    // artPath'i hemen temizleme: yeni kapak hazır olana kadar eski kapak görünür
+    // kalsın ve uzaktaki artUrl'ye gereksiz geçiş (ek yükleme) olmasın.
     function invalidate() {
         requestKey = ""
         requestSeq = requestSeq + 1
@@ -50,10 +53,13 @@ Item {
         synced = false
         lines = []
         instrumentalSegments = []
-        artPath = ""
     }
 
     function request() {
+        if (!root.mediaEnabled || !SettingsService.lyricsEnabled) {
+            if (requestKey !== "") clear()
+            return
+        }
         var sig = _signature()
         if (sig === "") {
             if (requestKey !== "") clear()
@@ -67,7 +73,8 @@ Item {
         synced = false
         lines = []
         instrumentalSegments = []
-        artPath = ""
+        if (String(PlayerService.artUrl || "") === "")
+            artPath = ""
         var sent = core.send("lyrics_fetch", {
             requestId: requestSeq,
             title: PlayerService.trackTitle || "",
@@ -122,9 +129,10 @@ Item {
     CoreClient {
         id: core
         onMessage: function(topic, data) {
+            if (!root.mediaEnabled) return
             if (!data || data.requestId === undefined || data.requestId !== root.requestSeq) return
             if (topic === "art") {
-                if (data.path) root.artPath = String(data.path)
+                root.artPath = data.path ? String(data.path) : ""
                 return
             }
             if (topic !== "lyrics") return
@@ -150,7 +158,7 @@ Item {
     Connections {
         target: core
         function onReadyChanged() {
-            if (core.ready) {
+            if (core.ready && root.mediaEnabled) {
                 root.requestKey = ""
                 root.request()
             }
@@ -158,29 +166,41 @@ Item {
     }
 
     Timer {
-        interval: 600
-        running: true
+        // Şarkı değişimi sinyallerle anında tetiklenir; bu yalnızca geç gelen
+        // metadata/soket yeniden bağlantısı için yedek yoklamadır.
+        // Duraklatılmış oyuncuda yedek yoklama gereksiz (başlık/oynatıcı
+        // sinyalleri durumu zaten anında tazeler).
+        interval: 2000
+        running: root.mediaEnabled && SettingsService.lyricsEnabled
+            && PlayerService.hasPlayer && PlayerService.isPlaying
         repeat: true
         onTriggered: root.request()
     }
 
-    Timer {
-        interval: 80
-        running: root.hasPlayer
-        repeat: true
-        onTriggered: {
-            if (PlayerService.player) {
-                var p = PlayerService.player.position
-                if (p >= 0) root.positionMs = p * 1000
-            }
+    Connections {
+        target: SettingsService
+        function onModulesChanged() {
+            if (root.mediaEnabled) root.request()
+            else root.clear()
+        }
+        function onLyricsEnabledChanged() {
+            if (root.mediaEnabled && SettingsService.lyricsEnabled) root.request()
+            else root.clear()
         }
     }
 
     Connections {
         target: PlayerService
-        function onTrackTitleChanged() { root.invalidate() }
-        function onTrackArtistChanged() { root.invalidate() }
+        function onTrackTitleChanged() {
+            if (!root.mediaEnabled) return
+            root.invalidate(); root.request()
+        }
+        function onTrackArtistChanged() {
+            if (!root.mediaEnabled) return
+            root.invalidate(); root.request()
+        }
         function onPlayerChanged() {
+            if (!root.mediaEnabled) { root.clear(); return }
             root.positionMs = PlayerService.position * 1000
             root.invalidate()
             root.request()

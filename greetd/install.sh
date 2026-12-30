@@ -9,7 +9,7 @@ if [ "$(id -u)" -ne 0 ]; then
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TARGET_USER="${SUDO_USER:-mert}"
+TARGET_USER="${SUDO_USER:-$(id -un)}"
 TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
 
 install -d -m 755 /etc/greetd /etc/greetd/greeter
@@ -26,7 +26,7 @@ install -m 644 "$ROOT/greetd/environments"       /etc/greetd/environments
 install -m 644 "$ROOT/greetd/greeter/shell.qml"  /etc/greetd/greeter/shell.qml
 
 # Güncel duvar kağıdını (yoksa makul bir fallback) greetd'ye kopyala.
-# Dosya mert kullanıcısına ait 0644 olur; qs-core wallpaper_set ile
+# Dosya oturum kullanıcısına ait 0644 olur; qs-core wallpaper_set ile
 # güvenli kopyayı buraya yazmaya devam eder.
 WALL_SOURCE=""
 for candidate in \

@@ -1,9 +1,18 @@
 use serde_json::Value;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::UnixStream;
+use tokio::sync::broadcast;
+
+#[derive(Clone, Debug)]
+pub enum HyprEvent {
+    /// Olay soketine (yeniden) bağlanıldı; kaçırılan olaylar için tam tazeleme gerekir.
+    Connected,
+    Line(String),
+}
 
 #[derive(Clone, Debug)]
 pub struct Monitor {
@@ -20,17 +29,28 @@ pub struct Hyprland {
     pub signature: String,
     pub runtime: PathBuf,
     pub monitors: Arc<RwLock<Vec<Monitor>>>,
+    events: broadcast::Sender<HyprEvent>,
+    event_loop_started: Arc<AtomicBool>,
 }
 
 impl Hyprland {
     pub fn new() -> Option<Self> {
         let runtime = PathBuf::from(std::env::var("XDG_RUNTIME_DIR").ok()?);
         let signature = find_signature(&runtime)?;
+        let (events, _) = broadcast::channel(512);
         Some(Self {
             signature,
             runtime,
             monitors: Arc::new(RwLock::new(Vec::new())),
+            events,
+            event_loop_started: Arc::new(AtomicBool::new(false)),
         })
+    }
+
+    /// Hyprland olay soketini tüm dinleyicilere dağıtır. Tek soket okuyucusu
+    /// `spawn_event_loop` tarafından başlatılır; abone olmak yeni bağlantı açmaz.
+    pub fn subscribe_events(&self) -> broadcast::Receiver<HyprEvent> {
+        self.events.subscribe()
     }
 
     fn dir(&self) -> PathBuf {
@@ -157,11 +177,17 @@ impl Hyprland {
     }
 
     pub fn spawn_event_loop(self: &Arc<Self>) {
+        if self.event_loop_started.swap(true, Ordering::SeqCst) {
+            return;
+        }
         let me = self.clone();
         tokio::spawn(async move {
             loop {
                 match UnixStream::connect(me.event_path()).await {
                     Ok(stream) => {
+                        // Bağlantı koptuğunda kaçan olaylar olabilir; dinleyiciler
+                        // bu sinyalde tek seferlik tam tazeleme yapar.
+                        let _ = me.events.send(HyprEvent::Connected);
                         let mut lines = BufReader::new(stream).lines();
                         while let Ok(Some(line)) = lines.next_line().await {
                             if line.starts_with("monitoradded>>")
@@ -170,6 +196,7 @@ impl Hyprland {
                             {
                                 let _ = me.refresh_monitors().await;
                             }
+                            let _ = me.events.send(HyprEvent::Line(line));
                         }
                     }
                     Err(_) => {}

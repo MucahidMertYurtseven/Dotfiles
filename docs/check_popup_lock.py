@@ -99,8 +99,12 @@ def main() -> int:
         }""",
         raw=isl,
     )
-    expect("island", "ortak closeHandle", "id: closeHandle", raw=isl)
-    expect("island", "closeHandle tıklaması", "onClicked: root.closeRequested()", raw=isl)
+    checks += 1
+    if "id: closeHandle" in isl or "id: closeHover" in isl:
+        failures.append("[island] eski inline closeHandle kalıntısı")
+    checks += 1
+    if isl.count("onCloseRequested: root.closeRequested()") < 7:
+        failures.append("[island] popup kapatma sinyalleri eksik")
 
     # ------------------------------------------------------------
     # 2) Kontrol Merkezi kapsül animasyonu (ControlCenterPopup.qml)

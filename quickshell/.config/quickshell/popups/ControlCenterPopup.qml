@@ -895,10 +895,11 @@ Item {
             y: 0
             width: parent.width
             height: root.pageHeight
-            radius: 20
+            radius: root.theme && root.theme.islandRadius !== undefined ? root.theme.islandRadius : 28
             color: "#000000"
-            border.color: root.border
-            border.width: 1
+            border.color: root.theme && root.theme.shellBorderColor !== undefined ? root.theme.shellBorderColor : "#202024"
+            border.width: root.theme && root.theme.shellBorderWidth !== undefined ? root.theme.shellBorderWidth : 1
+            antialiasing: true
             clip: true
 
             Behavior on height {

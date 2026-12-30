@@ -10,12 +10,13 @@ import qs.components
 Rectangle {
     id: root
     property Item theme: null
+    property bool moduleEnabled: true
 
     readonly property string _icon: Quickshell.shellDir + "/bar/icons/"
 
     height: 32
     implicitWidth: row.implicitWidth + 28
-    visible: SystemService.ramUsed > 0
+    visible: moduleEnabled && SystemService.ramUsed > 0
 
     color: "#000000"
     radius: height / 2

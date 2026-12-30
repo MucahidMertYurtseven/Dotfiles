@@ -48,8 +48,20 @@ Item {
         if (day < base) return false
         var rep = String(ev.repeat || "none")
         if (rep === "daily") return true
-        if (rep === "weekly") return day.getDay() === base.getDay()
-        if (rep === "monthly") return day.getDate() === base.getDate()
+        if (rep === "weekly") {
+            var idx = (day.getDay() + 6) % 7
+            if (Array.isArray(ev.days) && ev.days.length > 0)
+                return ev.days.indexOf(idx) >= 0
+            return day.getDay() === base.getDay()
+        }
+        if (rep === "monthly") {
+            var md = ev.monthDay > 0 ? Number(ev.monthDay) : base.getDate()
+            return day.getDate() === md
+        }
+        if (rep === "days") {
+            var idx2 = (day.getDay() + 6) % 7
+            return (ev.days || []).indexOf(idx2) >= 0
+        }
         return _key(day) === _key(base)
     }
 
@@ -80,6 +92,7 @@ Item {
         var list = events.slice()
         list.push({
             id: Date.now(),
+            kind: "event",
             date: _key(date),
             time: tm,
             endTime: et,
@@ -93,7 +106,54 @@ Item {
             endNotified: false,
             lastEndNotified: "",
             remindBefore: alarm ? Math.max(0, parseInt(remindBefore) || 0) : 0,
-            color: color || "#D9D9D9"
+            color: color || "#D9D9D9",
+            snoozeUntil: 0,
+            snoozeKey: "",
+            snoozeIsEnd: false,
+            days: Array.isArray(o.days) ? o.days.slice() : [],
+            monthDay: Math.max(0, Math.min(31, parseInt(o.monthDay) || 0)),
+            snoozeMinutes: o.snoozeMinutes === undefined ? 9
+                : Math.max(0, Math.min(180, parseInt(o.snoozeMinutes) || 0))
+        })
+        events = list
+        _save()
+    }
+
+    // Bitişi olmayan bağımsız alarm/hatırlatıcı. Scheduler `kind:"alarm"`
+    // kaydını seçilen gün/saatte tetikler; bitiş bildirimi yoktur.
+    function addAlarm(date, time, title, repeat, color, days, monthDay, snoozeMinutes) {
+        var t = String(title || "").trim()
+        if (t === "") return
+        var tm = _normTime(time)
+        var rep = String(repeat || "none")
+        if (["none", "daily", "weekly", "monthly", "days"].indexOf(rep) < 0) rep = "none"
+        var dayList = ((rep === "weekly" || rep === "days") && Array.isArray(days)) ? days.slice() : []
+        var md = (rep === "monthly") ? Math.max(1, Math.min(31, parseInt(monthDay) || date.getDate())) : 0
+        var sn = snoozeMinutes === undefined ? 9 : Math.max(0, Math.min(180, parseInt(snoozeMinutes) || 0))
+        var list = events.slice()
+        list.push({
+            id: Date.now(),
+            kind: "alarm",
+            date: _key(date),
+            time: tm,
+            endTime: "",
+            allDay: false,
+            repeat: rep,
+            alarm: true,
+            title: t,
+            reminded: false,
+            lastReminded: "",
+            notifyEnd: false,
+            endNotified: false,
+            lastEndNotified: "",
+            remindBefore: 0,
+            color: color || "#E6E6E6",
+            snoozeUntil: 0,
+            snoozeKey: "",
+            snoozeIsEnd: false,
+            days: dayList,
+            monthDay: md,
+            snoozeMinutes: sn
         })
         events = list
         _save()

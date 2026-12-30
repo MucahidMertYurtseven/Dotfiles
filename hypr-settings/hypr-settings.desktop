@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hypr Settings
+Name[tr]=Hypr Ayarları
+Comment=Hyprland + qs-core + Quickshell ayarları
+Exec=/bin/sh -c 'p="$HOME/.local/bin/hypr-settings"; if [ -x "$p" ]; then exec "$p"; else exec hypr-settings; fi'
+Icon=io.github.hyprsettings
+Terminal=false
+Categories=Settings;DesktopSettings;
+Keywords=hyprland;settings;rice;wayland;
+StartupNotify=true

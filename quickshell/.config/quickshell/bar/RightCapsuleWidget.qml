@@ -13,6 +13,7 @@ Item {
     id: root
     property Item theme: null
     property string screenName: ""
+    property bool showNotifications: true
 
     readonly property string activeSection: (AppState.activePopup === "controlcenter"
         && AppState.popupScreen === screenName) ? AppState.controlCenterPage : ""
@@ -54,7 +55,7 @@ Item {
         function onOnBatteryChanged() { root._updateBat() }
     }
     Timer {
-        interval: 10000; running: true; repeat: true
+        interval: 30000; running: true; repeat: true
         onTriggered: root._updateBat()
     }
 
@@ -136,6 +137,8 @@ Item {
         spacing: 1
 
         CapsuleButton {
+            visible: root.showNotifications
+            width: root.showNotifications ? 28 : 0
             iconFile: AppState.dndEnabled
                 ? "notifications-disabled-symbolic.svg"
                 : "notifications-symbolic.svg"

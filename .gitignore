@@ -1,7 +1,18 @@
 __pycache__/
 *.pyc
 # makineye özel (commit edilmez)
+optional/personal/
 hyprland/.config/hypr/modules/monitors_local.lua
+# qs-core üretim/yedek kalıntıları (canlı config symlink hedefi)
+hyprland/.config/hypr/modules/monitors_local.lua.prev
+hyprland/.config/hypr/modules/monitors_local.lua.legacy
+hyprland/.config/hypr/modules/monitors_local.lua.bak.*
+hyprland/.config/hypr/modules/user_overrides.lua.prev
+# qs-core tarafından settings.json + aktif profilden üretilir
+hyprland/.config/hypr/modules/user_overrides.lua
+# qs-core makineye özel yerel ayarlar (settings.json paylaşılabilir)
+qs-core/local.json
+qs-core/state.json
 
 # qs-core duvar kağıdı motoru tarafından canlı üretilen tema dosyaları
 # (şablonlar: *.qml.example)

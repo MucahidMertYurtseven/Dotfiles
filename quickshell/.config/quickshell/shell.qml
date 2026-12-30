@@ -19,12 +19,72 @@ import qs.components
 ShellRoot {
     id: root
 
+    // Üst bar ve Dynamic Island görünürlüğü: kapatılan bölüm ekranda hiç yer kaplamaz.
+    readonly property bool _leftBarEnabled: SettingsService.modules.workspaces !== false
+        || SettingsService.modules.sysmon !== false
+    readonly property bool _rightBarEnabled: SettingsService.modules.right_capsule !== false
+    readonly property bool _islandFaceEnabled: SettingsService.modules.clock !== false
+        || SettingsService.modules.media !== false || SettingsService.modules.weather !== false
+    readonly property bool _islandPopupActive: AppState.activePopup === "calendar"
+        || AppState.activePopup === "island-media" || AppState.activePopup === "island-weather"
+        || AppState.activePopup === "launcher" || AppState.activePopup === "wallpaper"
+        || AppState.activePopup === "clipboard" || AppState.activePopup === "app-switcher"
+        || AlarmService.hasAlarm
+    readonly property bool _barWindowVisible: root._leftBarEnabled || root._rightBarEnabled
+        || root._islandFaceEnabled || root._islandPopupActive
+    readonly property bool barDesired: root._barWindowVisible
+    readonly property bool islandDesired: root._islandFaceEnabled || root._islandPopupActive
+    // Kapanış animasyonları bitene kadar pencereyi ekranda tut.
+    property bool barShown: root.barDesired
+    property bool islandShown: root.islandDesired
+
+    onBarDesiredChanged: {
+        if (root.barDesired) {
+            barHideTimer.stop()
+            root.barShown = true
+        } else if (root.barShown) {
+            barHideTimer.restart()
+        }
+    }
+    onIslandDesiredChanged: {
+        if (root.islandDesired) {
+            islandHideTimer.stop()
+            root.islandShown = true
+        } else if (root.islandShown) {
+            islandHideTimer.restart()
+        }
+    }
+    Timer {
+        id: barHideTimer
+        interval: 280
+        repeat: false
+        onTriggered: if (!root.barDesired) root.barShown = false
+    }
+    Timer {
+        id: islandHideTimer
+        interval: 280
+        repeat: false
+        onTriggered: if (!root.islandDesired) root.islandShown = false
+    }
+
     // qs-core input modülünden gelen dış tıklama/ESC kapatma olayı
     CoreClient {
         id: coreClient
         onMessage: function(topic, data) {
             if (topic !== "popup" || !data || data.action !== "close") return
             root.closeIfPopup(String(data.type || ""), String(data.screen || ""))
+        }
+    }
+
+    // Bir modül kapatıldığında o modüle ait açık ada popup'ı hemen kapanır.
+    Connections {
+        target: SettingsService
+        function onModulesChanged() {
+            var active = AppState.activePopup
+            if ((active === "calendar" && SettingsService.modules.clock === false)
+                    || (active === "island-media" && SettingsService.modules.media === false)
+                    || (active === "island-weather" && SettingsService.modules.weather === false))
+                root.closeActivePopup()
         }
     }
 
@@ -57,7 +117,10 @@ ShellRoot {
         readonly property int barHeight: 50
         readonly property int moduleRadius: 8
         readonly property int moduleHeight: 16
-        readonly property int popupRadius: 20
+        readonly property int islandRadius: 28
+        readonly property int popupRadius: islandRadius
+        readonly property int shellBorderWidth: 1
+        readonly property color shellBorderColor: "#202024"
         readonly property int popupPad: 14
         readonly property int popupWidth: 320
         readonly property string fontFamily: "Inter"
@@ -83,6 +146,11 @@ ShellRoot {
     // Popup aç/kapat — aynı isme tekrar tıklanırsa kapat.
     // screenName verilmezse odaklı monitörde açılır.
     function openPopup(name, screenName) {
+        // Kapalı bar/island modüllerinin sayfalarını açma (boş ada engeli).
+        if ((name === "calendar" && SettingsService.modules.clock === false)
+                || (name === "island-media" && SettingsService.modules.media === false)
+                || (name === "island-weather" && SettingsService.modules.weather === false))
+            return
         if (_controlCenterAliases[name] !== undefined) {
             root.openControlCenter(_controlCenterAliases[name], screenName)
             return
@@ -155,7 +223,7 @@ ShellRoot {
     property var _islandFaces: ({})
     // Kontrol Merkezi yalnızca açıldığı ekranda (tek kopya) yüklü tutulur.
     property string _controlCenterScreen: ""
-    readonly property var _islandPopups: ["calendar", "island-media", "island-weather", "launcher", "wallpaper", "clipboard"]
+    readonly property var _islandPopups: ["calendar", "island-media", "island-weather", "launcher", "wallpaper", "clipboard", "app-switcher"]
     function _isIslandPopup(name) {
         for (var i = 0; i < root._islandPopups.length; i++)
             if (root._islandPopups[i] === name) return true
@@ -189,6 +257,32 @@ ShellRoot {
             root.closeActivePopup()
         var page = root._islandPopupForFace(root._islandFaceFor(target))
         root.openPopup(page, target)
+    }
+    // Dynamic Island uygulama değiştirici: yalnızca açık uygulamalar.
+    // Açıkken tekrar çağrı kapatır; 300 ms lastClosedPopup korumasına takılmaz.
+    function toggleAppSwitcher() {
+        var target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+        if (!target && Quickshell.screens.length > 0)
+            target = Quickshell.screens[0].name
+        if (AppState.activePopup === "app-switcher") {
+            root.closeActivePopup()
+            return
+        }
+        if (AppSwitcherService.appCount <= 0) {
+            AppSwitcherService.refreshNow()
+            return
+        }
+        if (AppState.activePopup !== "")
+            root.closeActivePopup()
+        AppState.popupScreen = target
+        console.log("POPUP_OPEN", "app-switcher")
+        AppState.popupOpenedAt = Date.now()
+        AppState.activePopup = "app-switcher"
+    }
+    // Alt+Tab hızlı geçişi: switcher açmadan MRU'daki bir önceki uygulamayı
+    // doğrudan odaklar. Tekrar basınca önceki uygulamaya geri döner.
+    function focusPreviousApp() {
+        AppSwitcherService.focusPreviousApp()
     }
     function toggleControlCenter() {
         var target = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
@@ -271,6 +365,8 @@ ShellRoot {
         function controlCenterOn(section: string, screen: string): void { root.openControlCenter(section, screen) }
         function controlCenterTab(section: string): void { root.openControlCenter(section, "") }
         function toggleIsland(): void { root.toggleIsland() }
+        function toggleAppSwitcher(): void { root.toggleAppSwitcher() }
+        function focusPreviousApp(): void { root.focusPreviousApp() }
         function toggleControlCenter(): void { root.toggleControlCenter() }
         function toggleNotifications(): void { root.toggleNotifications() }
     }
@@ -452,9 +548,10 @@ ShellRoot {
                 }
                 return null
             }
-            // Tam ekran pencere varken bar otomatik gizlenir; ekran değişiminde
-            // yüzey yeni ölçekle yeniden oluşturulur.
-            visible: root._screensReady && !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
+            // Tam ekran pencere varken veya tüm bar bölümleri kapalıyken bar gizlenir;
+            // ekran değişiminde yüzey yeni ölçekle yeniden oluşturulur.
+            readonly property bool _fullscreen: !!(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
+            visible: root._screensReady && !_fullscreen && root.barShown
             anchors.top: true; anchors.left: true; anchors.right: true
             margins.top: 2; margins.left: 15; margins.right: 15
             implicitHeight: 44; color: "transparent"
@@ -473,6 +570,9 @@ ShellRoot {
                     height: 1
                     radius: 1
                     color: Qt.rgba(1, 1, 1, 0.06)
+                    opacity: (root._leftBarEnabled || root._rightBarEnabled) ? 1 : 0
+                    visible: opacity > 0.01
+                    Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
                     z: 300
                 }
 
@@ -496,8 +596,52 @@ ShellRoot {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
-                    WorkspaceIndicator { theme: glassTheme; monitor: hyprMonitor }
-                    SysResourceWidget { theme: glassTheme }
+
+                    Item {
+                        id: workspaceSlot
+                        readonly property bool on: SettingsService.modules.workspaces !== false
+                        property bool entered: false
+                        width: (on || opacity > 0.01) ? wsIndicator.width : 0
+                        height: 32
+                        opacity: (on && entered) ? 1 : 0
+                        scale: (on && entered) ? 1 : 0.82
+                        visible: opacity > 0.01
+                        transformOrigin: Item.Center
+                        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.12 } }
+                        WorkspaceIndicator {
+                            id: wsIndicator
+                            anchors.verticalCenter: parent.verticalCenter
+                            theme: glassTheme; monitor: hyprMonitor
+                        }
+                        Timer {
+                            interval: 16; running: true; repeat: false
+                            onTriggered: workspaceSlot.entered = true
+                        }
+                    }
+                    Item {
+                        id: sysmonSlot
+                        readonly property bool on: SettingsService.modules.sysmon !== false
+                        property bool entered: false
+                        width: (on || opacity > 0.01) ? Math.max(sysIndicator.width, sysIndicator.implicitWidth) : 0
+                        height: 32
+                        opacity: (on && entered) ? 1 : 0
+                        scale: (on && entered) ? 1 : 0.82
+                        visible: opacity > 0.01
+                        transformOrigin: Item.Center
+                        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.12 } }
+                        SysResourceWidget {
+                            id: sysIndicator
+                            anchors.verticalCenter: parent.verticalCenter
+                            theme: glassTheme
+                            moduleEnabled: sysmonSlot.on
+                        }
+                        Timer {
+                            interval: 16; running: true; repeat: false
+                            onTriggered: sysmonSlot.entered = true
+                        }
+                    }
                 }
 
                 // Orta bölüm: dinamik ada ayrı bir overlay penceresinde
@@ -509,17 +653,38 @@ ShellRoot {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 6
 
-                    RightCapsuleWidget {
-                        theme: glassTheme
-                        screenName: modelData.name
-                        onNotifyClicked: root.openControlCenter("notifications", modelData.name, true)
-                        onWifiClicked: root.openControlCenter("wifi", modelData.name, true)
-                        onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name, true)
-                        onBatteryClicked: root.openControlCenter("battery", modelData.name, true)
-                        onBrightnessClicked: root.openControlCenter("brightness", modelData.name, true)
-                        onVolumeClicked: root.openControlCenter("volume", modelData.name, true)
-                        onPowerClicked: root.openControlCenter("power", modelData.name, true)
-                        onControlCenterClicked: root.openControlCenter("home", modelData.name, false)
+                    Item {
+                        id: rightCapsuleSlot
+                        readonly property bool on: SettingsService.modules.right_capsule !== false
+                        property bool entered: false
+                        width: (on || opacity > 0.01) ? Math.max(rightCapsuleWidget.width, rightCapsuleWidget.implicitWidth) : 0
+                        height: 32
+                        opacity: (on && entered) ? 1 : 0
+                        scale: (on && entered) ? 1 : 0.86
+                        visible: opacity > 0.01
+                        transformOrigin: Item.Right
+                        Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.12 } }
+                        RightCapsuleWidget {
+                            id: rightCapsuleWidget
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            theme: glassTheme
+                            screenName: modelData.name
+                            showNotifications: SettingsService.modules.notifications !== false
+                            onNotifyClicked: root.openControlCenter("notifications", modelData.name, true)
+                            onWifiClicked: root.openControlCenter("wifi", modelData.name, true)
+                            onBluetoothClicked: root.openControlCenter("bluetooth", modelData.name, true)
+                            onBatteryClicked: root.openControlCenter("battery", modelData.name, true)
+                            onBrightnessClicked: root.openControlCenter("brightness", modelData.name, true)
+                            onVolumeClicked: root.openControlCenter("volume", modelData.name, true)
+                            onPowerClicked: root.openControlCenter("power", modelData.name, true)
+                            onControlCenterClicked: root.openControlCenter("home", modelData.name, false)
+                        }
+                        Timer {
+                            interval: 16; running: true; repeat: false
+                            onTriggered: rightCapsuleSlot.entered = true
+                        }
                     }
                 }
             }
@@ -543,8 +708,13 @@ ShellRoot {
             }
             readonly property real _maxW: Math.min(1400, modelData.width - 2)
             readonly property real _maxH: Math.min(640, modelData.height - 16)
-
-            visible: root._screensReady && !(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
+            readonly property bool _fullscreen: !!(hyprMonitor && hyprMonitor.activeWorkspace && hyprMonitor.activeWorkspace.hasFullscreen)
+            // Saat/medya/hava üçü de kapalıysa ve ada popup'ı açık değilse
+            // Dynamic Island tamamen gizlenir (önce kapanış animasyonu oynar).
+            // Uygulama değiştirici tam ekran pencerenin üzerinde de açılabilir.
+            visible: root._screensReady
+                && (!_fullscreen || AppState.activePopup === "app-switcher" || AlarmService.hasAlarm)
+                && root.islandShown
             // Bar'ın exclusive zone'u (44 px) bu pencereyi aşağı iter;
             // negatif margin ile yüzeyi ekranın en üstüne geri çekiyoruz.
             anchors.top: true; anchors.left: true
@@ -670,7 +840,7 @@ ShellRoot {
             readonly property bool _inIsland: _type === "calendar"
                 || _type === "island-media" || _type === "launcher"
                 || _type === "island-weather" || _type === "wallpaper"
-                || _type === "clipboard"
+                || _type === "clipboard" || _type === "app-switcher"
             property real _left: {
                 if (_type === "" || _type === "calendar" || _type === "launcher")
                     return Math.max(0, Math.floor((modelData.width - _pw) / 2))
@@ -953,8 +1123,11 @@ ShellRoot {
                 Rectangle {
                     id: osdBg
                     anchors.fill: parent
-                    radius: 12
+                    radius: Math.min(glassTheme.islandRadius, height / 2)
                     color: glassTheme.bgPopup
+                    border.width: glassTheme.shellBorderWidth
+                    border.color: glassTheme.shellBorderColor
+                    antialiasing: true
                 }
 
                 // OSD içerik: ikon + yüzde

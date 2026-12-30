@@ -6,8 +6,11 @@ singleton NetworkService 1.0 NetworkService.qml
 singleton PowerService 1.0 PowerService.qml
 singleton SystemService 1.0 SystemService.qml
 singleton AppState 1.0 AppState.qml
+singleton AppSwitcherService 1.0 AppSwitcherService.qml
 singleton WeatherService 1.0 WeatherService.qml
 singleton PlayerService 1.0 PlayerService.qml
 singleton CalendarService 1.0 CalendarService.qml
+singleton AlarmService 1.0 AlarmService.qml
 singleton LyricsService 1.0 LyricsService.qml
 singleton ClipboardService 1.0 ClipboardService.qml
+singleton SettingsService 1.0 SettingsService.qml

@@ -11,11 +11,12 @@ Item {
     id: root
     visible: false
 
-    readonly property var players: Mpris.players.values
+    readonly property bool mediaActive: SettingsService.loaded && SettingsService.modules.media !== false
+    readonly property var players: mediaActive ? Mpris.players.values : []
     property var player: null
     property bool manualSelection: false
 
-    readonly property bool hasPlayer: player !== null
+    readonly property bool hasPlayer: mediaActive && player !== null
     readonly property string trackTitle: hasPlayer ? player.trackTitle : ""
     readonly property string trackArtist: hasPlayer ? player.trackArtist : ""
     readonly property string trackAlbum: hasPlayer ? (player.trackAlbum || "") : ""
@@ -49,6 +50,11 @@ Item {
     }
 
     function refresh() {
+        if (!mediaActive) {
+            if (player !== null) player = null
+            manualSelection = false
+            return
+        }
         var list = players
         if (list.length === 0) {
             player = null
@@ -80,15 +86,27 @@ Item {
     }
 
     function select(p) {
-        if (!p) return
+        if (!mediaActive || !p) return
         player = p
         manualSelection = true
+    }
+
+    Connections {
+        target: SettingsService
+        function onModulesChanged() {
+            if (!root.mediaActive) {
+                root.player = null
+                root.manualSelection = false
+            } else {
+                root.refresh()
+            }
+        }
     }
 
     Component.onCompleted: refresh()
     Timer {
         interval: 1500
-        running: root.players.length > 0
+        running: root.mediaActive && root.players.length > 0
         repeat: true
         onTriggered: root.refresh()
     }

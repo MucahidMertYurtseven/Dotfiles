@@ -1,4 +1,5 @@
 use crate::modules::apps;
+use crate::modules::appswitcher;
 use crate::modules::audio;
 use crate::modules::calendar;
 use crate::modules::clipboard;
@@ -7,6 +8,7 @@ use crate::modules::lyrics;
 use crate::modules::power;
 use crate::modules::wifi;
 use crate::modules::weather;
+use crate::settings;
 use crate::Core;
 use serde_json::Value;
 use std::path::PathBuf;
@@ -62,7 +64,14 @@ async fn handle_client(stream: UnixStream, core: Core) -> Result<(), String> {
                         let line = line.trim();
                         if line.is_empty() { continue; }
                         match serde_json::from_str::<Value>(line) {
-                            Ok(v) => handle_command(&core, &v).await,
+                            Ok(v) => {
+                                if let Some(reply) = handle_command(&core, &v).await {
+                                    let line = serde_json::json!({"reply": reply}).to_string() + "\n";
+                                    if wr.write_all(line.as_bytes()).await.is_err() {
+                                        break;
+                                    }
+                                }
+                            }
                             Err(e) => eprintln!("ipc parse: {e}"),
                         }
                     }
@@ -86,11 +95,26 @@ async fn handle_client(stream: UnixStream, core: Core) -> Result<(), String> {
     Ok(())
 }
 
-async fn handle_command(core: &Core, msg: &Value) {
+async fn handle_command(core: &Core, msg: &Value) -> Option<Value> {
     let cmd = msg.get("cmd").and_then(|v| v.as_str()).unwrap_or("");
     let args = msg.get("args").cloned().unwrap_or_else(|| serde_json::json!({}));
 
     match cmd {
+        "settings_get" | "settings_patch" | "local_get" | "local_patch"
+        | "profile_list" | "profile_save" | "profile_load" | "profile_rename"
+        | "profile_delete" | "profile_export" | "profile_import" => {
+            let result = settings::handle(&core.settings, cmd, &args).await;
+            let ok = result.is_ok();
+            if ok && matches!(cmd, "settings_patch" | "profile_load" | "profile_import") {
+                // PPD profilleri / otomatik tasarruf / uyku süresi settings.json'dan tazelenir.
+                core.power.reload_from_settings().await;
+            }
+            let reply = match result {
+                Ok(data) => serde_json::json!({"ok": true, "cmd": cmd, "data": data}),
+                Err(e) => serde_json::json!({"ok": false, "cmd": cmd, "error": e}),
+            };
+            return Some(reply);
+        }
         "brightness_set" => {
             let value = args.get("value").and_then(|v| v.as_f64()).unwrap_or(0.5);
             let external = args
@@ -127,8 +151,13 @@ async fn handle_command(core: &Core, msg: &Value) {
         }
         "apps_refresh" => apps::handle(&core.apps, cmd, &args).await,
         "apps_toggle_favorite" | "apps_launch" => apps::handle(&core.apps, cmd, &args).await,
-        "calendar_set" => calendar::handle(&core.calendar, cmd, &args).await,
-        "calendar_refresh" => calendar::handle(&core.calendar, cmd, &args).await,
+        "app_switcher_refresh" | "app_switcher_activate" | "app_switcher_refocus"
+        | "app_switcher_focus_previous" => {
+            appswitcher::handle(&core.app_switcher, cmd, &args).await
+        }
+        "calendar_set" | "calendar_refresh" | "calendar_snooze" => {
+            calendar::handle(&core.calendar, cmd, &args).await
+        }
         "rect_update" | "rect_clear" => geometry::handle(&core.geometry, cmd, &args).await,
         "wallpapers_refresh" => core.wallpaper.reload().await,
         "lyrics_fetch" | "art_cache" => lyrics::handle(&core.hub, &core.lyrics, cmd, &args).await,
@@ -167,7 +196,7 @@ async fn handle_command(core: &Core, msg: &Value) {
                 }
                 "suspend" => core.power.suspend().await,
                 "lock" => {
-                    let home = std::env::var("HOME").unwrap_or_else(|_| "/home/mert".into());
+                    let home = std::env::var("HOME").unwrap_or_else(|_| "/".into());
                     let script = format!("{home}/.config/quickshell/lockscreen/lock.sh");
                     let _ = tokio::process::Command::new("sh").arg(&script).status().await;
                 }
@@ -180,4 +209,5 @@ async fn handle_command(core: &Core, msg: &Value) {
         "alsa_mute_sync" => audio::sync_from_args(&args, &core.hub).await,
         _ => eprintln!("unknown command: {cmd}"),
     }
+    None
 }

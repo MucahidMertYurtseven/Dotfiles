@@ -1,86 +1,96 @@
-local function get_active_border()
+local function load_overrides()
+    local cfg = os.getenv("XDG_CONFIG_HOME")
+    if not cfg or cfg == "" then
+        cfg = (os.getenv("HOME") or "") .. "/.config"
+    end
+    local ok, res = pcall(dofile, cfg .. "/hypr/modules/user_overrides.lua")
+    if ok and type(res) == "table" then return res end
+    return {}
+end
+
+local function hex_to_rgba(hex, default)
+    local h = tostring(hex or "")
+    if h:sub(1, 1) == "#" then h = h:sub(2) end
+    if #h ~= 6 or not h:match("^[0-9a-fA-F]+$") then return default end
+    local r = tonumber(h:sub(1, 2), 16)
+    local g = tonumber(h:sub(3, 4), 16)
+    local b = tonumber(h:sub(5, 6), 16)
+    return string.format("rgba(%d,%d,%d,1.0)", r, g, b)
+end
+
+-- Palet aktif kenarlık: önce kullanıcı override'ı (auto/özel hex), sonra
+-- qs-core'un ürettiği /tmp/qs_theme.json, en son varsayılan.
+local function get_active_border(ov)
     local default_color = "rgba(176,166,221,1.0)"
+    local custom = ov.theme and ov.theme.active_border or "auto"
+    if type(custom) == "string" and custom:match("^#[0-9a-fA-F][0-9a-fA-F]+$") then
+        return hex_to_rgba(custom, default_color)
+    end
     local f = io.open("/tmp/qs_theme.json", "r")
     if not f then return default_color end
     local content = f:read("*all")
     f:close()
-    
     local active_hex = content:match('"active"%s*:%s*"#([0-9a-fA-F]+)"')
     if active_hex and #active_hex == 6 then
-        local r = tonumber(active_hex:sub(1, 2), 16)
-        local g = tonumber(active_hex:sub(3, 4), 16)
-        local b = tonumber(active_hex:sub(5, 6), 16)
-        return string.format("rgba(%d,%d,%d,1.0)", r, g, b)
+        return hex_to_rgba(active_hex, default_color)
     end
     return default_color
 end
 
-hl.config({
+local ov = load_overrides()
+local w = ov.window or {}
+local blur = w.blur or {}
+local shadow = w.shadow or {}
 
+-- Dikkat: `x and x or default` boolean false'u yutar; nil kontrolü ayrı yapılır.
+local function pick(t, key, default)
+    local x = t[key]
+    if x == nil then return default end
+    return x
+end
+local function v(key, default) return pick(w, key, default) end
+local function bv(key, default) return pick(blur, key, default) end
+local function sv(key, default) return pick(shadow, key, default) end
+
+hl.config({
     xwayland = {
         force_zero_scaling = true,
     },
-    --BORDER--
+    -- BORDER --
     general = {
-        gaps_in = 2,
-        gaps_out = 4, 
-
-        border_size = 2,
-
-        
+        gaps_in = v("gaps_in", 2),
+        gaps_out = v("gaps_out", 4),
+        border_size = v("border_size", 2),
         col = {
-            active_border = get_active_border(),
+            active_border = get_active_border(ov),
             inactive_border = "rgba(0,0,0,0)"
         }
     },
 
-    --WINDOW--
-
+    -- WINDOW --
     decoration = {
-        rounding = 8,
-        rounding_power = 6, 
-        active_opacity = 1,
-        inactive_opacity = 0.9,
+        rounding = v("rounding", 8),
+        rounding_power = v("rounding_power", 6),
+        active_opacity = v("active_opacity", 1),
+        inactive_opacity = v("inactive_opacity", 0.9),
 
         blur = {
-            enabled = true,
-            size = 5,           -- size artırıldı (passes azaldı ama kalite korundu)
-            ignore_opacity = true,
-            passes = 2          -- 3→2: yaklaşık %40 daha az GPU yükü
+            enabled = bv("enabled", true),
+            size = bv("size", 5),
+            ignore_opacity = bv("ignore_opacity", true),
+            passes = bv("passes", 2),
         },
 
         shadow = {
-            enabled = true,
-            range = 7,
-            color = 0xee0a0a0a,
+            enabled = sv("enabled", true),
+            range = sv("range", 7),
+            color = sv("color", "0xee0a0a0a"),
         },
     }
 })
 
-hl.layer_rule({
-    match = { namespace = "quickshell:bar" },
-    blur = true,
-    ignore_alpha = 0.1,
-})
-
-hl.layer_rule({
-    match = { namespace = "quickshell:osd" },
-    blur = true,
-    ignore_alpha = 0.1,
-})
-
-
-hl.layer_rule({
-    match = { namespace = "quickshell:toast" },
-    blur = true,
-    ignore_alpha = 0.1,
-})
-
-hl.layer_rule({
-    match = { namespace = "quickshell:popup" },
-    blur = true,
-    ignore_alpha = 0.1,
-})
+-- Quickshell yüzeyleri opak (#0A0A0C) çiziliyor; arkalarında blur gerekmiyor.
+-- (bar/osd/toast/popup layer blur kuralları kaldırıldı: boşuna GPU/kompozitör yükü)
 
 -- Bezier eğrileri
 -- directional_jiggle kaldırıldı (hiçbir yerde kullanılmıyordu)

@@ -89,6 +89,17 @@ Item {
             listView.positionViewAtIndex(i, ListView.Contain)
     }
 
+    // Mıknatıs/dalga etkisi: seçili (fareyle hover edilen veya klavyeyle
+    // gezilen) satıra uzaklık ağırlığı. 0 = kendisi, 1 = hemen komşu;
+    // 2+ nötr (dalga kısa ve derli toplu kalsın).
+    function _proximity(idx) {
+        if (idx < 0 || selectedIndex < 0) return 0
+        var d = Math.abs(idx - selectedIndex)
+        if (d === 0) return 1
+        if (d === 1) return 0.6
+        return 0
+    }
+
     function _copySelected() {
         if (!current)
             return
@@ -130,9 +141,18 @@ Item {
         color: Qt.rgba(1, 1, 1, 0.07)
     }
 
+    PopupGrabHandle {
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        onClicked: root.closeRequested()
+    }
+
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: theme ? theme.popupPad : 14
+        anchors.leftMargin: theme ? theme.popupPad : 14
+        anchors.rightMargin: theme ? theme.popupPad : 14
+        anchors.bottomMargin: theme ? theme.popupPad : 14
+        anchors.topMargin: (theme ? theme.popupPad : 14) + 4
         spacing: 8
 
         // ---- arama + kapat ----
@@ -268,25 +288,46 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.preferredWidth: 340
+                clip: true
 
+                // Satırlar %5 büyürken 10 px yan boşluk içinde kalır; dış Item
+                // hem dikey kaydırmayı hem yatay taşma kırpmasını yapar.
                 ListView {
                     id: listView
-                    anchors.fill: parent
-                    clip: true
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: parent.width - 20
+                    clip: false
                     model: root.filtered
                     currentIndex: root.selectedIndex
                     spacing: 2
                     boundsBehavior: Flickable.StopAtBounds
 
-                    delegate: Rectangle {
+                    delegate: Item {
                         id: row
-                        width: ListView.view ? ListView.view.width : 0
+                        width: listView.width
                         height: 50
-                        radius: 8
-                        color: root.selectedIndex === index
-                            ? (theme ? theme.hover : "#2A2A32")
-                            : (rowHover.containsMouse ? (theme ? theme.hover : "#1C1C1E") : "transparent")
-                        Behavior on color { ColorAnimation { duration: 90 } }
+                        readonly property real prox: root._proximity(index)
+                        scale: 1 + 0.06 * prox
+                        z: prox * 100
+
+                        Behavior on scale {
+                            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                        }
+
+                        Rectangle {
+                            id: rowBg
+                            anchors.fill: parent
+                            radius: 8
+                            color: theme ? theme.hover : "#2A2A32"
+                            // Renk yalnızca üzerinde olunan/seçili satırda; komşular
+                            // sadece büyüyüp öne çıkar, renk almaz.
+                            opacity: index === root.selectedIndex ? 1 : 0
+                            Behavior on opacity {
+                                NumberAnimation { duration: 140; easing.type: Easing.OutCubic }
+                            }
+                        }
 
                         RowLayout {
                             anchors.fill: parent

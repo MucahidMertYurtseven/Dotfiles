@@ -14,8 +14,10 @@ hl.on("hyprland.start", function ()
     -- force_zero_scaling + Xft.dpi: 120 (96 * 1.25).
     hl.exec_cmd("bash -c 'command -v xrdb >/dev/null 2>&1 && xrdb -merge <<< \"Xft.dpi: 120\" || true'")
 
-    -- Polkit ajani: noctalia kaldirildiginda GUI yetki pencereleri (paket kurma vb.) icin sart
-    hl.exec_cmd("bash -c 'pgrep -f polkit-gnome-authentication-agent-1 >/dev/null || /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 >/dev/null 2>&1 &'")
+    -- Polkit ajani: noctalia kaldirildiginda GUI yetki pencereleri (paket kurma vb.) icin sart.
+    -- Not: pgrep -f eski haliyle kendi `bash -c ...polkit-gnome-authentication-agent-1`
+    -- komut satirini eslestiriyordu (self-match); desen cmdline basina sabitlendi.
+    hl.exec_cmd("bash -c 'P=/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1; if ! pgrep -f \"^$P\" >/dev/null 2>&1 && [ -x \"$P\" ]; then \"$P\" >/dev/null 2>&1 & fi'")
 
     -- qs-core ve quickshell'i systemd user servisleri üzerinden başlat.
     -- Her ikisi de Restart=on-failure ile tanımlıdır; çökme/hotplug sonrası

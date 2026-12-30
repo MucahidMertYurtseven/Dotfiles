@@ -34,7 +34,7 @@ fn lock_cmd() -> String {
     std::env::var("QS_LOCK_CMD").unwrap_or_else(|_| {
         std::env::var("HOME")
             .map(|h| format!("{h}/.config/quickshell/lockscreen/lock.sh"))
-            .unwrap_or_else(|_| "/home/mert/.config/quickshell/lockscreen/lock.sh".into())
+            .unwrap_or_else(|_| "/etc/hypr-lock.sh".into())
     })
 }
 

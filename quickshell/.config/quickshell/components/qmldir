@@ -2,3 +2,6 @@ module qs.components
 ColorizedIcon 1.0 ColorizedIcon.qml
 CoreClient 1.0 CoreClient.qml
 NotificationCard 1.0 NotificationCard.qml
+PopupGrabHandle 1.0 PopupGrabHandle.qml
+WheelColumn 1.0 WheelColumn.qml
+WheelTimePicker 1.0 WheelTimePicker.qml

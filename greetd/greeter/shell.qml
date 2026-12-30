@@ -25,8 +25,9 @@ ShellRoot {
     readonly property string fontFamily: "Inter"
 
     property string activeScreen: ""
-    property string userName: "mert"
-    property string displayName: "Mert"
+    // Greetd oturum adı çalışma ortamından gelir; sabit kullanıcı adı yok.
+    property string userName: (Quickshell.env("USER") || Quickshell.env("LOGNAME") || "")
+    property string displayName: userName
     property string sessionName: "Hyprland"
     property string password: ""
     property string errorText: ""

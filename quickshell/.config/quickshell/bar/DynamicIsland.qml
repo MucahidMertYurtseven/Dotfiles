@@ -42,12 +42,17 @@ Item {
     property bool _keepCalendar: false
 
     readonly property string activeName: isPopupScreen ? AppState.activePopup : ""
-    readonly property bool expanded: activeName === "calendar"
+    // Alarm çalarken ayrı pencere yoktur; ada çubuğu genişleyip alarm
+    // içeriğini gösterir. Diğer popup durumu arkada korunur.
+    readonly property bool alarmActive: AlarmService.hasAlarm
+    readonly property bool expanded: alarmActive
+        || activeName === "calendar"
         || activeName === "island-media"
         || activeName === "launcher"
         || activeName === "island-weather"
         || activeName === "wallpaper"
         || activeName === "clipboard"
+        || activeName === "app-switcher"
     readonly property bool calendarAddOpen: calendarLoader.item ? !!calendarLoader.item.addPanelOpen : false
 
     // Kapalıyken hangi yüz gösterilsin: 0 saat, 1 medya, 2 hava durumu
@@ -55,6 +60,36 @@ Item {
     property real _wheelAccum: 0
     property double _wheelLast: 0
     readonly property bool mediaFace: face === 1
+    readonly property bool clockEnabled: SettingsService.modules.clock !== false
+    readonly property bool mediaEnabled: SettingsService.modules.media !== false
+    readonly property bool weatherEnabled: SettingsService.modules.weather !== false
+    readonly property bool islandPresence: root.clockEnabled || root.mediaEnabled
+        || root.weatherEnabled || root.expanded
+
+    // Tüm ada yüzleri kapalıyken pencere değil, kapsül görünürlüğü yumuşakça
+    // kapanır; shell.qml pencereyi 280 ms sonra gizler.
+    property bool presenceEntered: false
+    opacity: (islandPresence && presenceEntered) ? 1 : 0
+    scale: (islandPresence && presenceEntered) ? 1 : 0.90
+    visible: opacity > 0.01
+    transformOrigin: Item.Top
+    Behavior on opacity { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
+    Behavior on scale { NumberAnimation { duration: 250; easing.type: Easing.OutBack; easing.overshoot: 1.08 } }
+    Timer {
+        interval: 16
+        running: true
+        repeat: false
+        onTriggered: root.presenceEntered = true
+    }
+
+    function _resolveIslandFace() {
+        if (root.face === 0 && !root.clockEnabled)
+            root.face = root.mediaEnabled ? 1 : (root.weatherEnabled ? 2 : 0)
+        else if (root.face === 1 && !root.mediaEnabled)
+            root.face = root.weatherEnabled ? 2 : (root.clockEnabled ? 0 : 1)
+        else if (root.face === 2 && !root.weatherEnabled)
+            root.face = root.mediaEnabled ? 1 : (root.clockEnabled ? 0 : 2)
+    }
 
     readonly property bool hasMedia: PlayerService.hasPlayer
     readonly property string title: PlayerService.trackTitle
@@ -67,15 +102,19 @@ Item {
     readonly property real weatherW: Math.min(maxWidth, Math.max(162, weatherRow.implicitWidth + 32))
 
     readonly property real targetWidth: {
+        if (root.alarmActive) return Math.min(maxWidth, 640)
         if (activeName === "calendar") return Math.min(maxWidth, 640)
         if (activeName === "island-media") return Math.min(maxWidth, 640)
         if (activeName === "launcher") return Math.min(maxWidth, 520)
         if (activeName === "island-weather") return Math.min(maxWidth, 640)
         if (activeName === "wallpaper") return Math.min(maxWidth, 700)
         if (activeName === "clipboard") return Math.min(maxWidth, 600)
+        if (activeName === "app-switcher") return Math.min(maxWidth, AppSwitcherService.capsuleWidth)
+        // Diğer kapalı yüzlerde genişlik face'e göre belirlenir.
         return face === 2 ? weatherW : (face === 1 ? mediaW : clockW)
     }
     readonly property real targetHeight: {
+        if (root.alarmActive) return Math.min(maxHeight, 196)
         if (activeName === "calendar") return Math.min(maxHeight, 360)
         if (activeName === "island-media") return Math.min(maxHeight, 360)
         if (activeName === "launcher") return Math.min(maxHeight, 520)
@@ -84,8 +123,15 @@ Item {
         if (activeName === "clipboard") return Math.min(maxHeight, 360)
         return 32
     }
-    property real cornerRadius: (activeName === "calendar" || activeName === "island-media"
-        || activeName === "island-weather") ? 18 : (expanded ? 24 : 16)
+    // Tek ortak dış radius (glassTheme.islandRadius = 28); kompakt
+    // yüksekliklerde (32 px kapsül vb.) yarı yüksekliğe kenetlenir.
+    readonly property real islandRadius: (root.theme && root.theme.islandRadius !== undefined)
+        ? root.theme.islandRadius : 28
+    readonly property int shellBorderWidth: (root.theme && root.theme.shellBorderWidth !== undefined)
+        ? root.theme.shellBorderWidth : 1
+    readonly property color shellBorderColor: (root.theme && root.theme.shellBorderColor !== undefined)
+        ? root.theme.shellBorderColor : "#202024"
+    property real cornerRadius: Math.min(root.islandRadius, root.targetHeight / 2)
     property real anchorShift: 0
 
     width: targetWidth
@@ -98,9 +144,17 @@ Item {
         }
     }
     Keys.onPressed: (event) => {
-        if (!root.expanded)
+        if (!root.expanded || root.alarmActive)
             return
         var name = root.activeName
+        if (name === "app-switcher") {
+            // Odak içerik yerine ada kökünde kaldığında (ör. kapalı saat
+            // yüzünden doğrudan açılışta) H/J/K/L ve Enter/Esc kaybolmasın.
+            if (appSwitcherLoader.item
+                    && appSwitcherLoader.item.handleKey(event.key, event.isAutoRepeat))
+                event.accepted = true
+            return
+        }
         if (name === "launcher" || name === "wallpaper" || name === "clipboard")
             return
         if (name === "calendar" && root.calendarAddOpen)
@@ -126,8 +180,26 @@ Item {
             }
         }
     }
+    Keys.onReleased: (event) => {
+        if (!root.expanded || root.alarmActive || root.activeName !== "app-switcher")
+            return
+        if (appSwitcherLoader.item
+                && appSwitcherLoader.item.releaseKey(event.key, event.isAutoRepeat))
+            event.accepted = true
+    }
+    function _islandPageEnabled(name) {
+        if (name === "island-weather") return root.weatherEnabled
+        if (name === "calendar") return root.clockEnabled
+        if (name === "island-media") return root.mediaEnabled
+        return false
+    }
+    function _anyIslandFaceEnabled() {
+        return root.clockEnabled || root.mediaEnabled || root.weatherEnabled
+    }
     function _islandOrderIndex(name) {
         // Yerleşim: solda Hava, ortada Takvim/Saat, sağda Medya.
+        // Kapalı modülün sayfası sıralamaya girmez (boş ada açılmasın).
+        if (!root._islandPageEnabled(name)) return -1
         if (name === "island-weather") return 0
         if (name === "calendar") return 1
         if (name === "island-media") return 2
@@ -139,7 +211,17 @@ Item {
         if (index === 2) return "island-media"
         return ""
     }
+    function _nextEnabledIslandIndex(idx, delta) {
+        for (var step = 1; step <= 3; step++) {
+            var next = (idx + delta * step + 3) % 3
+            if (root._islandPageEnabled(root._islandPageName(next)))
+                return next
+        }
+        return -1
+    }
     function _navigateIslandPage(delta) {
+        // Tüm yüzler kapalıysa güvenli no-op.
+        if (!root._anyIslandFaceEnabled()) return
         var idx = root._islandOrderIndex(root.activeName)
         if (idx < 0) return
         // Geçiş sürerken ara durumdan sıçramamak için isteği sıraya al.
@@ -147,13 +229,15 @@ Item {
             root._pendingMainDelta = delta
             return
         }
-        var next = (idx + delta + 3) % 3
+        var next = root._nextEnabledIslandIndex(idx, delta)
+        if (next < 0) return
         root._pendingMainDir = delta
         if (next === 0) root.weatherClicked()
         else if (next === 1) root.clockClicked()
         else root.mediaClicked()
     }
     function _preloadPage(name) {
+        if (!root._islandPageEnabled(name)) return
         if (name === "island-weather") root._preloadWeather = true
         else if (name === "calendar") root._preloadCalendar = true
         else if (name === "island-media") root._preloadMedia = true
@@ -168,9 +252,9 @@ Item {
             preloadDelay.restart()
     }
     function _preloadNextMissing() {
-        if (!root._preloadWeather) root._preloadWeather = true
-        else if (!root._preloadCalendar) root._preloadCalendar = true
-        else if (!root._preloadMedia) root._preloadMedia = true
+        if (root.weatherEnabled && !root._preloadWeather) root._preloadWeather = true
+        else if (root.clockEnabled && !root._preloadCalendar) root._preloadCalendar = true
+        else if (root.mediaEnabled && !root._preloadMedia) root._preloadMedia = true
     }
     Timer {
         id: preloadDelay
@@ -299,7 +383,17 @@ Item {
     }
 
     // Medya kapalıyken de sanat/söz önbelleğini ısıt.
-    Component.onCompleted: LyricsService.request()
+    Component.onCompleted: {
+        // AppSwitcherService singleton'ı tembel yüklenmesin: ilk Super+A'da
+        // qs-core snapshot'ı (açık uygulama listesi) çoktan hazır olsun.
+        AppSwitcherService.warmUp()
+        if (LyricsService.mediaEnabled) LyricsService.request()
+        Qt.callLater(root._resolveIslandFace)
+    }
+    Connections {
+        target: SettingsService
+        function onModulesChanged() { Qt.callLater(root._resolveIslandFace) }
+    }
 
     // ---- saat -----------------------------------------------------
     property string clockString: "00:00:00"
@@ -314,7 +408,7 @@ Item {
         interval: 1000
         // Saniyeli saat yalnızca saat yüzü kapalıyken görünür; diğer yüzlerde
         // ve açık adadayken boşuna tetiklenmesin.
-        running: !root.expanded && root.face === 0
+        running: !root.expanded && root.face === 0 && root.clockEnabled
         repeat: true
         triggeredOnStart: true
         onTriggered: root._tickClock()
@@ -354,8 +448,9 @@ Item {
         anchors.fill: parent
         radius: root.cornerRadius
         color: "#000000"
-        border.color: root.expanded ? "#222226" : "#2a2a2e"
-        border.width: 1
+        border.color: "transparent"
+        border.width: 0
+        antialiasing: true
         clip: true
 
         Rectangle {
@@ -372,7 +467,11 @@ Item {
             anchors.fill: parent
             // Genişlemiş içerik, dış kapsülün yuvarlak köşelerine göre
             // kırpılır; böylece sağ üstte sivri dikdörtgen taşması olmaz.
-            layer.enabled: root.expanded
+            // Uygulama değiştirici zaten 32 px kapsül içinde kalır; genişlik
+            // animasyonu sırasında layer'ı her karede yeniden rasterize etmemek
+            // (titreme/bulanıklık olmaması) için bu modda kapalıdır. Taşma
+            // yerine ikonlar kapsül kenarına ulaşmadan opaklıkla sönümlenir.
+            layer.enabled: root.expanded && (root.activeName !== "app-switcher" || root.alarmActive)
             layer.effect: OpacityMask {
                 maskSource: contentMask
             }
@@ -384,10 +483,13 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 32
-                opacity: (!root.expanded && root.face === 0) ? 1 : 0
-                scale: (!root.expanded && root.face === 0) ? 1 : 0.88
+                opacity: (!root.expanded && root.face === 0 && root.clockEnabled) ? 1 : 0
+                scale: (!root.expanded && root.face === 0 && root.clockEnabled) ? 1 : 0.88
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                Behavior on opacity {
+                    enabled: root.activeName !== "app-switcher"
+                    NumberAnimation { duration: 180 }
+                }
                 Behavior on scale {
                     NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
                 }
@@ -427,10 +529,13 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 32
-                opacity: (!root.expanded && root.face === 1) ? 1 : 0
-                scale: (!root.expanded && root.face === 1) ? 1 : 0.88
+                opacity: (!root.expanded && root.face === 1 && root.mediaEnabled) ? 1 : 0
+                scale: (!root.expanded && root.face === 1 && root.mediaEnabled) ? 1 : 0.88
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                Behavior on opacity {
+                    enabled: root.activeName !== "app-switcher"
+                    NumberAnimation { duration: 180 }
+                }
                 Behavior on scale {
                     NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
                 }
@@ -487,10 +592,13 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 height: 32
-                opacity: (!root.expanded && root.face === 2) ? 1 : 0
-                scale: (!root.expanded && root.face === 2) ? 1 : 0.88
+                opacity: (!root.expanded && root.face === 2 && root.weatherEnabled) ? 1 : 0
+                scale: (!root.expanded && root.face === 2 && root.weatherEnabled) ? 1 : 0.88
                 visible: opacity > 0
-                Behavior on opacity { NumberAnimation { duration: 180 } }
+                Behavior on opacity {
+                    enabled: root.activeName !== "app-switcher"
+                    NumberAnimation { duration: 180 }
+                }
                 Behavior on scale {
                     NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
                 }
@@ -569,6 +677,7 @@ Item {
                             theme: root.theme
                             open: root.expanded && (root.activeName === "calendar"
                                 || (root._mainAnimating && root._mainFrom === "calendar"))
+                            onCloseRequested: root.closeRequested()
                         }
                         onLoaded: root._keepCalendar = true
                     }
@@ -581,7 +690,7 @@ Item {
                         x: root._mainX("island-media")
                         opacity: root._mainOpacity("island-media")
                         visible: root._mainVisible("island-media")
-                        active: root.expanded && (root.activeName === "island-media"
+                        active: root.mediaEnabled && root.expanded && (root.activeName === "island-media"
                             || root._preloadMedia
                             || (root._mainAnimating && root._mainFrom === "island-media"))
                         sourceComponent: IslandMediaContent {
@@ -599,16 +708,17 @@ Item {
                         x: root._mainX("island-weather")
                         opacity: root._mainOpacity("island-weather")
                         visible: root._mainVisible("island-weather")
-                        active: (root.expanded && (root.activeName === "island-weather"
+                        active: root.weatherEnabled && ((root.expanded && (root.activeName === "island-weather"
                             || root._preloadWeather
                             || (root._mainAnimating && root._mainFrom === "island-weather")))
-                            || (root.isPopupScreen && root._keepWeather)
+                            || (root.isPopupScreen && root._keepWeather))
                         sourceComponent: WeatherPopup {
                             theme: root.theme
                             open: true
                             islandMode: true
                             islandVisible: root.expanded && (root.activeName === "island-weather"
                                 || (root._mainAnimating && root._mainFrom === "island-weather"))
+                            onCloseRequested: root.closeRequested()
                         }
                         onLoaded: root._keepWeather = true
                     }
@@ -621,6 +731,7 @@ Item {
                     sourceComponent: AppLauncherPopup {
                         theme: root.theme
                         open: true
+                        onCloseRequested: root.closeRequested()
                     }
                     onLoaded: launcherFocusTimer.restart()
                 }
@@ -659,35 +770,52 @@ Item {
                     }
                 }
             }
+
+            // Uygulama değiştirici kapalı ada kapsülünde açılır: expandedHost'un
+            // 200 ms gecikmesine takılmaz, kendi 32 px'lik yüzünü anında çizer.
+            Loader {
+                id: appSwitcherLoader
+                anchors.fill: parent
+                z: 10
+                active: root.activeName === "app-switcher"
+                sourceComponent: IslandAppSwitcherContent {
+                    theme: root.theme
+                    active: root.activeName === "app-switcher"
+                    onCloseRequested: root.closeRequested()
+                }
+                onLoaded: Qt.callLater(function() {
+                    if (appSwitcherLoader.item)
+                        appSwitcherLoader.item.grabFocus()
+                })
+            }
+
+            // Alarm çalarken ada çubuğu içinde açılan alarm ekranı.
+            Loader {
+                id: alarmIslandLoader
+                anchors.fill: parent
+                z: 30
+                active: root.alarmActive
+                opacity: root._contentVisible ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: 200 } }
+                sourceComponent: IslandAlarmContent {
+                    theme: root.theme
+                }
+            }
         }
     }
 
-    // Tüm açık ada görünümlerinde ortak, zarif kapatma çentiği.
+    // Dış kabuk kenarlığı: tüm ada yüzlerinin (idle/expanded/alarm/kompakt)
+    // üzerinde tek ince mat koyu gri çizgi; içerikler etkilemez.
     Rectangle {
-        id: closeHandle
-        visible: root.expanded
-        width: 36
-        height: 3.5
-        radius: 2
-        color: closeHover.containsMouse
-            ? Qt.rgba(1, 1, 1, 0.30)
-            : Qt.rgba(1, 1, 1, 0.14)
-        Behavior on color { ColorAnimation { duration: 150 } }
-        anchors.top: parent.top
-        anchors.topMargin: 6
-        anchors.horizontalCenter: parent.horizontalCenter
-        z: 250
-
-        MouseArea {
-            id: closeHover
-            width: 56
-            height: 16
-            anchors.centerIn: parent
-            hoverEnabled: true
-            enabled: root.expanded && root._contentVisible
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.closeRequested()
-        }
+        id: shellBorder
+        anchors.fill: parent
+        radius: root.cornerRadius
+        color: "transparent"
+        border.width: root.shellBorderWidth
+        border.color: root.shellBorderColor
+        antialiasing: true
+        z: 600
+        enabled: false
     }
 
     // Kapalıyken: tıklama + tekerlek ile saat/medya geçişi
@@ -720,6 +848,12 @@ Item {
 
     // Açıkken medya tıklamasında yüz medya kalsın
     onFaceChanged: {
+        if ((root.face === 0 && !root.clockEnabled)
+                || (root.face === 1 && !root.mediaEnabled)
+                || (root.face === 2 && !root.weatherEnabled)) {
+            root._resolveIslandFace()
+            return
+        }
         if (root.face === 0) root._tickClock()
         if (!root.expanded)
             root.faceSelected(root.face)
@@ -759,6 +893,17 @@ Item {
                     || activeName === "calendar") {
                 Qt.callLater(function() {
                     if (root.expanded && !root.calendarAddOpen)
+                        root.forceActiveFocus()
+                })
+            } else if (activeName === "app-switcher") {
+                // Katman odağı yeni geldiyse içerik Loader'ı henüz aktifFocus
+                // almamış olabilir; hem içeriğe hem ada köküne tekrar odaklan.
+                Qt.callLater(function() {
+                    if (!root.expanded || root.activeName !== "app-switcher")
+                        return
+                    if (appSwitcherLoader.item)
+                        appSwitcherLoader.item.grabFocus()
+                    else
                         root.forceActiveFocus()
                 })
             }

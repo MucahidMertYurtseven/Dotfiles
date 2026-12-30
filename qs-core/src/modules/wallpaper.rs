@@ -124,7 +124,7 @@ impl Wallpaper {
 }
 
 /// Güncel duvar kağıdını greetd giriş ekranıyla senkronlar.
-/// `/etc/greetd/wallpaper` kurulumda mert kullanıcısına ait 0644 dosya olarak
+/// `/etc/greetd/wallpaper` kurulumda oturum kullanıcısına ait 0644 dosya olarak
 /// oluşturulur; erişilemezse (kurulmamışsa) sessizce atlanır.
 async fn sync_greeter_wallpaper(src: &Path) {
     use tokio::io::AsyncWriteExt;

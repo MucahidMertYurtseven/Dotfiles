@@ -22,7 +22,7 @@ AUR_HELPER="${AUR_HELPER:-paru}"
 
 if [ ! -d "$DOTFILES/hyprland/.config/hypr" ] || [ ! -d "$DOTFILES/quickshell/.config/quickshell" ]; then
   echo "Dotfiles bulunamadı: $DOTFILES" >&2
-  echo "Önce: git clone git@github.com:MucahidMertYurtseven/Dotfiles.git ~/syncthing/dotfiles" >&2
+  echo "Önce: git clone <repo-url> ~/syncthing/dotfiles" >&2
   exit 1
 fi
 
@@ -118,7 +118,7 @@ chmod +x "$DOTFILES/hyprland/.config/hypr/scripts/toggle-touchpad.sh" 2>/dev/nul
 echo "==> Touchpad udev kuralı"
 if [ -f "$HOME/.config/hypr/scripts/99-touchpad-mouse.rules" ]; then
   tmp="$(mktemp)"
-  sed "s#/home/mert#$HOME#g" "$HOME/.config/hypr/scripts/99-touchpad-mouse.rules" > "$tmp"
+  sed "s#/home/<user>#$HOME#g" "$HOME/.config/hypr/scripts/99-touchpad-mouse.rules" > "$tmp"
   sudo install -Dm644 "$tmp" /etc/udev/rules.d/99-touchpad-mouse.rules
   rm -f "$tmp"
   sudo udevadm control --reload-rules 2>/dev/null || true
@@ -205,8 +205,8 @@ Kurulum tamam. Şimdi kontrol et:
    - CachyOS hyprland 0.57.2 bu destekle gelir. Resmi Arch paketi
      Lua okumuyorsa CachyOS repo'sunu kullan veya config'i .conf'a çevir.
 
-2) Kullanıcı adı "mert" değilse sabit yolları düzelt:
-   grep -rIl '/home/mert' "$DOTFILES" | xargs sed -i "s#/home/mert#$HOME#g"
+2) Sabit kullanıcı yolları varsa düzelt:
+   grep -rIl '/home/<user>' "$DOTFILES" | xargs sed -i "s#/home/<user>#$HOME#g"
    grep -rIl '/run/user/1000' "$DOTFILES" | xargs sed -i "s#/run/user/1000#/run/user/\$(id -u)#g"
 
 3) Monitörleri düzenle:

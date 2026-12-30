@@ -1,4 +1,5 @@
 pub mod apps;
+pub mod appswitcher;
 pub mod brightness;
 pub mod calendar;
 pub mod clipboard;

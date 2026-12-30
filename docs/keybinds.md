@@ -11,6 +11,8 @@ tuş atamalarını değiştirirsen burayı da güncelle).
 | `SUPER + Q` | Terminal (kitty) |
 | `SUPER + E` | Dosya yöneticisi (thunar) |
 | `SUPER + R` / `ALT + SPACE` | Launcher |
+| `SUPER + A` | Açık uygulama değiştirici (Dynamic Island, ikon-only; tekerlek/oklarla gezin, yan tık seçer, Enter/merkez tık odaklar) |
+| `ALT + TAB` | Bir önceki uygulamaya odaklan (MRU; tekrar basınca geri döner) |
 | `SUPER + P` | Pano geçmişi (Quickshell pano yöneticisi) |
 | `SUPER + W` | Duvar kağıdı seçici |
 | `SUPER + M` | Güç menüsü (Kilit / Uyku / Yeniden Başlat / Kapat) |

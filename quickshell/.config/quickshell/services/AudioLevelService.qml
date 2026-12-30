@@ -12,7 +12,8 @@ Item {
     PwNodePeakMonitor {
         id: peakMonitor
         node: Pipewire.defaultAudioSink
-        enabled: true
+        // Yalnızca gerçek çalma sırasında seviye ölç; boşta PipeWire peak akışı açık kalmasın.
+        enabled: SettingsService.loaded && SettingsService.modules.media !== false && PlayerService.isPlaying
     }
 
     readonly property real peak: peakMonitor.peak

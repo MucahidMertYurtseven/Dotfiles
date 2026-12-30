@@ -71,7 +71,8 @@ Item {
         body: root.body
         urgency: root.urgency
         cardColor: root.theme ? root.theme.bgPopupBlur : "#000000"
-        cornerRadius: 12
+        cornerRadius: root.theme && root.theme.islandRadius !== undefined ? root.theme.islandRadius : 28
+        shellOutline: true
         hoverHighlight: false
         bodyMaxLines: 1
         closeAlwaysVisible: true

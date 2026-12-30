@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Effects
 import qs.services
+import qs.components
 import Quickshell
 import Quickshell.Wayland
 import "./weather"
@@ -15,6 +16,8 @@ Item {
     property bool islandVisible: true
     property alias islandPage: weatherIslandContent.page
 
+    signal closeRequested()
+
     implicitWidth: popupItem.width
     implicitHeight: popupItem.implicitHeight
 
@@ -25,9 +28,10 @@ Item {
             ? 360
             : Math.min(650, (mainLoader.item ? mainLoader.item.implicitHeight : 0))
         color: root.islandMode ? "transparent" : (theme ? theme.bgPopupBlur : "#000000")
-        radius: root.islandMode ? 0 : (theme ? theme.popupRadius : 24)
-        border.color: theme ? theme.border : "#262628"
-        border.width: root.islandMode ? 0 : 1
+        radius: root.islandMode ? 0 : (theme && theme.islandRadius !== undefined ? theme.islandRadius : 28)
+        border.color: "transparent"
+        border.width: 0
+        antialiasing: true
         clip: true
 
         Loader {
@@ -116,5 +120,25 @@ Item {
             islandVisible: root.islandVisible
             theme: root.theme
         }
+
+        // Yalnızca kendi dış yüzeyini çizdiği normal modda ince dış kenarlık.
+        Rectangle {
+            anchors.fill: parent
+            radius: popupItem.radius
+            color: "transparent"
+            visible: !root.islandMode
+            border.width: root.islandMode ? 0
+                : (root.theme && root.theme.shellBorderWidth !== undefined ? root.theme.shellBorderWidth : 1)
+            border.color: root.theme && root.theme.shellBorderColor !== undefined ? root.theme.shellBorderColor : "#202024"
+            antialiasing: true
+            z: 20
+            enabled: false
+        }
+    }
+
+    PopupGrabHandle {
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        onClicked: root.closeRequested()
     }
 }

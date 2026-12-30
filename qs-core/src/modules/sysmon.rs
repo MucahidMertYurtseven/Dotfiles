@@ -1,11 +1,12 @@
 use crate::hub::Hub;
+use crate::settings::Settings;
 use serde_json::{json, Value};
 use std::fs;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-pub async fn run(hub: Hub, on_battery: Arc<AtomicBool>) {
+pub async fn run(hub: Hub, on_battery: Arc<AtomicBool>, settings: Arc<Settings>) {
     let mut prev: Option<(u64, u64)> = None;
     let mut last: Option<Value> = None;
 
@@ -29,7 +30,10 @@ pub async fn run(hub: Hub, on_battery: Arc<AtomicBool>) {
                 last = Some(data);
             }
         }
-        let secs = if on_battery.load(Ordering::SeqCst) { 5 } else { 2 };
+        // Aralıklar settings.json -> bar.sysmon_interval_ac / _battery (1..=60).
+        // Aynı uyku döngüsü; ek timer/polling yok.
+        let (ac_secs, bat_secs) = settings.sysmon_intervals(on_battery.load(Ordering::SeqCst));
+        let secs = if on_battery.load(Ordering::SeqCst) { bat_secs } else { ac_secs };
         tokio::time::sleep(Duration::from_secs(secs)).await;
     }
 }

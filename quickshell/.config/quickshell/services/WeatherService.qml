@@ -16,7 +16,10 @@ Item {
     property string feelsLike: "0"
     property string humidity: "0"
     property string desc: "Yükleniyor..."
-    property string icon: "weather-cloudy.svg"
+    // Sözleşme: ikon adı UZANTISIZ meteo slug'ıdır ("cloudy", "rain", ...).
+    // Tüketiciler (DynamicIsland, WeatherIslandContent) bunu
+    // bar/icons/weather/meteo/fill/<slug>.svg olarak çözer.
+    property string icon: "cloudy"
     property string materialIcon: "cloud"
 
     property string uvIndex: "0"
@@ -96,6 +99,11 @@ Item {
         return _daysTR[d.getDay()]
     }
 
+    function _normalizeIcon(v) {
+        var s = String(v || "").replace(/\.svg$/i, "")
+        return s !== "" ? s : "cloudy"
+    }
+
     function fetchWeather() {
         core.send("weather_refresh", {})
     }
@@ -116,7 +124,7 @@ Item {
             if (data.feelsLike !== undefined) root.feelsLike = String(data.feelsLike)
             if (data.humidity !== undefined) root.humidity = String(data.humidity)
             if (data.desc !== undefined) root.desc = data.desc
-            if (data.icon !== undefined) root.icon = data.icon
+            if (data.icon !== undefined) root.icon = root._normalizeIcon(data.icon)
             if (data.materialIcon !== undefined) root.materialIcon = data.materialIcon
             if (data.uvIndex !== undefined) root.uvIndex = String(data.uvIndex)
             if (data.windSpeed !== undefined) root.windSpeed = String(data.windSpeed)

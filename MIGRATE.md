@@ -9,7 +9,7 @@ Bu config **noctalia-qs 0.0.12** fork'unu ve **Lua destekli Hyprland 0.57.2**'yi
 ## 1. Depoyu al
 
 ```bash
-git clone git@github.com:MucahidMertYurtseven/Dotfiles.git ~/syncthing/dotfiles
+git clone <repo-url> ~/syncthing/dotfiles
 cd ~/syncthing/dotfiles && git checkout configv3
 ```
 
@@ -39,7 +39,7 @@ Betik sırayla şunları yapar:
 
 AUR helper yoksa: `sudo pacman -S --needed base-devel git && git clone https://aur.archlinux.org/paru.git /tmp/paru && (cd /tmp/paru && makepkg -si)`
 
-Kullanıcı adı `mert` değilse betik bittiğinde yazdırdığı `sed` komutunu çalıştır
+Kullanıcı adı farklıysa betik bittiğinde yazdırdığı `sed` komutunu çalıştır
 (6. adım).
 
 ## 2b. CachyOS "Noctalia" sürümü kuruluysa (greetd + noctalia + upstream quickshell)
@@ -153,7 +153,7 @@ Sonradan eklediğin duvar kağıtları makinede kalır; repoya girmesini isterse
 
 ```bash
 cd ~/syncthing/dotfiles
-grep -rIl '/home/mert' . | grep -v '^./.git/' | xargs sed -i "s#/home/mert#$HOME#g"
+grep -rIl '/home/<user>' . | grep -v '^./.git/' | xargs sed -i "s#/home/<user>#$HOME#g"
 grep -rIl '/run/user/1000' . | grep -v '^./.git/' \
   | xargs sed -i "s#/run/user/1000#/run/user/$(id -u)#g"
 ```

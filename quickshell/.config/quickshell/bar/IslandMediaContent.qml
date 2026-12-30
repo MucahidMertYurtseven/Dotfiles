@@ -645,8 +645,13 @@ Item {
 
     // Arka plan, kenarlık ve yuvarlak köşeler DynamicIsland'daki ortak bg
     // katmanından gelir (Takvim ile birebir aynı çerçeve).
-    // Üst tutamak/klik alanı da DynamicIsland'daki ortak closeHandle'dan gelir;
-    // burada ikinci bir tutamak çizme.
+    // Üst çentik ortak PopupGrabHandle bileşenidir (doğrudan kök çocuğu).
+
+    PopupGrabHandle {
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        onClicked: root.closeRequested()
+    }
 
     // ============================================================
     // ÜST SAHNE — 640x300

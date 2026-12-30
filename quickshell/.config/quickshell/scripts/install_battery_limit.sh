@@ -15,7 +15,7 @@ if [ "${EUID}" -ne 0 ]; then
     exit 1
 fi
 
-TARGET_USER="${SUDO_USER:-mert}"
+TARGET_USER="${SUDO_USER:-$(id -un)}"
 TARGET_GROUP="$(id -gn "$TARGET_USER")"
 BAT="/sys/class/power_supply/BAT0"
 STATE_DIR="/var/lib/battery-charge-limit"

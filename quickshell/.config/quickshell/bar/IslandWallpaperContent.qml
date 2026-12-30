@@ -165,6 +165,12 @@ Item {
         }
     }
 
+    PopupGrabHandle {
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        onClicked: root.closeRequested()
+    }
+
     // ---- başlık ----
     Item {
         id: header

@@ -132,8 +132,12 @@ Item {
             if (root.wifiDevice
                     && (root.wifiDevice.state === ConnectionState.Disconnected
                         || root.wifiDevice.state === ConnectionState.Connecting
-                        || root.wifiDevice.state === ConnectionState.Connected))
+                        || root.wifiDevice.state === ConnectionState.Connected)) {
                 root.refreshNow()
+                // Bağlantı değişiminde başlatılan tarama sürekli açık kalmasın;
+                // aksi halde arka planda 10 saniyede bir tüm bantlar taranır.
+                scanStopTimer.restart()
+            }
         }
     }
 
